@@ -1,4 +1,4 @@
-const RAW_BASE = (import.meta.env.VITE_API_URL || "http://localhost:5000/api").replace(/\/+$/, "");
+const RAW_BASE = (import.meta.env.VITE_API_URL || "https://eternia-backend-jk57.onrender.com/api").replace(/\/+$/, "");
 
 export async function api(path, options = {}) {
   const token = localStorage.getItem("access_token");
