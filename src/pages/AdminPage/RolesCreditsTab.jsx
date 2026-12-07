@@ -1,0 +1,749 @@
+import React, { useEffect, useState } from "react";
+import { api } from "../../api";
+
+const ROLE_PERMISSIONS = {
+  PEER_TO_PEER: {
+    label: "Intern",
+    summary: "Universal access · Peer sessions · Escalation flagging",
+  },
+  MENTOR: {
+    label: "Therapist",
+    summary: "1-on-1 video counseling · Clinical notes · Escalation handling",
+  },
+  BLACKBOX_MENTOR: {
+    label: "BlackBox Expert",
+    summary: "Anonymous voice calls · Crisis triage · Priority support",
+  },
+  SPOC: {
+    label: "SPOC",
+    summary: "Institution student onboarding · Cohort insights · QR ID issuance",
+  },
+  ADMIN: {
+    label: "Admin",
+    summary: "Full workspace administration · Credits, safety & content control",
+  },
+};
+
+export default function RolesCreditsTab({ notify }) {
+  const [referrals, setReferrals] = useState([]);
+  const [institutions, setInstitutions] = useState([]);
+  const [staffForm, setStaffForm] = useState({ username: "", password: "", role: "PEER_TO_PEER" });
+  const [assignForm, setAssignForm] = useState({ username: "", role: "SPOC", spocId: "" });
+  const [creditForm, setCreditForm] = useState({ username: "", amount: 50, reason: "" });
+  const [referralAmount, setReferralAmount] = useState(50);
+
+  const [creatingStaff, setCreatingStaff] = useState(false);
+  const [assigningRole, setAssigningRole] = useState(false);
+  const [grantingCredits, setGrantingCredits] = useState(false);
+  const [generatingCode, setGeneratingCode] = useState(false);
+
+  async function loadData() {
+    try {
+      const [refRes, instRes] = await Promise.all([
+        api("/admin/referral-codes"),
+        api("/admin/institutions"),
+      ]);
+      setReferrals(refRes.codes || []);
+      setInstitutions(instRes.institutions || []);
+    } catch (err) {
+      if (notify) notify(err.message);
+    }
+  }
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  async function handleCreateStaff(e) {
+    e.preventDefault();
+    setCreatingStaff(true);
+    try {
+      await api("/admin/staff", { method: "POST", body: JSON.stringify(staffForm) });
+      if (notify) notify("Staff member created");
+      setStaffForm({ username: "", password: "", role: "PEER_TO_PEER" });
+    } catch (err) {
+      if (notify) notify(err.message);
+    } finally {
+      setCreatingStaff(false);
+    }
+  }
+
+  async function handleAssignRole(e) {
+    e.preventDefault();
+    setAssigningRole(true);
+    try {
+      await api("/admin/assign-role", { method: "POST", body: JSON.stringify(assignForm) });
+      if (notify) notify("Role updated");
+      setAssignForm({ username: "", role: "SPOC", spocId: "" });
+    } catch (err) {
+      if (notify) notify(err.message);
+    } finally {
+      setAssigningRole(false);
+    }
+  }
+
+  async function handleGrantCredits(e) {
+    e.preventDefault();
+    setGrantingCredits(true);
+    try {
+      const res = await api("/admin/grant-credits", {
+        method: "POST",
+        body: JSON.stringify(creditForm),
+      });
+      if (notify) notify(res.message || "Credits granted successfully");
+      setCreditForm({ username: "", amount: 50, reason: "" });
+    } catch (err) {
+      if (notify) notify(err.message);
+    } finally {
+      setGrantingCredits(false);
+    }
+  }
+
+  async function handleGenerateReferral(e) {
+    if (e) e.preventDefault();
+    const numericAmount = Number(referralAmount);
+    if (Number.isNaN(numericAmount) || numericAmount < 0) {
+      if (notify) notify("Please enter a valid referral amount.");
+      return;
+    }
+
+    setGeneratingCode(true);
+    try {
+      const res = await api("/admin/referral-codes", {
+        method: "POST",
+        body: JSON.stringify({ amount: numericAmount }),
+      });
+      await loadData();
+      if (notify) notify(res.message || `New referral code generated (${numericAmount} ETN)`);
+    } catch (err) {
+      if (notify) notify(err.message);
+    } finally {
+      setGeneratingCode(false);
+    }
+  }
+
+  function handleCopyCode(code) {
+    navigator.clipboard.writeText(code);
+    if (notify) notify(`Copied ${code}`);
+  }
+
+  const activePerm = ROLE_PERMISSIONS[staffForm.role] || ROLE_PERMISSIONS.PEER_TO_PEER;
+
+  return (
+    <div className="rc-wrap">
+      <style>{`
+        .rc-wrap {
+          display: flex;
+          flex-direction: column;
+          gap: 18px;
+          padding-bottom: 2.25rem;
+        }
+        .rc-header {
+          margin-bottom: 2px;
+        }
+        .rc-kicker {
+          font-size: 0.68rem;
+          font-weight: 700;
+          letter-spacing: 0.09em;
+          text-transform: uppercase;
+          color: #8b7ca6;
+        }
+        .rc-title {
+          margin: 2px 0 4px;
+          font-size: 2.15rem;
+          font-weight: 800;
+          color: #160c28;
+          letter-spacing: -0.025em;
+          line-height: 1.12;
+        }
+        .rc-sub {
+          margin: 0;
+          font-size: 0.88rem;
+          color: #6b5e82;
+        }
+
+        /* 2-Column Asymmetric Layout */
+        .rc-grid {
+          display: grid;
+          grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.95fr);
+          gap: 18px;
+          align-items: start;
+        }
+        .rc-col-stack {
+          display: flex;
+          flex-direction: column;
+          gap: 18px;
+        }
+        .rc-card {
+          background: rgba(255, 255, 255, 0.96);
+          border-radius: 22px;
+          padding: 22px 24px;
+          border: 1px solid #ebe2fa;
+          box-shadow: 0 10px 28px rgba(45, 16, 84, 0.04);
+        }
+        .rc-card-title {
+          margin: 0 0 3px;
+          font-size: 1.02rem;
+          font-weight: 800;
+          color: #160c28;
+        }
+        .rc-card-desc {
+          margin: 0 0 16px;
+          font-size: 0.78rem;
+          color: #7c6d96;
+        }
+        .rc-form-grid-2 {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 12px;
+          margin-bottom: 12px;
+        }
+        .rc-field {
+          display: flex;
+          flex-direction: column;
+          gap: 5px;
+          margin-bottom: 12px;
+        }
+        .rc-form-grid-2 .rc-field {
+          margin-bottom: 0;
+        }
+        .rc-label {
+          font-size: 0.7rem;
+          font-weight: 700;
+          color: #6b5e82;
+        }
+        .rc-input,
+        .rc-select {
+          width: 100%;
+          padding: 10px 14px;
+          border-radius: 12px;
+          border: 1px solid #e7ddf7;
+          background: #ebe4f5;
+          color: #160c28;
+          font-size: 0.84rem;
+          font-weight: 500;
+          outline: none;
+          box-sizing: border-box;
+          transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+        }
+        .rc-input::placeholder {
+          color: #8b7ca6;
+        }
+        .rc-input:focus,
+        .rc-select:focus {
+          border-color: #6d28d9;
+          background: #ffffff;
+          box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.1);
+        }
+
+        /* Role Permissions Strip */
+        .rc-perm-strip {
+          display: flex;
+          align-items: center;
+          gap: 9px;
+          padding: 10px 14px;
+          border-radius: 12px;
+          background: #e6ddf3;
+          color: #3f2d5c;
+          font-size: 0.75rem;
+          margin-bottom: 14px;
+        }
+        .rc-perm-dot {
+          width: 14px;
+          height: 14px;
+          border-radius: 50%;
+          border: 1.5px solid #5b21b6;
+          flex-shrink: 0;
+        }
+
+        /* Primary Submit Pill */
+        .rc-submit-btn {
+          width: 100% !important;
+          margin: 0 !important;
+          padding: 11px 18px;
+          border-radius: 999px;
+          border: none;
+          background: linear-gradient(90deg, #3b126e 0%, #24074d 100%);
+          color: #ffffff;
+          font-size: 0.84rem;
+          font-weight: 700;
+          cursor: pointer;
+          box-shadow: 0 8px 18px rgba(36, 7, 77, 0.2);
+          transition: transform 0.16s ease, box-shadow 0.16s ease;
+        }
+        .rc-submit-btn:hover:not(:disabled) {
+          transform: translateY(-1px);
+          box-shadow: 0 12px 24px rgba(36, 7, 77, 0.28);
+        }
+        .rc-submit-btn:disabled {
+          opacity: 0.65;
+          cursor: not-allowed;
+        }
+
+        /* Bulk Temporary IDs Banner */
+        .rc-bulk-banner {
+          background: rgba(255, 255, 255, 0.96);
+          border-radius: 20px;
+          padding: 16px 22px;
+          border: 1px solid #ebe2fa;
+          box-shadow: 0 8px 24px rgba(45, 16, 84, 0.04);
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 14px;
+          flex-wrap: wrap;
+        }
+        .rc-bulk-icon {
+          width: 34px;
+          height: 34px;
+          border-radius: 50%;
+          background: #efe7fb;
+          color: #4c1d95;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+        }
+        .rc-bulk-btn {
+          width: auto !important;
+          margin: 0 !important;
+          padding: 8px 16px;
+          border-radius: 999px;
+          border: 1px solid #e4d8f8;
+          background: #efe7fb;
+          color: #24074d;
+          font-size: 0.78rem;
+          font-weight: 700;
+          cursor: pointer;
+          white-space: nowrap;
+          transition: background 0.16s ease, color 0.16s ease;
+        }
+        .rc-bulk-btn:hover {
+          background: #24074d;
+          color: #ffffff;
+        }
+
+        /* Institutions List */
+        .rc-inst-head {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 12px;
+        }
+        .rc-inst-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 12px 14px;
+          border-radius: 14px;
+          border: 1px solid #f2ebfc;
+          background: #fcfaff;
+          margin-bottom: 8px;
+          transition: border-color 0.15s ease, background 0.15s ease;
+        }
+        .rc-inst-row:hover {
+          background: #f6f0fd;
+          border-color: #dfd2f7;
+        }
+        .rc-inst-row:last-child {
+          margin-bottom: 0;
+        }
+        .rc-inst-icon {
+          width: 30px;
+          height: 30px;
+          border-radius: 9px;
+          background: #eee6fb;
+          color: #4c1d95;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 0.85rem;
+          flex-shrink: 0;
+        }
+
+        /* Referral Codes */
+        .rc-ref-form {
+          display: flex;
+          align-items: flex-end;
+          gap: 10px;
+          margin-bottom: 14px;
+        }
+        .rc-gen-pill-btn {
+          width: auto !important;
+          margin: 0 !important;
+          padding: 10px 18px;
+          border-radius: 999px;
+          border: none;
+          background: linear-gradient(90deg, #3b126e 0%, #24074d 100%);
+          color: #ffffff;
+          font-size: 0.8rem;
+          font-weight: 700;
+          cursor: pointer;
+          white-space: nowrap;
+          box-shadow: 0 6px 14px rgba(36, 7, 77, 0.18);
+        }
+        .rc-gen-pill-btn:disabled {
+          opacity: 0.65;
+          cursor: not-allowed;
+        }
+        .rc-code-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          padding: 10px 14px;
+          border-radius: 12px;
+          background: #f7f4fc;
+          border: 1px solid #ece3fa;
+          margin-bottom: 8px;
+        }
+        .rc-code-row:last-child {
+          margin-bottom: 0;
+        }
+        .rc-code-text {
+          font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+          font-size: 0.8rem;
+          font-weight: 700;
+          color: #2b0d52;
+          letter-spacing: 0.03em;
+          cursor: pointer;
+        }
+        .rc-code-text:hover {
+          text-decoration: underline;
+        }
+        .rc-amt-pill {
+          padding: 3px 9px;
+          border-radius: 999px;
+          background: #fef3c7;
+          color: #92400e;
+          font-size: 0.7rem;
+          font-weight: 800;
+        }
+        .rc-code-pill {
+          padding: 3px 10px;
+          border-radius: 999px;
+          font-size: 0.7rem;
+          font-weight: 700;
+        }
+
+        @media (max-width: 920px) {
+          .rc-grid {
+            grid-template-columns: 1fr;
+          }
+        }
+        @media (max-width: 560px) {
+          .rc-form-grid-2 {
+            grid-template-columns: 1fr;
+          }
+        }
+      `}</style>
+
+      {/* PAGE HEADER */}
+      <div className="rc-header">
+        <div className="rc-kicker">PEOPLE ADMINISTRATION</div>
+        <h1 className="rc-title">Roles &amp; credits</h1>
+        <p className="rc-sub">
+          Create staff access, assign permissions, and manage community credits.
+        </p>
+      </div>
+
+      {/* 2-COLUMN ASYMMETRIC GRID */}
+      <div className="rc-grid">
+        {/* LEFT COLUMN */}
+        <div className="rc-col-stack">
+          {/* Add Staff Member Card */}
+          <form className="rc-card" onSubmit={handleCreateStaff}>
+            <h3 className="rc-card-title">Add staff member</h3>
+            <p className="rc-card-desc">
+              Create a staff account for your community. Students are onboarded through institution codes.
+            </p>
+
+            <div className="rc-form-grid-2">
+              <div className="rc-field">
+                <label className="rc-label">Username</label>
+                <input
+                  className="rc-input"
+                  placeholder="e.g. dr_sharma"
+                  value={staffForm.username}
+                  onChange={(e) => setStaffForm({ ...staffForm, username: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div className="rc-field">
+                <label className="rc-label">Password</label>
+                <input
+                  type="password"
+                  className="rc-input"
+                  placeholder="Minimum 6 characters"
+                  value={staffForm.password}
+                  onChange={(e) => setStaffForm({ ...staffForm, password: e.target.value })}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="rc-field">
+              <label className="rc-label">Role</label>
+              <select
+                className="rc-select"
+                value={staffForm.role}
+                onChange={(e) => setStaffForm({ ...staffForm, role: e.target.value })}
+              >
+                <option value="PEER_TO_PEER">Intern (Peer Support)</option>
+                <option value="MENTOR">Therapist</option>
+                <option value="BLACKBOX_MENTOR">BlackBox Expert</option>
+                <option value="SPOC">SPOC</option>
+                <option value="ADMIN">Admin</option>
+              </select>
+            </div>
+
+            <div className="rc-perm-strip">
+              <span className="rc-perm-dot" />
+              <span>
+                <strong style={{ color: "#160c28" }}>{activePerm.label}</strong>{" "}
+                {activePerm.summary}
+              </span>
+            </div>
+
+            <button type="submit" className="rc-submit-btn" disabled={creatingStaff}>
+              {creatingStaff ? "Creating member..." : "+ Create member"}
+            </button>
+          </form>
+
+          {/* Bulk Temporary IDs Callout */}
+          <div className="rc-bulk-banner">
+            <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+              <span className="rc-bulk-icon">🔑</span>
+              <div>
+                <strong style={{ display: "block", fontSize: "0.9rem", color: "#160c28" }}>
+                  Bulk temporary IDs
+                </strong>
+                <small style={{ display: "block", fontSize: "0.75rem", color: "#7c6d96" }}>
+                  Generate credential pools for student onboarding. SPOCs can turn these into individual QR codes.
+                </small>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="rc-bulk-btn"
+              onClick={() =>
+                notify && notify("Open SPOC / Institutions to generate bulk student credential pools.")
+              }
+            >
+              + Create IDs
+            </button>
+          </div>
+
+          {/* Members by Institution */}
+          <div className="rc-card">
+            <div className="rc-inst-head">
+              <h3 className="rc-card-title" style={{ margin: 0 }}>
+                Members by institution
+              </h3>
+              <span style={{ fontSize: "0.74rem", fontWeight: 700, color: "#8b7ca6" }}>
+                {institutions.length} {institutions.length === 1 ? "institution" : "institutions"}
+              </span>
+            </div>
+
+            {institutions.length === 0 ? (
+              <p className="rc-card-desc" style={{ margin: "12px 0 0" }}>
+                No institutions registered yet.
+              </p>
+            ) : (
+              <div>
+                {institutions.map((inst) => (
+                  <div key={inst.id} className="rc-inst-row">
+                    <div style={{ display: "flex", alignItems: "center", gap: "11px" }}>
+                      <span className="rc-inst-icon">🏛️</span>
+                      <strong style={{ fontSize: "0.84rem", color: "#160c28" }}>
+                        {inst.name}
+                      </strong>
+                    </div>
+                    <div style={{ display: "inline-flex", alignItems: "center", gap: "12px" }}>
+                      <span style={{ fontSize: "0.8rem", fontWeight: 700, color: "#5b4d73" }}>
+                        {inst.studentCount ?? 0}
+                      </span>
+                      <span style={{ color: "#8b7ca6", fontSize: "0.85rem" }}>→</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* RIGHT COLUMN */}
+        <div className="rc-col-stack">
+          {/* Assign Role Card */}
+          <form className="rc-card" onSubmit={handleAssignRole}>
+            <h3 className="rc-card-title">Assign role</h3>
+            <p className="rc-card-desc">
+              Find an existing member and update their community role.
+            </p>
+
+            <div className="rc-field">
+              <label className="rc-label">Member</label>
+              <input
+                className="rc-input"
+                placeholder="Search username..."
+                value={assignForm.username}
+                onChange={(e) => setAssignForm({ ...assignForm, username: e.target.value })}
+                required
+              />
+            </div>
+
+            <div className="rc-form-grid-2" style={{ marginBottom: "14px" }}>
+              <div className="rc-field">
+                <label className="rc-label">Role</label>
+                <select
+                  className="rc-select"
+                  value={assignForm.role}
+                  onChange={(e) => setAssignForm({ ...assignForm, role: e.target.value })}
+                >
+                  <option value="SPOC">SPOC</option>
+                  <option value="MENTOR">Therapist</option>
+                  <option value="PEER_TO_PEER">Intern</option>
+                  <option value="BLACKBOX_MENTOR">Expert</option>
+                  <option value="USER">Student</option>
+                </select>
+              </div>
+
+              <div className="rc-field">
+                <label className="rc-label">Institution</label>
+                <select
+                  className="rc-select"
+                  value={assignForm.spocId}
+                  onChange={(e) => setAssignForm({ ...assignForm, spocId: e.target.value })}
+                >
+                  <option value="">Optional</option>
+                  {institutions.map((inst) => (
+                    <option key={inst.id} value={inst.id}>
+                      {inst.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <button type="submit" className="rc-submit-btn" disabled={assigningRole}>
+              {assigningRole ? "Updating..." : "Assign role"}
+            </button>
+          </form>
+
+          {/* Grant Credits Card */}
+          <form className="rc-card" onSubmit={handleGrantCredits}>
+            <h3 className="rc-card-title">Grant credits</h3>
+            <p className="rc-card-desc">
+              Add Eternian Money (ETN) to a member account.
+            </p>
+
+            <div className="rc-field">
+              <label className="rc-label">Username</label>
+              <input
+                className="rc-input"
+                placeholder="Username"
+                value={creditForm.username}
+                onChange={(e) => setCreditForm({ ...creditForm, username: e.target.value })}
+                required
+              />
+            </div>
+
+            <div className="rc-form-grid-2" style={{ marginBottom: "14px" }}>
+              <div className="rc-field">
+                <label className="rc-label">Credits</label>
+                <input
+                  type="number"
+                  className="rc-input"
+                  value={creditForm.amount}
+                  onChange={(e) => setCreditForm({ ...creditForm, amount: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div className="rc-field">
+                <label className="rc-label">Note</label>
+                <input
+                  className="rc-input"
+                  placeholder="Reason"
+                  value={creditForm.reason}
+                  onChange={(e) => setCreditForm({ ...creditForm, reason: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <button type="submit" className="rc-submit-btn" disabled={grantingCredits}>
+              {grantingCredits ? "Granting..." : "Grant credits"}
+            </button>
+          </form>
+
+          {/* Referral Codes Card */}
+          <div className="rc-card">
+            <h3 className="rc-card-title">Referral codes</h3>
+            <p className="rc-card-desc">
+              Enter the Eternian Money (ETN) amount for the referral code and generate.
+            </p>
+
+            <form className="rc-ref-form" onSubmit={handleGenerateReferral}>
+              <div className="rc-field" style={{ flex: 1, marginBottom: 0 }}>
+                <label className="rc-label">Referral Amount (ETN)</label>
+                <input
+                  type="number"
+                  min="0"
+                  className="rc-input"
+                  placeholder="e.g. 50"
+                  value={referralAmount}
+                  onChange={(e) => setReferralAmount(e.target.value)}
+                  required
+                />
+              </div>
+              <button
+                type="submit"
+                className="rc-gen-pill-btn"
+                disabled={generatingCode}
+              >
+                {generatingCode ? "Generating..." : "Generate +"}
+              </button>
+            </form>
+
+            {referrals.length === 0 ? (
+              <p style={{ fontSize: "0.8rem", color: "#8b7ca6", margin: 0 }}>
+                No referral codes generated yet.
+              </p>
+            ) : (
+              <div>
+                {referrals.map((r) => (
+                  <div key={r.id} className="rc-code-row">
+                    <code
+                      className="rc-code-text"
+                      title="Click to copy referral code"
+                      onClick={() => handleCopyCode(r.code)}
+                    >
+                      {r.code}
+                    </code>
+                    <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                      <span className="rc-amt-pill">
+                        {r.credit_amount ?? 0} ETN
+                      </span>
+                      <span
+                        className="rc-code-pill"
+                        style={
+                          r.is_used
+                            ? { background: "#d1fae5", color: "#047857" }
+                            : { background: "#ede9fe", color: "#5b21b6" }
+                        }
+                      >
+                        {r.is_used ? "Used" : "Unused"}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

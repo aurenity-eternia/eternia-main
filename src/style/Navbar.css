@@ -1,0 +1,242 @@
+
+/* =========================
+   NAVBAR
+========================= */
+
+.topbar {
+  width: 100%;
+  min-height: 85px;
+  padding: 0 5%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #ffffff;
+  box-sizing: border-box;
+  position: relative;
+  z-index: 100;
+  border-bottom: 1px solid #f0edf5;
+}
+
+/* =========================
+   LOGO
+========================= */
+
+.brand {
+  display: flex;
+  align-items: center;
+  text-decoration: none;
+  color: #24202d;
+  flex-shrink: 0;
+}
+
+.brand-symbol {
+  font-size: 38px;
+  font-weight: 700;
+  color: #8b5cf6;
+  line-height: 1;
+  letter-spacing: -4px;
+}
+
+.brand-symbol span {
+  font-size: 25px;
+  margin-left: 2px;
+}
+
+.brand-name {
+  font-size: 29px;
+  font-weight: 500;
+  letter-spacing: -1.5px;
+}
+
+/* =========================
+   NAVIGATION LINKS
+========================= */
+
+.main-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+}
+
+.nav-link {
+  position: relative;
+  text-decoration: none;
+  color: #77717f;
+  font-size: 15px;
+  font-weight: 500;
+  padding: 10px 0;
+  transition: color 0.3s ease;
+  white-space: nowrap;
+}
+
+.nav-link:hover {
+  color: #8b5cf6;
+}
+
+.nav-link.active-link {
+  color: #8b5cf6;
+  font-weight: 600;
+}
+
+.nav-link.active-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 2px;
+  background: #8b5cf6;
+  border-radius: 5px;
+}
+
+/* =========================
+   HEADER ACTIONS
+========================= */
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+/* Icon Buttons */
+
+.icon-button {
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #55505e;
+  cursor: pointer;
+  transition: color 0.3s ease;
+}
+
+.icon-button:hover {
+  color: #8b5cf6;
+}
+
+.icon-button svg {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Profile */
+
+.profile-button {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 2px solid #eee7ff;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #f5f0ff;
+  cursor: pointer;
+}
+
+.profile-button img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* =========================
+   RESPONSIVE DESIGN
+========================= */
+
+@media (max-width: 1024px) {
+  .topbar {
+    padding: 0 3%;
+  }
+
+  .main-nav {
+    gap: 18px;
+  }
+
+  .nav-link {
+    font-size: 13px;
+  }
+
+  .header-actions {
+    gap: 12px;
+  }
+}
+
+@media (max-width: 768px) {
+  .topbar {
+    min-height: 75px;
+    flex-wrap: wrap;
+    padding: 12px 4%;
+    gap: 15px;
+  }
+
+  .brand-symbol {
+    font-size: 32px;
+  }
+
+  .brand-name {
+    font-size: 25px;
+  }
+
+  .main-nav {
+    order: 3;
+    width: 100%;
+    justify-content: flex-start;
+    gap: 25px;
+    overflow-x: auto;
+    padding: 5px 0 10px;
+    scrollbar-width: none;
+  }
+
+  .main-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nav-link {
+    font-size: 13px;
+    flex-shrink: 0;
+  }
+
+  .header-actions {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 480px) {
+  .topbar {
+    padding: 12px 4%;
+  }
+
+  .header-actions {
+    gap: 8px;
+  }
+
+  .icon-button {
+    width: 32px;
+    height: 32px;
+  }
+
+  .icon-button svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .profile-button {
+    width: 35px;
+    height: 35px;
+  }
+
+  .main-nav {
+    gap: 22px;
+  }
+}

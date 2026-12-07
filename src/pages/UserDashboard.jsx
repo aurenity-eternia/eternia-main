@@ -1,0 +1,1013 @@
+import React, { useEffect, useState } from "react";
+import { useAuth } from "../context/AuthContext";
+import { api } from "../api";
+import "../style/UserDashboard.css";
+import "../style/global.css";
+
+import ThinkingLoader from "../lanadingPage/component/ThinkingLoader";
+import ExpertConnectTab from "../pages/UserPages/ExpertConnectTabs";
+import PeerConnectTab from "../pages/UserPages/PeerConnectTab";
+import BlackboxTab from "../pages/UserPages/BlackboxTab";
+import SoundTherapyTab from "../pages/UserPages/SoundTherapyTab";
+import SelfHelpTab from "../pages/UserPages/SelfHelpTab";
+import WalletTab from "../pages/UserPages/WalletTab";
+
+import { SaaraAuthProvider } from "../features/auth/AuthContext";
+import CompanionDashboard from "../features/companion/CompanionDashboard";
+
+const ALLOWED_PEER_ROLES = new Set(["PEER_TO_PEER", "PEER"]);
+
+const TABS = [
+  { id: "overview", label: "Overview" },
+  { id: "sara", label: "SARA" },
+  { id: "expert", label: "Expert Connect" },
+  { id: "peer", label: "Peer Connect" },
+  { id: "blackbox", label: "BlackBox" },
+  { id: "sounds", label: "Sound Therapy" },
+  { id: "wallet", label: "Eternian Wallet" },
+];
+
+function getSessionMeta(type = "") {
+  const upper = type.toUpperCase();
+  if (upper.includes("BLACKBOX")) {
+    return {
+      label: "BlackBox Audio Session",
+      tab: "blackbox",
+      icon: "🎙️",
+    };
+  }
+  if (upper.includes("PEER")) {
+    return {
+      label: "Peer Connect Chat",
+      tab: "peer",
+      icon: "💬",
+    };
+  }
+  if (upper.includes("SARA")) {
+    return {
+      label: "SARA AI Companion",
+      tab: "sara",
+      icon: "✨",
+    };
+  }
+  return {
+    label: "Expert Video Counseling",
+    tab: "expert",
+    icon: "🩺",
+  };
+}
+
+function getStatusStyle(status = "") {
+  const s = status.toUpperCase();
+  if (s === "COMPLETED") {
+    return { bg: "#dcfce7", color: "#15803d", border: "#bbf7d0" };
+  }
+  if (s === "ACTIVE" || s === "IN_PROGRESS" || s === "CONFIRMED" || s === "APPROVED") {
+    return { bg: "#ede9fe", color: "#5b21b6", border: "#ddd6fe" };
+  }
+  if (s === "CANCELLED") {
+    return { bg: "#fee2e2", color: "#b91c1c", border: "#fecaca" };
+  }
+  return { bg: "#fef3c7", color: "#b45309", border: "#fde68a" };
+}
+
+export default function UserDashboard() {
+  const { user, logout } = useAuth();
+  const [activeTab, setActiveTab] = useState("overview");
+  const [loading, setLoading] = useState(true);
+  const [dash, setDash] = useState({
+    profile: {},
+    mentors: [],
+    peers: [],
+    sounds: [],
+    quests: [],
+    completedQuestIds: [],
+    journal: [],
+    sessions: [],
+    transactions: [],
+    pricing: {},
+  });
+  const [toast, setToast] = useState("");
+
+  function notify(msg) {
+    setToast(msg);
+    setTimeout(() => setToast(""), 3500);
+  }
+
+  async function loadDashboard() {
+    try {
+      const res = await api("/user/dashboard");
+      const currentId = res.profile?.id || user?.id;
+      const verifiedPeers = (res.peers || []).filter(
+        (p) =>
+          p.id !== currentId &&
+          ALLOWED_PEER_ROLES.has(String(p.role || "").trim().toUpperCase())
+      );
+
+      setDash({
+        ...res,
+        mentors: res.mentors || [],
+        peers: verifiedPeers,
+        sessions: res.sessions || [],
+        sounds: res.sounds || [],
+        transactions: res.transactions || [],
+      });
+    } catch (err) {
+      notify(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadDashboard();
+  }, []);
+
+  if (loading) {
+    return (
+      <ThinkingLoader
+        fullScreen
+        message="Preparing your sanctuary..."
+        subtext="Syncing your wallet, sessions, and wellbeing tools"
+      />
+    );
+  }
+
+  const activeUser = dash.profile?.id ? { ...user, ...dash.profile } : user;
+  const balance = dash.profile?.credits_balance ?? 0;
+  const currentStreak = dash.profile?.current_streak ?? user?.current_streak ?? 0;
+  const longestStreak = dash.profile?.longest_streak ?? user?.longest_streak ?? 0;
+
+  const onlyPeers = (dash.peers || []).filter(
+    (p) =>
+      p.id !== activeUser?.id &&
+      ALLOWED_PEER_ROLES.has(String(p.role || "").trim().toUpperCase())
+  );
+
+  const peerSessions = (dash.sessions || []).filter((s) =>
+    (s.session_type || "").toUpperCase().includes("PEER")
+  );
+
+  return (
+    <div className="usr-shell">
+      <style>{`
+        .usr-topbar {
+          position: static !important;
+          top: auto !important;
+        }
+
+        /* Keep Saara Companion contained cleanly inside the Eternia tab */
+        .saara-tab-wrapper .saara-screen {
+          min-height: 76vh;
+          border-radius: 24px;
+          overflow: hidden;
+          border: 1px solid #e7ddf7;
+          box-shadow: 0 14px 36px rgba(45, 16, 84, 0.08);
+        }
+
+        /* 12-Column Editorial Bento Grid */
+        .etn-bento-shell {
+          margin-top: 0.85rem;
+          background: rgba(255, 255, 255, 0.76);
+          backdrop-filter: blur(12px);
+          border: 1px solid #e7ddf7;
+          border-radius: 24px;
+          padding: 22px;
+          box-shadow: 0 10px 30px rgba(45, 16, 84, 0.05);
+        }
+        .etn-bento-grid12 {
+          display: grid;
+          grid-template-columns: repeat(12, minmax(0, 1fr));
+          gap: 18px;
+          margin-top: 16px;
+        }
+        .etn-span-5 {
+          grid-column: span 5;
+          min-height: 235px;
+        }
+        .etn-span-7 {
+          grid-column: span 7;
+          min-height: 235px;
+        }
+        .etn-span-4 {
+          grid-column: span 4;
+          min-height: 215px;
+        }
+        .etn-bento-card {
+          position: relative;
+          border-radius: 20px;
+          padding: 24px;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          overflow: hidden;
+          cursor: pointer;
+          border: 1px solid rgba(255, 255, 255, 0.16);
+          box-shadow:
+            0 14px 30px rgba(24, 9, 48, 0.2),
+            inset 0 1px 0 rgba(255, 255, 255, 0.22);
+          transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+                      box-shadow 0.24s ease,
+                      border-color 0.24s ease;
+          color: #ffffff;
+          box-sizing: border-box;
+        }
+        .etn-bento-card::before {
+          content: "";
+          position: absolute;
+          bottom: -35%;
+          right: -15%;
+          width: 220px;
+          height: 220px;
+          border-radius: 50%;
+          background: radial-gradient(circle, rgba(255, 255, 255, 0.12) 0%, transparent 70%);
+          pointer-events: none;
+          transition: transform 0.35s ease;
+        }
+        .etn-bento-card:hover {
+          transform: translateY(-4px);
+          box-shadow:
+            0 22px 42px rgba(36, 7, 77, 0.32),
+            inset 0 1px 0 rgba(255, 255, 255, 0.35);
+          border-color: rgba(255, 255, 255, 0.42);
+        }
+        .etn-bento-card:hover::before {
+          transform: scale(1.2) translate(-10px, -10px);
+        }
+        .etn-bento-top-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          margin-bottom: 14px;
+        }
+        .etn-bento-icon-box {
+          width: 42px;
+          height: 42px;
+          border-radius: 13px;
+          background: rgba(255, 255, 255, 0.1);
+          border: 1px solid rgba(255, 255, 255, 0.2);
+          backdrop-filter: blur(8px);
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+          transition: transform 0.22s ease, background 0.22s ease;
+        }
+        .etn-bento-card:hover .etn-bento-icon-box {
+          transform: scale(1.06);
+          background: rgba(255, 255, 255, 0.16);
+        }
+        .etn-bento-tag {
+          font-size: 0.68rem;
+          font-weight: 700;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+          padding: 4px 11px;
+          border-radius: 999px;
+          background: rgba(255, 255, 255, 0.1);
+          border: 1px solid rgba(255, 255, 255, 0.18);
+          color: rgba(255, 255, 255, 0.92);
+        }
+        .etn-bento-title h4 {
+          margin: 0 0 6px;
+          font-size: 1.26rem;
+          font-weight: 700;
+          letter-spacing: -0.01em;
+          color: #ffffff;
+        }
+        .etn-bento-desc {
+          margin: 0;
+          font-size: 0.9rem;
+          line-height: 1.5;
+          color: rgba(255, 255, 255, 0.84);
+          max-width: 36ch;
+        }
+        .etn-bento-chips {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+          margin-top: 12px;
+        }
+        .etn-bento-mini-chip {
+          font-size: 0.72rem;
+          padding: 3px 9px;
+          border-radius: 999px;
+          background: rgba(255, 255, 255, 0.08);
+          border: 1px solid rgba(255, 255, 255, 0.14);
+          color: rgba(255, 255, 255, 0.85);
+        }
+        .etn-bento-footer {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-top: 18px;
+          padding-top: 12px;
+          border-top: 1px solid rgba(255, 255, 255, 0.1);
+          position: relative;
+          z-index: 2;
+        }
+        .etn-bento-hint {
+          font-size: 0.77rem;
+          color: rgba(255, 255, 255, 0.72);
+          font-weight: 500;
+        }
+        .etn-bento-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 7px 15px;
+          border-radius: 999px;
+          border: 1px solid rgba(255, 255, 255, 0.42);
+          background: rgba(15, 10, 28, 0.48);
+          backdrop-filter: blur(8px);
+          color: #ffffff;
+          font-size: 0.82rem;
+          font-weight: 600;
+          transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+        }
+        .etn-bento-card:hover .etn-bento-pill {
+          background: rgba(255, 255, 255, 0.18);
+          border-color: #ffffff;
+          transform: translateX(2px);
+        }
+        .etn-bento-circle {
+          width: 34px;
+          height: 34px;
+          border-radius: 50%;
+          border: 1px solid rgba(255, 255, 255, 0.42);
+          background: rgba(15, 10, 28, 0.45);
+          backdrop-filter: blur(8px);
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          color: #ffffff;
+          font-size: 0.95rem;
+          transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+        }
+        .etn-bento-card:hover .etn-bento-circle {
+          background: rgba(255, 255, 255, 0.2);
+          border-color: #ffffff;
+          transform: translateX(3px);
+        }
+
+        /* Enhanced Recent Activity Timeline */
+        .etn-activity-shell {
+          margin-top: 1.5rem;
+          background: rgba(255, 255, 255, 0.96);
+          border-radius: 20px;
+          padding: 1.5rem;
+          border: 1px solid #e7ddf7;
+          box-shadow: 0 10px 28px rgba(45, 16, 84, 0.06);
+        }
+        .etn-activity-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 1rem;
+          gap: 12px;
+        }
+        .etn-activity-list {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+        }
+        .etn-activity-item {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 14px;
+          padding: 14px 16px;
+          border-radius: 14px;
+          background: linear-gradient(90deg, #faf7ff 0%, #f4effd 100%);
+          border: 1px solid #ebe2fa;
+          transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+        }
+        .etn-activity-item:hover {
+          transform: translateX(3px);
+          border-color: #cbb5f2;
+          box-shadow: 0 6px 16px rgba(59, 18, 110, 0.07);
+        }
+        .etn-activity-icon {
+          width: 42px;
+          height: 42px;
+          border-radius: 12px;
+          background: linear-gradient(135deg, #2d1847 0%, #150b21 100%);
+          color: #ffffff;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 1.15rem;
+          flex-shrink: 0;
+          box-shadow: 0 6px 14px rgba(24, 9, 48, 0.2);
+        }
+
+        @media (max-width: 960px) {
+          .etn-bento-grid12 {
+            grid-template-columns: 1fr;
+          }
+          .etn-span-5, .etn-span-7, .etn-span-4 {
+            grid-column: span 1;
+            min-height: 200px;
+          }
+          .etn-activity-item {
+            flex-direction: column;
+            align-items: flex-start;
+          }
+        }
+      `}</style>
+
+      <header
+        className="usr-topbar"
+        style={{
+          position: "static",
+          top: "auto",
+          display: "flex",
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: "12px",
+          padding: "10px 22px",
+          borderRadius: "999px",
+        }}
+      >
+        <div
+          className="usr-brand"
+          onClick={() => setActiveTab("overview")}
+          style={{
+            fontWeight: 800,
+            fontSize: "1.25rem",
+            color: "#2b0d52",
+            whiteSpace: "nowrap",
+            cursor: "pointer",
+            flexShrink: 0,
+          }}
+        >
+          Eternia
+        </div>
+
+        <nav
+          className="usr-nav"
+          style={{
+            display: "flex",
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: "6px",
+            flexWrap: "nowrap",
+            overflowX: "auto",
+          }}
+        >
+          {TABS.map((t) => {
+            const isActive = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                className={`usr-nav-btn ${isActive ? "active" : ""}`}
+                onClick={() => setActiveTab(t.id)}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  width: "auto",
+                  padding: "8px 16px",
+                  borderRadius: "999px",
+                  border: "none",
+                  whiteSpace: "nowrap",
+                  cursor: "pointer",
+                  fontSize: "0.88rem",
+                  fontWeight: isActive ? 600 : 500,
+                  background: isActive ? "#24074d" : "transparent",
+                  color: isActive ? "#ffffff" : "#564a6e",
+                }}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div
+          className="usr-topbar-right"
+          style={{
+            display: "flex",
+            flexDirection: "row",
+            alignItems: "center",
+            gap: "10px",
+            flexShrink: 0,
+          }}
+        >
+          <button
+            type="button"
+            className="usr-credit-chip"
+            onClick={() => setActiveTab("wallet")}
+            title="Open Eternian Wallet"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              width: "auto",
+              padding: "7px 14px",
+              borderRadius: "999px",
+              border: "none",
+              background: "#efe7fb",
+              color: "#3b126e",
+              fontWeight: 700,
+              fontSize: "0.84rem",
+              whiteSpace: "nowrap",
+              cursor: "pointer",
+            }}
+          >
+            {balance} Eternian
+          </button>
+
+          <button
+            type="button"
+            className="usr-avatar-btn"
+            onClick={logout}
+            title="Sign Out"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: "38px",
+              height: "38px",
+              minWidth: "38px",
+              padding: 0,
+              borderRadius: "50%",
+              border: "1.5px solid #dfd3f5",
+              background: "#ffffff",
+              color: "#2b0d52",
+              fontWeight: 700,
+              fontSize: "0.85rem",
+              lineHeight: 1,
+              cursor: "pointer",
+            }}
+          >
+            {activeUser?.username?.slice(0, 2).toUpperCase() || "US"}
+          </button>
+        </div>
+      </header>
+
+      {toast && <div className="usr-toast">{toast}</div>}
+
+      <main className="usr-container">
+        {activeTab === "overview" && (
+          <div className="usr-section">
+            <div className="usr-header">
+              <div className="usr-kicker">WELLBEING SANCTUARY</div>
+              <h1>Welcome back, {activeUser?.username}</h1>
+            </div>
+
+            {/* 4 KPI CARDS */}
+            <div className="usr-grid-4">
+              <div className="usr-kpi lavender">
+                <span>ETERNIAN WALLET</span>
+                <h3>{balance} ETN</h3>
+                <small>₹1 = 1 Eternian Money</small>
+              </div>
+              <div className="usr-kpi lavender">
+                <span>WELLBEING XP</span>
+                <h3>{dash.profile?.xp_points ?? 0} XP</h3>
+                <small>Earned from quests</small>
+              </div>
+              <div className="usr-kpi lavender">
+                <span>MY SESSIONS</span>
+                <h3>{(dash.sessions || []).length}</h3>
+                <small>Video, Peer &amp; BlackBox</small>
+              </div>
+              <div className="usr-kpi lavender">
+                <span>DAY STREAK</span>
+                <h3>
+                  {currentStreak} {currentStreak === 1 ? "Day" : "Days"} 🔥
+                </h3>
+                <small>
+                  Best: {longestStreak} {longestStreak === 1 ? "day" : "days"}
+                </small>
+              </div>
+            </div>
+
+            {/* QUICK CARE ACCESS — 12-COLUMN ASYMMETRIC BENTO */}
+            <div className="etn-bento-shell">
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: "10px",
+                }}
+              >
+                <div>
+                  <span className="usr-kicker">INSTANT SUPPORT</span>
+                  <h3 style={{ margin: "2px 0 0", color: "#1c0b36", fontSize: "1.18rem" }}>
+                    Quick Care Access
+                  </h3>
+                </div>
+                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    className="usr-btn-soft"
+                    onClick={() => setActiveTab("selfhelp")}
+                  >
+                    Self-Help Quests
+                  </button>
+                  <button
+                    type="button"
+                    className="usr-btn-soft"
+                    onClick={() => setActiveTab("wallet")}
+                  >
+                    + Add Eternian Money
+                  </button>
+                </div>
+              </div>
+
+              <div className="etn-bento-grid12">
+                {/* TOP ROW LEFT (5 COLS): SARA AI Companion */}
+                <div
+                  className="etn-bento-card etn-span-5"
+                  onClick={() => setActiveTab("sara")}
+                  style={{
+                    background:
+                      "radial-gradient(circle at 70% 28%, rgba(96, 165, 250, 0.34), transparent 56%), linear-gradient(165deg, #0d1d3a 0%, #173261 55%, #0a152b 100%)",
+                  }}
+                >
+                  <div style={{ position: "relative", zIndex: 2 }}>
+                    <div className="etn-bento-top-row">
+                      <span className="etn-bento-icon-box">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#93c5fd" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z" />
+                        </svg>
+                      </span>
+                      <span className="etn-bento-tag">24/7 AI Guide</span>
+                    </div>
+                    <div className="etn-bento-title">
+                      <h4>SARA</h4>
+                    </div>
+                    <p className="etn-bento-desc">
+                      Your always-available wellbeing companion for instant grounding and reflection.
+                    </p>
+                  </div>
+                  <div className="etn-bento-footer">
+                    <span className="etn-bento-hint">Always online</span>
+                    <span className="etn-bento-pill">Talk to SARA →</span>
+                  </div>
+                </div>
+
+                {/* TOP ROW RIGHT (7 COLS): Expert Connect */}
+                <div
+                  className="etn-bento-card etn-span-7"
+                  onClick={() => setActiveTab("expert")}
+                  style={{
+                    background:
+                      "radial-gradient(circle at 75% 42%, rgba(244, 114, 182, 0.24), transparent 52%), linear-gradient(155deg, #25133b 0%, #432266 58%, #1a0e2b 100%)",
+                  }}
+                >
+                  <div style={{ position: "relative", zIndex: 2 }}>
+                    <div className="etn-bento-top-row">
+                      <span className="etn-bento-icon-box">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#e9d5ff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3" />
+                          <path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4" />
+                          <circle cx="20" cy="10" r="2" />
+                        </svg>
+                      </span>
+                      <span className="etn-bento-tag">1-on-1 Video Counseling</span>
+                    </div>
+                    <div className="etn-bento-title">
+                      <h4>Expert Connect</h4>
+                    </div>
+                    <p className="etn-bento-desc">
+                      Book a confidential 1-on-1 video session with certified mental health experts and psychologists.
+                    </p>
+                    <div className="etn-bento-chips">
+                      <span className="etn-bento-mini-chip">Stress &amp; Anxiety</span>
+                      <span className="etn-bento-mini-chip">Academic Pressure</span>
+                      <span className="etn-bento-mini-chip">Confidential Video</span>
+                    </div>
+                  </div>
+                  <div className="etn-bento-footer">
+                    <span className="etn-bento-hint">
+                      {(dash.mentors || []).length} verified counselors available
+                    </span>
+                    <span className="etn-bento-pill">Book Session →</span>
+                  </div>
+                </div>
+
+                {/* BOTTOM ROW 1 (4 COLS): BlackBox */}
+                <div
+                  className="etn-bento-card etn-span-4"
+                  onClick={() => setActiveTab("blackbox")}
+                  style={{
+                    background:
+                      "radial-gradient(circle at 60% 80%, rgba(250, 204, 21, 0.25), transparent 52%), linear-gradient(145deg, #1a0f29 0%, #2d1847 58%, #150b21 100%)",
+                  }}
+                >
+                  <div style={{ position: "relative", zIndex: 2 }}>
+                    <div className="etn-bento-top-row">
+                      <span className="etn-bento-icon-box">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#facc15" strokeWidth="2.2" strokeLinecap="round">
+                          <path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4" />
+                        </svg>
+                      </span>
+                      <span className="etn-bento-tag">1-on-1 Audio</span>
+                    </div>
+                    <div className="etn-bento-title">
+                      <h4>BlackBox</h4>
+                    </div>
+                    <p className="etn-bento-desc">
+                      Book a 30-minute voice-only counseling session with a BlackBox audio expert.
+                    </p>
+                  </div>
+                  <div className="etn-bento-footer">
+                    <span className="etn-bento-hint">Voice-Only</span>
+                    <span className="etn-bento-pill">Enter Blackbox →</span>
+                  </div>
+                </div>
+
+                {/* BOTTOM ROW 2 (4 COLS): Peer Connect */}
+                <div
+                  className="etn-bento-card etn-span-4"
+                  onClick={() => setActiveTab("peer")}
+                  style={{
+                    background:
+                      "radial-gradient(circle at 50% 68%, rgba(192, 132, 252, 0.28), transparent 56%), linear-gradient(155deg, #24113b 0%, #3d1c63 58%, #180b29 100%)",
+                  }}
+                >
+                  <div style={{ position: "relative", zIndex: 2 }}>
+                    <div className="etn-bento-top-row">
+                      <span className="etn-bento-icon-box">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#e9d5ff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                          <circle cx="9" cy="7" r="4" />
+                          <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                        </svg>
+                      </span>
+                      <span className="etn-bento-tag">Student Listeners</span>
+                    </div>
+                    <div className="etn-bento-title">
+                      <h4>Peer Connect</h4>
+                    </div>
+                    <p className="etn-bento-desc">
+                      Talk to trained student peers who truly understand.
+                    </p>
+                  </div>
+                  <div className="etn-bento-footer">
+                    <span className="etn-bento-hint">
+                      {onlyPeers.length} {onlyPeers.length === 1 ? "peer" : "peers"} available
+                    </span>
+                    <span className="etn-bento-circle">→</span>
+                  </div>
+                </div>
+
+                {/* BOTTOM ROW 3 (4 COLS): Sound Therapy */}
+                <div
+                  className="etn-bento-card etn-span-4"
+                  onClick={() => setActiveTab("sounds")}
+                  style={{
+                    background:
+                      "radial-gradient(circle at 50% 62%, rgba(52, 211, 153, 0.26), transparent 56%), linear-gradient(145deg, #0e221d 0%, #193b32 58%, #0b1a16 100%)",
+                  }}
+                >
+                  <div style={{ position: "relative", zIndex: 2 }}>
+                    <div className="etn-bento-top-row">
+                      <span className="etn-bento-icon-box">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#a7f3d0" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M12 3c-2.5 3-4 5.5-4 8a4 4 0 0 0 8 0c0-2.5-1.5-5-4-8Z" />
+                          <path d="M5 12c-1.5 2-2 3.5-2 5a4 4 0 0 0 6 3.4" />
+                          <path d="M19 12c1.5 2 2 3.5 2 5a4 4 0 0 1-6 3.4" />
+                        </svg>
+                      </span>
+                      <span className="etn-bento-tag">Audio Sanctuary</span>
+                    </div>
+                    <div className="etn-bento-title">
+                      <h4>Sound Therapy</h4>
+                    </div>
+                    <p className="etn-bento-desc">
+                      Heal, focus, and feel calmer with curated sound journeys.
+                    </p>
+                  </div>
+                  <div className="etn-bento-footer">
+                    <span className="etn-bento-hint">Listen &amp; unwind</span>
+                    <span className="etn-bento-circle">→</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* ENHANCED RECENT ACTIVITY */}
+            <div className="etn-activity-shell">
+              <div className="etn-activity-header">
+                <div>
+                  <span className="usr-kicker">WELLBEING HISTORY</span>
+                  <h3 style={{ margin: "2px 0 0", fontSize: "1.18rem", color: "#1c0b36" }}>
+                    Recent Activity
+                  </h3>
+                </div>
+                {(dash.sessions || []).length > 0 && (
+                  <span
+                    style={{
+                      background: "#efe7fb",
+                      color: "#3b126e",
+                      padding: "5px 12px",
+                      borderRadius: "999px",
+                      fontSize: "0.78rem",
+                      fontWeight: 700,
+                    }}
+                  >
+                    {dash.sessions.length} Total Session{dash.sessions.length === 1 ? "" : "s"}
+                  </span>
+                )}
+              </div>
+
+              {(dash.sessions || []).length === 0 ? (
+                <div
+                  style={{
+                    textAlign: "center",
+                    padding: "2rem 1rem",
+                    borderRadius: "16px",
+                    background: "linear-gradient(135deg, #f9f6ff 0%, #f1eafc 100%)",
+                    border: "1px dashed #d5c3f5",
+                  }}
+                >
+                  <div style={{ fontSize: "2rem", marginBottom: "8px" }}>🌿</div>
+                  <strong style={{ display: "block", color: "#24074d", fontSize: "1rem" }}>
+                    Your sanctuary journey starts here
+                  </strong>
+                  <p className="usr-sub" style={{ maxWidth: "42ch", margin: "4px auto 14px" }}>
+                    You haven&apos;t booked a session yet. Talk to SARA AI anytime or connect with a certified expert.
+                  </p>
+                  <div style={{ display: "flex", justifyContent: "center", gap: "10px", flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      className="usr-btn-primary"
+                      onClick={() => setActiveTab("sara")}
+                    >
+                      Chat with SARA
+                    </button>
+                    <button
+                      type="button"
+                      className="usr-btn-soft"
+                      onClick={() => setActiveTab("expert")}
+                    >
+                      Explore Experts
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="etn-activity-list">
+                  {dash.sessions.slice(0, 5).map((s) => {
+                    const meta = getSessionMeta(s.session_type);
+                    const badge = getStatusStyle(s.status);
+                    const dateSource = s.scheduled_at || s.created_at;
+                    const formattedDate = new Date(dateSource).toLocaleDateString("en-IN", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    });
+                    const formattedTime = new Date(dateSource).toLocaleTimeString("en-IN", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    });
+
+                    return (
+                      <div key={s.id} className="etn-activity-item">
+                        <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+                          <div className="etn-activity-icon">{meta.icon}</div>
+                          <div>
+                            <strong
+                              style={{
+                                display: "block",
+                                color: "#1c0b36",
+                                fontSize: "0.96rem",
+                              }}
+                            >
+                              {meta.label}
+                            </strong>
+                            <small style={{ color: "#6b5e82", fontSize: "0.82rem" }}>
+                              {formattedDate} at {formattedTime}
+                              {s.provider?.username ? ` · with ${s.provider.username}` : ""}
+                            </small>
+                          </div>
+                        </div>
+
+                        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                          <span
+                            style={{
+                              padding: "4px 12px",
+                              borderRadius: "999px",
+                              fontSize: "0.74rem",
+                              fontWeight: 700,
+                              background: badge.bg,
+                              color: badge.color,
+                              border: `1px solid ${badge.border}`,
+                              letterSpacing: "0.4px",
+                            }}
+                          >
+                            {s.status}
+                          </span>
+
+                          <button
+                            type="button"
+                            className="usr-btn-soft"
+                            onClick={() => setActiveTab(meta.tab)}
+                            style={{ padding: "5px 12px", fontSize: "0.78rem" }}
+                          >
+                            Open →
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {activeTab === "sara" && (
+          <div className="saara-tab-wrapper">
+            <SaaraAuthProvider eterniaUser={activeUser}>
+              <CompanionDashboard />
+            </SaaraAuthProvider>
+          </div>
+        )}
+
+        {activeTab === "expert" && (
+          <ExpertConnectTab
+            user={activeUser}
+            mentors={dash.mentors || []}
+            sessions={dash.sessions || []}
+            balance={balance}
+            pricing={dash.pricing?.EXPERT_VIDEO}
+            onRefresh={loadDashboard}
+            notify={notify}
+          />
+        )}
+
+        {activeTab === "peer" && (
+          <PeerConnectTab
+            user={activeUser}
+            peers={onlyPeers}
+            sessions={peerSessions}
+            balance={balance}
+            pricing={dash.pricing?.PEER_CHAT}
+            onRefresh={loadDashboard}
+            notify={notify}
+          />
+        )}
+
+        {activeTab === "blackbox" && (
+          <BlackboxTab
+            user={activeUser}
+            sessions={dash.sessions || []}
+            balance={balance}
+            pricing={dash.pricing?.BLACKBOX_VOICE}
+            onRefresh={loadDashboard}
+            notify={notify}
+          />
+        )}
+
+        {activeTab === "sounds" && (
+          <SoundTherapyTab
+            sounds={dash.sounds || []}
+            unlockedIds={dash.unlockedSoundIds || []}
+            balance={balance}
+            globalFree={dash.pricing?.SOUND_THERAPY?.is_free}
+            onRefresh={loadDashboard}
+            notify={notify}
+          />
+        )}
+
+        {activeTab === "selfhelp" && (
+          <SelfHelpTab
+            quests={dash.quests || []}
+            completedQuestIds={dash.completedQuestIds || []}
+            journal={dash.journal || []}
+            onRefresh={loadDashboard}
+            notify={notify}
+          />
+        )}
+
+        {activeTab === "wallet" && (
+          <WalletTab
+            balance={balance}
+            xp={
+              dash?.xp_points ??
+              dash?.xp ??
+              dash?.user?.xp_points ??
+              dash?.user?.xp ??
+              dash?.profile?.xp_points ??
+              dash?.profile?.xp ??
+              0
+            }
+            transactions={dash.transactions || []}
+            onRefresh={loadDashboard}
+            notify={notify}
+          />
+        )}
+      </main>
+    </div>
+  );
+}

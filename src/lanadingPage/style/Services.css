@@ -1,0 +1,448 @@
+
+/* =====================================
+   SERVICES SECTION
+===================================== */
+
+.services-section {
+  position: relative;
+  min-height: 100vh;
+  padding: 85px 5% 90px;
+  overflow: hidden;
+  isolation: isolate;
+
+  background:
+    radial-gradient(
+      ellipse at 50% 45%,
+      rgba(113, 47, 157, 0.16),
+      transparent 55%
+    ),
+    #090711;
+
+  color: #fff;
+}
+
+/* Ambient background glow */
+
+.services-section::before,
+.services-section::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 350px;
+  height: 350px;
+  border-radius: 50%;
+  filter: blur(110px);
+  opacity: 0.2;
+  pointer-events: none;
+}
+
+.services-section::before {
+  background: #c36c8b;
+  top: 15%;
+  left: -180px;
+}
+
+.services-section::after {
+  background: #7555ff;
+  bottom: 0;
+  right: -180px;
+}
+
+/* =====================================
+   HEADER
+===================================== */
+
+.services-header {
+  text-align: center;
+  margin: 0 auto 45px;
+}
+
+.services-eyebrow {
+  display: inline-block;
+  margin-bottom: 10px;
+
+  font-size: 10px;
+  letter-spacing: 3px;
+  color: #d9a1f6;
+}
+
+.services-header h2 {
+  margin: 0;
+
+  font-size: clamp(28px, 3.5vw, 42px);
+  font-weight: 700;
+  letter-spacing: -1.5px;
+}
+
+.services-header h2 span {
+  color: #d99af5;
+}
+
+.services-header p {
+  margin: 12px 0 0;
+
+  font-size: 13px;
+  line-height: 1.6;
+  color: rgba(255,255,255,0.68);
+}
+
+/* =====================================
+   PUZZLE GRID
+===================================== */
+
+.puzzle-layout {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 1fr)
+    minmax(0, 1.12fr)
+    minmax(0, 1fr);
+
+  grid-template-rows: 250px 250px;
+
+  grid-template-areas:
+    "blackbox center peer"
+    "expert sara sound";
+
+  gap: 14px;
+  align-items: stretch;
+}
+
+/* Card placement */
+
+.card-blackbox {
+  grid-area: blackbox;
+  border-radius: 34px 65px 34px 34px;
+  z-index: 2;
+}
+
+.card-expert {
+  grid-area: expert;
+  border-radius: 34px 34px 34px 65px;
+  z-index: 2;
+}
+
+.card-peer {
+  grid-area: peer;
+  border-radius: 65px 34px 34px 34px;
+  z-index: 2;
+}
+
+.card-sound {
+  grid-area: sound;
+  border-radius: 34px 34px 65px 34px;
+  z-index: 2;
+}
+
+.card-sara {
+  grid-area: sara;
+  border-radius: 55px;
+  z-index: 2;
+}
+
+/* =====================================
+   PUZZLE CONNECTORS
+===================================== */
+
+/* Circular connection tabs */
+
+.puzzle-card::after {
+  content: "";
+  position: absolute;
+  z-index: 3;
+
+  width: 52px;
+  height: 52px;
+
+  border-radius: 50%;
+
+  background: inherit;
+  border: 2px solid var(--glow);
+
+  box-shadow:
+    0 0 14px var(--glow),
+    inset 0 0 10px rgba(255,255,255,0.06);
+
+  pointer-events: none;
+}
+
+/* Left cards connect inward */
+
+.card-blackbox::after,
+.card-expert::after {
+  right: -30px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+/* Right cards connect inward */
+
+.card-peer::after,
+.card-sound::after {
+  left: -30px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+/* Center-bottom card connects upward */
+
+.card-sara::after {
+  top: -30px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* =====================================
+   CENTRAL ETERNIA PIECE
+===================================== */
+
+.eternia-center {
+  grid-area: center;
+
+  position: relative;
+  z-index: 4;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  min-width: 0;
+}
+
+/* Outer glow */
+
+.center-glow {
+  position: absolute;
+  width: 85%;
+  height: 85%;
+
+  background: #a34de9;
+  opacity: 0.23;
+  filter: blur(55px);
+  border-radius: 50%;
+}
+
+/* Center arch */
+
+.center-arch {
+  position: relative;
+
+  width: 90%;
+  height: 90%;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  overflow: hidden;
+
+  border-radius: 48% 48% 35% 35% / 45% 45% 22% 22%;
+
+  border: 2px solid rgba(225, 151, 255, 0.85);
+
+  background:
+    radial-gradient(
+      ellipse at 50% 15%,
+      rgba(209, 128, 255, 0.25),
+      transparent 60%
+    ),
+    linear-gradient(
+      160deg,
+      #291532,
+      #130b22 65%,
+      #35203e
+    );
+
+  box-shadow:
+    0 0 12px rgba(219, 132, 255, 0.85),
+    0 0 35px rgba(174, 74, 255, 0.35),
+    inset 0 0 35px rgba(255, 190, 255, 0.09);
+}
+
+/* Decorative stars */
+
+.center-stars {
+  position: absolute;
+  top: 12%;
+  left: 15%;
+
+  color: #f7d9a1;
+  font-size: 20px;
+}
+
+/* Moon */
+
+.center-moon {
+  margin-bottom: 5px;
+
+  font-size: 65px;
+  line-height: 1;
+
+  color: #f4a5d8;
+
+  text-shadow:
+    0 0 12px #f5a2db,
+    0 0 30px rgba(232, 111, 207, 0.8);
+}
+
+/* Eternia name */
+
+.center-arch h3 {
+  margin: 0;
+
+  font-family: Georgia, serif;
+  font-size: clamp(32px, 4vw, 49px);
+  font-weight: 500;
+  letter-spacing: 1px;
+
+  color: #fff3ff;
+
+  text-shadow:
+    0 0 12px rgba(255, 208, 255, 0.6);
+}
+
+.center-arch p {
+  margin: 9px 0 0;
+
+  text-align: center;
+
+  font-size: 12px;
+  line-height: 1.6;
+  color: rgba(255,255,255,0.82);
+}
+
+/* Platform */
+
+.center-platform {
+  position: absolute;
+  bottom: 9%;
+
+  width: 65%;
+  height: 8px;
+
+  border-radius: 50%;
+
+  background: #f7b2b5;
+  box-shadow:
+    0 0 12px #ffa3d5,
+    0 0 28px #d27dff;
+}
+
+/* =====================================
+   RESPONSIVE TABLET
+===================================== */
+
+@media (max-width: 900px) {
+  .puzzle-layout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: 230px 230px 230px;
+
+    grid-template-areas:
+      "blackbox peer"
+      "expert sound"
+      "sara sara";
+  }
+
+  .eternia-center {
+    display: none;
+  }
+
+  .card-blackbox::after,
+  .card-expert::after,
+  .card-peer::after,
+  .card-sound::after,
+  .card-sara::after {
+    display: none;
+  }
+
+  .card-sara {
+    width: 65%;
+    justify-self: center;
+  }
+}
+
+/* =====================================
+   RESPONSIVE MOBILE
+===================================== */
+
+@media (max-width: 560px) {
+  .services-section {
+    padding: 65px 18px 55px;
+  }
+
+  .services-header {
+    margin-bottom: 30px;
+  }
+
+  .services-header h2 {
+    font-size: 29px;
+  }
+
+  .services-header p {
+    max-width: 310px;
+    margin: 10px auto 0;
+    font-size: 12px;
+  }
+
+  .puzzle-layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(5, 200px);
+
+    grid-template-areas:
+      "blackbox"
+      "expert"
+      "peer"
+      "sound"
+      "sara";
+
+    gap: 16px;
+  }
+
+  .puzzle-layout .puzzle-card {
+    width: 100%;
+    height: 200px;
+    border-radius: 30px;
+  }
+
+  .puzzle-layout .card-sara {
+    width: 100%;
+  }
+
+  .puzzle-card::after {
+    display: none;
+  }
+
+  .puzzle-card-content {
+    padding: 20px;
+  }
+
+  .puzzle-card-heading h3 {
+    font-size: 19px;
+  }
+
+  .puzzle-card-content p {
+    max-width: 230px;
+    font-size: 13px;
+  }
+
+  .center-arch {
+    width: 100%;
+  }
+}
+
+/* =====================================
+   ACCESSIBILITY
+===================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .puzzle-card,
+  .puzzle-card-image,
+  .puzzle-card-button {
+    transition: none;
+  }
+}

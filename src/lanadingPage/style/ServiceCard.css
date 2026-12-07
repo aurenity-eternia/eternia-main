@@ -1,0 +1,147 @@
+
+.puzzle-card {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  overflow: visible;
+
+  filter: drop-shadow(0 0 7px var(--glow));
+  transition: filter 0.35s ease, transform 0.35s ease;
+}
+
+/* SVG puzzle silhouette */
+
+.puzzle-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  z-index: -1;
+}
+
+.puzzle-outline {
+  fill: none;
+  stroke: var(--glow);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 7px var(--glow));
+  vector-effect: non-scaling-stroke;
+}
+
+/* Card content */
+
+.puzzle-card-content {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+
+  padding: 30px 28px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.puzzle-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.puzzle-icon {
+  font-size: 23px;
+  color: white;
+}
+
+.puzzle-card-heading h3 {
+  margin: 0;
+  color: white;
+  font-size: clamp(15px, 1.5vw, 21px);
+  font-weight: 650;
+}
+
+.puzzle-card-content p {
+  max-width: 190px;
+  margin: 10px 0;
+  color: rgba(255,255,255,.88);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.puzzle-card-button {
+  position: absolute;
+  right: 25px;
+  bottom: 27px;
+
+  width: 38px;
+  height: 38px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  color: white;
+  font-size: 22px;
+  text-decoration: none;
+
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.4);
+  background: rgba(255,255,255,.14);
+
+  backdrop-filter: blur(10px);
+  transition: all .3s ease;
+}
+
+.puzzle-card-button:hover {
+  background: var(--glow);
+  transform: translateX(3px);
+}
+
+/* Individual color themes */
+
+.theme-orange {
+  --glow: #f4a56e;
+}
+
+.theme-peach {
+  --glow: #f3a18b;
+}
+
+.theme-purple {
+  --glow: #cb81ff;
+}
+
+.theme-green {
+  --glow: #6bdfa3;
+}
+
+.theme-blue {
+  --glow: #648eff;
+}
+
+/* Hover */
+
+.puzzle-card:hover {
+  transform: translateY(-3px);
+  filter: drop-shadow(0 0 15px var(--glow));
+}
+
+/* Responsive content */
+
+@media (max-width: 650px) {
+  .puzzle-card-content {
+    padding: 25px 28px;
+  }
+
+  .puzzle-card-heading h3 {
+    font-size: 18px;
+  }
+
+  .puzzle-card-content p {
+    font-size: 12px;
+    max-width: 230px;
+  }
+}

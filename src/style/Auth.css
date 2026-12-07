@@ -1,0 +1,402 @@
+/* Split Screen Layout (Login & Signup Forms) */
+.eternia-split-shell {
+  display: flex;
+  min-height: 100vh;
+  width: 100%;
+  font-family: "Poppins", "Inter", sans-serif;
+}
+
+.eternia-form-side {
+  flex: 1;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem;
+}
+
+.eternia-auth-box {
+  width: 100%;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.eternia-heading {
+  font-size: 2rem;
+  font-weight: 700;
+  color: #0f0a19;
+  margin-bottom: 1.75rem;
+}
+
+/* Inputs */
+.eternia-form-stack {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.eternia-input {
+  width: 100%;
+  padding: 0.95rem 1.2rem;
+  border-radius: 10px;
+  border: none;
+  background: #ece9f1;
+  color: #1e1633;
+  font-size: 0.95rem;
+  outline: none;
+  margin-bottom: 1rem;
+  box-sizing: border-box;
+}
+
+.eternia-form-stack .eternia-input {
+  margin-bottom: 0;
+}
+
+.eternia-input::placeholder {
+  color: #7c748c;
+}
+
+.eternia-input-with-arrow {
+  position: relative;
+  width: 100%;
+}
+
+.eternia-arrow-btn,
+.eternia-check-btn {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  color: #2b124c;
+  font-size: 1.2rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Toggle Pill (INDIVIDUAL | By SPOC) */
+.eternia-toggle-pill {
+  display: flex;
+  width: 100%;
+  background: #ece9f1;
+  border-radius: 12px;
+  padding: 4px;
+  margin-bottom: 1.5rem;
+}
+
+.eternia-toggle-pill button {
+  flex: 1;
+  padding: 0.75rem;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #1e1633;
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.eternia-toggle-pill button.active {
+  background: linear-gradient(90deg, #5e239d 0%, #19053a 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(49, 13, 99, 0.3);
+}
+
+/* Primary Purple Gradient Button */
+.eternia-gradient-btn {
+  width: 210px;
+  padding: 0.9rem 1.5rem;
+  margin: 1rem auto 0;
+  border: none;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #5e239d 0%, #19053a 100%);
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 0.9rem;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  display: block;
+  transition: opacity 0.2s;
+}
+
+.eternia-gradient-btn:hover {
+  opacity: 0.92;
+}
+
+/* Links & Checkbox */
+.eternia-forgot-row {
+  margin-bottom: 1rem;
+}
+
+.eternia-purple-link {
+  color: #4c1d95;
+  font-size: 0.88rem;
+  font-weight: 500;
+  text-decoration: none;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.eternia-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.85rem;
+  color: #4c1d95;
+  margin-top: 0.25rem;
+  cursor: pointer;
+}
+
+.eternia-helper-text {
+  text-align: center;
+  color: #4c1d95;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  margin: 0.75rem 0;
+}
+
+/* Purple Hero Side */
+.eternia-hero-side {
+  flex: 1;
+  background: linear-gradient(rgba(45, 16, 84, 0.65), rgba(26, 7, 52, 0.85)),
+    url("/images/eternia-hero.jpg") center/cover no-repeat;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem;
+  color: #ffffff;
+  text-align: center;
+}
+
+.eternia-hero-overlay {
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.eternia-hero-overlay h2 {
+  font-size: 2.25rem;
+  font-weight: 700;
+  margin-bottom: 1rem;
+}
+
+.eternia-hero-overlay p {
+  font-size: 1rem;
+  line-height: 1.5;
+  color: #e9d8fd;
+  margin-bottom: 2rem;
+}
+
+.eternia-glass-btn {
+  padding: 0.85rem 3rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(8px);
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 0.9rem;
+  text-decoration: none;
+  transition: background 0.2s;
+}
+
+.eternia-glass-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+/* SCREEN 1: Full-screen Landing Selection */
+.eternia-landing-shell {
+  min-height: 100vh;
+  background: linear-gradient(rgba(30, 10, 60, 0.72), rgba(20, 5, 45, 0.85)),
+    url("/images/eternia-hero.jpg") center/cover no-repeat;
+  display: flex;
+  flex-direction: column;
+  padding: 1.5rem 3rem;
+  color: #ffffff;
+  font-family: "Poppins", "Inter", sans-serif;
+}
+
+.eternia-navbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 1.5rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(12px);
+}
+
+.eternia-logo {
+  font-weight: 700;
+  font-size: 1.25rem;
+  letter-spacing: 0.5px;
+}
+
+.eternia-nav-links {
+  display: flex;
+  gap: 2rem;
+}
+
+.eternia-nav-links a {
+  color: #e9d8fd;
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+
+.eternia-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.eternia-nav-signin {
+  color: #ffffff;
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+
+.eternia-nav-pill {
+  background: #ffffff;
+  color: #19053a;
+  border: none;
+  padding: 0.55rem 1.35rem;
+  border-radius: 999px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.eternia-landing-center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.eternia-landing-center h1 {
+  font-size: 2.25rem;
+  font-weight: 600;
+  margin-bottom: 2.5rem;
+}
+
+.eternia-choice-cards {
+  display: flex;
+  gap: 2.5rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.eternia-glass-card {
+  width: 240px;
+  padding: 2rem 1.5rem;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(45, 18, 82, 0.55);
+  backdrop-filter: blur(14px);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.65rem;
+  cursor: pointer;
+  transition: transform 0.2s, border-color 0.2s;
+}
+
+.eternia-glass-card:hover {
+  transform: translateY(-4px);
+  border-color: #ffffff;
+}
+
+.eternia-card-icon {
+  font-size: 2.2rem;
+  margin-bottom: 0.25rem;
+}
+
+.eternia-glass-card strong {
+  font-size: 1.1rem;
+  letter-spacing: 0.5px;
+}
+
+.eternia-glass-card span {
+  font-size: 0.85rem;
+  color: #e9d8fd;
+  line-height: 1.4;
+}
+
+/* SCREEN 6: Security Questions Screen */
+.eternia-questions-shell {
+  min-height: 100vh;
+  background: radial-gradient(circle at center, #5b21b6 0%, #c4b5fd 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  font-family: "Poppins", "Inter", sans-serif;
+}
+
+.eternia-questions-box {
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  text-align: center;
+}
+
+.eternia-questions-box h2 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #0f0a19;
+  margin-bottom: 0.5rem;
+}
+
+.eternia-select {
+  width: 100%;
+  padding: 0.95rem 1.2rem;
+  border-radius: 10px;
+  border: none;
+  background: rgba(255, 255, 255, 0.65);
+  color: #0f0a19;
+  font-weight: 500;
+  font-size: 0.95rem;
+  outline: none;
+}
+
+/* Status Messages */
+.eternia-error {
+  color: #dc2626;
+  font-size: 0.85rem;
+  margin-top: 0.75rem;
+  text-align: center;
+}
+
+.eternia-success,
+.eternia-verified-badge {
+  color: #15803d;
+  background: #dcfce7;
+  padding: 0.5rem 0.9rem;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  margin-top: 0.75rem;
+  text-align: center;
+  width: 100%;
+}
+
+/* Responsive Mobile Stacking */
+@media (max-width: 820px) {
+  .eternia-split-shell {
+    flex-direction: column;
+  }
+  .eternia-hero-side {
+    padding: 2.5rem 1.5rem;
+  }
+}

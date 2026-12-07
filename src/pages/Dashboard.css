@@ -1,0 +1,266 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+:root {
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #09090d;
+  background: #f6f6fc;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: #f6f6fc;
+}
+
+button, a { font: inherit; }
+a { color: inherit; text-decoration: none; }
+
+.dashboard {
+  width: min(100% - 64px, 1792px);
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 26px 0 30px;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  min-height: 88px;
+  display: grid;
+  grid-template-columns: 230px 1fr 180px;
+  align-items: center;
+  gap: 20px;
+  padding: 0 20px 0 38px;
+  border: 1px solid #d9b9d4;
+  border-radius: 999px;
+  background: linear-gradient(110deg, #dedee7, #d2d2dc);
+  box-shadow: inset 0 1px 2px #fff9, 0 2px 8px #30233a08;
+}
+
+.brand {
+  width: max-content;
+  display: flex;
+  align-items: center;
+  position: relative;
+  font-family: Georgia, serif;
+  font-size: 29px;
+  letter-spacing: -1.3px;
+}
+
+.brand-symbol {
+  position: relative;
+  font-size: 42px;
+  line-height: .8;
+  font-style: italic;
+  margin-right: -3px;
+}
+.brand-symbol span {
+  position: absolute;
+  left: 8px;
+  top: 20px;
+  font-size: 31px;
+  color: #6f9b9d;
+}
+.brand-name { padding-left: 1px; }
+
+.main-nav {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(20px, 3.1vw, 62px);
+  white-space: nowrap;
+}
+.main-nav a {
+  font-size: clamp(14px, 1.35vw, 21px);
+  font-weight: 500;
+  transition: opacity .2s ease;
+}
+.main-nav a:hover { opacity: .58; }
+
+.header-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 18px;
+}
+.icon-button, .profile-button {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.icon-button svg {
+  width: 29px;
+  height: 29px;
+  fill: none;
+  stroke: #101116;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.profile-button {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid #e8dbe6;
+}
+.profile-button img { width: 100%; height: 100%; object-fit: cover; }
+
+.welcome {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 58px 0 0;
+}
+.welcome h1 {
+  margin: 0;
+  font-size: clamp(25px, 2.4vw, 43px);
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -1.5px;
+}
+.sun-icon { width: 54px; height: 54px; color: #d3d500; overflow: visible; }
+.sun-icon line { stroke: currentColor; stroke-width: 4; stroke-linecap: round; }
+
+.quick-tools { margin-top: 132px; text-align: center; }
+.quick-tools h2, .connect h2 {
+  margin: 0;
+  font-size: clamp(21px, 1.75vw, 31px);
+  font-weight: 500;
+  letter-spacing: -.7px;
+}
+.tool-shortcuts {
+  display: flex;
+  justify-content: center;
+  gap: clamp(26px, 3.8vw, 78px);
+  margin-top: 34px;
+}
+.tool-shortcut {
+  width: clamp(58px, 4.7vw, 92px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #d9d9d9;
+  display: grid;
+  place-items: center;
+  color: #777;
+  transition: transform .2s ease, background .2s ease;
+}
+.tool-shortcut span { opacity: 0; font-size: 25px; }
+.tool-shortcut:hover { transform: translateY(-5px); background: #dcd4f3; }
+.tool-shortcut:hover span { opacity: 1; }
+
+.connect {
+  width: min(100%, 1400px);
+  margin: 132px auto 0;
+  text-align: center;
+}
+.connect-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 54px 7.2%;
+  margin-top: 76px;
+}
+.connect-card {
+  position: relative;
+  display: block;
+  aspect-ratio: 1.78;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #d8d8dc;
+  box-shadow: 0 1px 2px #15151b30;
+  isolation: isolate;
+}
+.connect-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  filter: brightness(.55);
+  transition: transform .45s ease, filter .35s ease;
+}
+.connect-card:hover img { transform: scale(1.055); filter: brightness(.82); }
+.card-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 35%, #05050a72);
+  pointer-events: none;
+}
+.card-title {
+  position: absolute;
+  left: 18px;
+  bottom: 16px;
+  color: white;
+  font-size: 15px;
+  font-weight: 600;
+  opacity: 0;
+  transform: translateY(5px);
+  transition: .25s ease;
+}
+.connect-card:hover .card-title { opacity: 1; transform: translateY(0); }
+
+.bottom-tip {
+  min-height: 90px;
+  margin: 36px 0 0;
+  border-radius: 34px;
+  background: #e3dafa;
+  display: flex;
+  align-items: center;
+  padding: 0 42px;
+}
+.tip-bulb { color: #d0d400; font-size: 25px; }
+
+@media (max-width: 1050px) {
+  .dashboard { width: min(100% - 40px, 900px); }
+  .topbar { grid-template-columns: 150px 1fr auto; padding: 0 15px 0 24px; min-height: 72px; }
+  .brand { font-size: 24px; }
+  .brand-symbol { font-size: 35px; }
+  .brand-symbol span { top: 17px; font-size: 26px; }
+  .main-nav { gap: 18px; }
+  .main-nav a { font-size: 13px; }
+  .profile-button { width: 54px; height: 54px; }
+  .header-actions { gap: 12px; }
+  .quick-tools { margin-top: 95px; }
+  .connect { margin-top: 100px; }
+  .connect-grid { gap: 28px 4%; margin-top: 48px; }
+}
+
+@media (max-width: 700px) {
+  .dashboard { width: calc(100% - 28px); padding-top: 14px; }
+  .topbar {
+    min-height: 64px;
+    grid-template-columns: 1fr auto;
+    border-radius: 22px;
+    padding: 0 13px 0 18px;
+  }
+  .brand { font-size: 23px; }
+  .main-nav { display: none; }
+  .header-actions { gap: 13px; }
+  .icon-button svg { width: 23px; height: 23px; }
+  .profile-button { width: 43px; height: 43px; }
+  .welcome { margin-top: 55px; gap: 8px; }
+  .welcome h1 { font-size: clamp(21px, 6vw, 30px); letter-spacing: -.8px; }
+  .sun-icon { width: 38px; height: 38px; }
+  .quick-tools { margin-top: 90px; }
+  .tool-shortcuts { gap: clamp(12px, 4vw, 24px); margin-top: 25px; }
+  .tool-shortcut { width: clamp(48px, 13vw, 68px); }
+  .connect { margin-top: 90px; }
+  .connect-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 14px; margin-top: 34px; }
+  .connect-card { border-radius: 10px; }
+  .card-title { display: none; }
+  .bottom-tip { min-height: 66px; border-radius: 24px; margin-top: 25px; padding: 0 22px; }
+}
+
+@media (max-width: 380px) {
+  .header-actions { gap: 8px; }
+  .connect-grid { grid-template-columns: 1fr; }
+  .connect-card { aspect-ratio: 1.9; }
+}

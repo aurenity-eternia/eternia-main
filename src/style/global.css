@@ -1,0 +1,482 @@
+/* =========================================================
+   SAARA COMPANION SCOPED STYLES (For Eternia Saara Tab)
+   ========================================================= */
+
+.saara-tab-wrapper {
+  --saara-bg: #faf7ff;
+  --saara-surface: #ffffff;
+  --saara-ink: #160c28;
+  --saara-muted: #5b4d75;
+  --saara-primary: #24074d;
+  --saara-accent: #7c3aed;
+  --saara-border: #e3d6f7;
+  width: 100%;
+}
+
+/* Main Companion Screen Container */
+.saara-screen {
+  position: relative;
+  width: 100%;
+  min-height: 76vh;
+  padding: 28px 24px 22px;
+  border-radius: 24px;
+  border: 1px solid var(--saara-border);
+  background: radial-gradient(circle at 50% 32%, #ffffff 0%, #f6f1ff 62%, #ede3ff 100%);
+  box-shadow: 0 16px 40px rgba(36, 7, 77, 0.08);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--saara-ink);
+  overflow: hidden;
+  box-sizing: border-box;
+  transition: all 0.28s ease;
+}
+
+.saara-screen.compact {
+  max-width: 440px;
+  min-height: 540px;
+  margin: 0 auto;
+}
+
+/* Expand / Minimize Window Toggle */
+.saara-window-toggle {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--saara-border);
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--saara-primary);
+  font-size: 0.95rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 5;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.saara-window-toggle:hover {
+  background: #ffffff;
+  transform: scale(1.06);
+}
+
+/* Brand Header */
+.saara-brand {
+  text-align: center;
+  z-index: 2;
+}
+
+.saara-brand-name {
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: var(--saara-primary);
+}
+
+.saara-brand-name span {
+  color: var(--saara-accent);
+}
+
+.saara-brand-caption {
+  margin-top: 3px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--saara-muted);
+}
+
+/* Center Voice Experience */
+.saara-experience {
+  width: 100%;
+  max-width: 520px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  margin: auto 0;
+  z-index: 2;
+}
+
+.saara-heading {
+  margin: 0 0 10px;
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--saara-ink);
+}
+
+/* Live Status Pill */
+.saara-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 15px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid var(--saara-border);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--saara-muted);
+  margin-bottom: 12px;
+}
+
+.saara-status-indicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #9ca3af;
+}
+
+.saara-status.listening {
+  background: #ede9fe;
+  color: #5b21b6;
+  border-color: #ddd6fe;
+}
+
+.saara-status.listening .saara-status-indicator {
+  background: #7c3aed;
+  box-shadow: 0 0 8px #7c3aed;
+}
+
+.saara-status.thinking {
+  background: #fef3c7;
+  color: #b45309;
+  border-color: #fde68a;
+}
+
+.saara-status.thinking .saara-status-indicator {
+  background: #d97706;
+}
+
+.saara-status.speaking {
+  background: #dcfce7;
+  color: #15803d;
+  border-color: #bbf7d0;
+}
+
+.saara-status.speaking .saara-status-indicator {
+  background: #16a34a;
+  box-shadow: 0 0 8px #16a34a;
+}
+
+.saara-description {
+  margin: 0 auto 24px;
+  max-width: 400px;
+  font-size: 0.94rem;
+  line-height: 1.55;
+  color: var(--saara-muted);
+}
+
+/* Primary Speak / Stop Session Button */
+.saara-session-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px 32px;
+  border-radius: 999px;
+  border: none;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+.saara-session-button.speak {
+  background: linear-gradient(135deg, #24074d 0%, #5b21b6 100%);
+  color: #ffffff;
+  box-shadow: 0 12px 26px rgba(91, 33, 182, 0.28);
+}
+
+.saara-session-button.speak:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 32px rgba(91, 33, 182, 0.36);
+}
+
+.saara-session-button.stop {
+  background: #dc2626;
+  color: #ffffff;
+  box-shadow: 0 10px 24px rgba(220, 38, 38, 0.28);
+}
+
+.saara-session-button.stop:hover:not(:disabled) {
+  background: #b91c1c;
+  transform: translateY(-2px);
+}
+
+.saara-session-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.saara-mic-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.saara-stop-icon {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  background: #ffffff;
+  display: inline-block;
+}
+
+.saara-error {
+  margin-top: 14px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+/* Footer */
+.saara-footer {
+  margin-top: 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #7c6d96;
+}
+
+.saara-footer span {
+  width: 28px;
+  height: 1px;
+  background: #d8c8f2;
+}
+
+/* =========================================================
+   ONBOARDING & MEMORY CONSENT MODALS
+   ========================================================= */
+
+.saara-onboarding-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(22, 12, 40, 0.52);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 30;
+}
+
+.saara-onboarding-modal {
+  width: 100%;
+  max-width: 480px;
+  background: #ffffff;
+  border: 1px solid #e3d6f7;
+  border-radius: 26px;
+  padding: 28px 26px 22px;
+  box-shadow: 0 24px 60px rgba(22, 12, 40, 0.24);
+  text-align: center;
+  color: #160c28;
+}
+
+.onboarding-progress {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.onboarding-progress span {
+  width: 34px;
+  height: 4px;
+  border-radius: 999px;
+  background: #e9dff9;
+  transition: background 0.25s ease;
+}
+
+.onboarding-progress span.active {
+  background: #6d28d9;
+}
+
+.onboarding-eyebrow {
+  margin: 0 0 12px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #6d28d9;
+}
+
+.onboarding-orb,
+.onboarding-icon {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ede9fe 0%, #ddd6fe 100%);
+  color: #5b21b6;
+  font-size: 1.35rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.saara-onboarding-modal h2 {
+  margin: 0 0 10px;
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: #160c28;
+}
+
+.onboarding-description {
+  margin: 0 0 18px;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: #5b4d75;
+}
+
+.onboarding-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: #faf7ff;
+  border: 1px solid #ebe2fa;
+  margin-bottom: 20px;
+}
+
+.onboarding-info span {
+  color: #7c3aed;
+  font-size: 1.05rem;
+  margin-top: 2px;
+}
+
+.onboarding-info strong {
+  display: block;
+  font-size: 0.86rem;
+  color: #160c28;
+  margin-bottom: 2px;
+}
+
+.onboarding-info p {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #5b4d75;
+}
+
+.onboarding-feature-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+  margin-bottom: 20px;
+}
+
+.onboarding-feature-list > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #faf7ff;
+  border: 1px solid #ebe2fa;
+}
+
+.onboarding-feature-list span {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #6d28d9;
+  background: #ede9fe;
+  padding: 5px 8px;
+  border-radius: 8px;
+}
+
+.onboarding-feature-list p {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #5b4d75;
+}
+
+.onboarding-feature-list strong {
+  display: block;
+  color: #160c28;
+  font-size: 0.88rem;
+}
+
+.onboarding-goals {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+.onboarding-goal {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid #dfd3f5;
+  background: #faf7ff;
+  color: #24074d;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.onboarding-goal.selected {
+  background: #24074d;
+  border-color: #24074d;
+  color: #ffffff;
+}
+
+.onboarding-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.onboarding-back {
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid #dfd3f5;
+  background: #ffffff;
+  color: #5b4d75;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.onboarding-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 22px;
+  border-radius: 999px;
+  border: none;
+  background: linear-gradient(135deg, #24074d 0%, #5b21b6 100%);
+  color: #ffffff;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.onboarding-step-label {
+  margin: 14px 0 0;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #8c7ca6;
+}
