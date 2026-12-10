@@ -88,7 +88,7 @@ const ACRONYM_ITEMS = [
 ];
 
 export default function EterniaAcronymBanner({
-  variant = "transparent", // "transparent" (inherits parent page bg) | "dark" (#0b0713) | "purple"
+  variant = "light", // "light" (#ffffff) | "lavender" (soft #a98bcb tint) | "transparent"
 }) {
   const sectionRef = useRef(null);
   const [inView, setInView] = useState(false);
@@ -113,10 +113,10 @@ export default function EterniaAcronymBanner({
   }, []);
 
   const bgStyle =
-    variant === "dark"
-      ? "#0b0713"
-      : variant === "purple"
-      ? "linear-gradient(135deg, #4b1d82 0%, #65319c 55%, #733ea8 100%)"
+    variant === "light"
+      ? "#ffffff"
+      : variant === "lavender"
+      ? "linear-gradient(135deg, #ffffff 0%, #f5f0fa 50%, #ede3f7 100%)"
       : "transparent";
 
   return (
@@ -163,11 +163,11 @@ export default function EterniaAcronymBanner({
 
         @keyframes etnOrbPulse {
           0%, 100% {
-            opacity: 0.35;
+            opacity: 0.45;
             transform: scale(1);
           }
           50% {
-            opacity: 0.65;
+            opacity: 0.8;
             transform: scale(1.08);
           }
         }
@@ -184,14 +184,14 @@ export default function EterniaAcronymBanner({
 
         .etn-ambient-glow {
           position: absolute;
-          width: 520px;
-          height: 220px;
+          width: 560px;
+          height: 240px;
           border-radius: 50%;
           background: radial-gradient(
             circle,
-            rgba(139, 92, 246, 0.22) 0%,
-            rgba(246, 196, 83, 0.08) 45%,
-            rgba(11, 7, 19, 0) 72%
+            rgba(169, 139, 203, 0.24) 0%,
+            rgba(244, 196, 48, 0.14) 48%,
+            rgba(255, 255, 255, 0) 74%
           );
           pointer-events: none;
           animation: etnOrbPulse 5s ease-in-out infinite;
@@ -209,7 +209,7 @@ export default function EterniaAcronymBanner({
         }
 
         .etn-letter {
-          fill: #ffffff;
+          fill: #241933;
           font-size: 68px;
           font-weight: 800;
           cursor: pointer;
@@ -224,8 +224,8 @@ export default function EterniaAcronymBanner({
         }
 
         .etn-letter.is-active {
-          fill: #f6c453;
-          filter: drop-shadow(0 0 16px rgba(246, 196, 83, 0.6));
+          fill: #a98bcb;
+          filter: drop-shadow(0 4px 14px rgba(169, 139, 203, 0.55));
         }
 
         .etn-label-group {
@@ -242,7 +242,7 @@ export default function EterniaAcronymBanner({
         }
 
         .etn-pill-label {
-          fill: #ffffff;
+          fill: #3d2c54;
           font-size: 23px;
           font-weight: 700;
           letter-spacing: -0.01em;
@@ -250,13 +250,13 @@ export default function EterniaAcronymBanner({
         }
 
         .etn-label-group.is-active .etn-pill-label {
-          fill: #fde68a;
-          filter: drop-shadow(0 0 12px rgba(253, 230, 138, 0.5));
+          fill: #8462ad;
+          filter: drop-shadow(0 2px 10px rgba(169, 139, 203, 0.45));
         }
 
         .etn-arrow-curve {
           fill: none;
-          stroke: #f6c453;
+          stroke: #a98bcb;
           stroke-width: 2.6;
           stroke-linecap: round;
           stroke-linejoin: round;
@@ -268,7 +268,7 @@ export default function EterniaAcronymBanner({
 
         .etn-arrow-head {
           fill: none;
-          stroke: #f6c453;
+          stroke: #a98bcb;
           stroke-width: 2.6;
           stroke-linecap: round;
           stroke-linejoin: round;
@@ -287,9 +287,9 @@ export default function EterniaAcronymBanner({
         }
 
         .etn-arrow-active {
-          stroke: #fde68a;
+          stroke: #f4c430;
           stroke-width: 3.4;
-          filter: drop-shadow(0 0 8px rgba(246, 196, 83, 0.7));
+          filter: drop-shadow(0 0 8px rgba(244, 196, 48, 0.75));
         }
 
         @media (prefers-reduced-motion: reduce) {

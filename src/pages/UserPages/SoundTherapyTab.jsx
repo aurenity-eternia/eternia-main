@@ -244,7 +244,7 @@ export default function SoundTherapyTab({
         }
         .snd-top-bar h1 {
           margin: 2px 0 4px;
-          font-size: 2rem;
+          font-size: clamp(1.55rem, 4.2vw, 2rem);
           font-weight: 800;
           color: #160c28;
           letter-spacing: -0.02em;
@@ -281,7 +281,14 @@ export default function SoundTherapyTab({
           display: flex;
           align-items: center;
           gap: 8px;
-          flex-wrap: wrap;
+          overflow-x: auto;
+          -webkit-overflow-scrolling: touch;
+          scrollbar-width: none;
+          max-width: 100%;
+          padding-bottom: 2px;
+        }
+        .snd-chip-strip::-webkit-scrollbar {
+          display: none;
         }
         .snd-cat-chip {
           width: auto !important;
@@ -289,6 +296,7 @@ export default function SoundTherapyTab({
           align-items: center;
           justify-content: center;
           white-space: nowrap;
+          flex-shrink: 0;
           padding: 7px 16px;
           border-radius: 999px;
           border: 1px solid #e3d7f7;
@@ -329,7 +337,7 @@ export default function SoundTherapyTab({
           border: 1px solid #e4daf5;
           background: #ffffff;
           color: #160c28;
-          font-size: 0.85rem;
+          font-size: 16px;
           outline: none;
           box-sizing: border-box;
           box-shadow: 0 4px 12px rgba(45, 16, 84, 0.03);
@@ -352,6 +360,7 @@ export default function SoundTherapyTab({
           display: flex;
           flex-direction: column;
           justify-content: space-between;
+          min-width: 0;
           transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
                       box-shadow 0.22s ease,
                       border-color 0.22s ease;
@@ -405,6 +414,7 @@ export default function SoundTherapyTab({
           font-weight: 800;
           letter-spacing: 0.04em;
           white-space: nowrap;
+          flex-shrink: 0;
         }
         .snd-card-body {
           padding: 18px 22px 20px;
@@ -484,6 +494,18 @@ export default function SoundTherapyTab({
         @media (max-width: 860px) {
           .snd-grid {
             grid-template-columns: 1fr;
+          }
+        }
+        @media (max-width: 600px) {
+          .snd-search-wrap {
+            width: 100%;
+          }
+          .snd-card-banner,
+          .snd-card-body {
+            padding: 16px;
+          }
+          .snd-unlock-btn {
+            width: 100% !important;
           }
         }
       `}</style>

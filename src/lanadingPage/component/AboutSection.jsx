@@ -22,15 +22,21 @@ export default function AboutSection({ illustrationSrc }) {
         .abt-section {
           position: relative;
           width: 100%;
-          padding: 5rem 1.5rem 5.5rem;
+          padding: clamp(3.5rem, 7vw, 5.5rem) clamp(1rem, 4vw, 2rem);
           background:
-            radial-gradient(circle at 50% 88%, rgba(88, 28, 135, 0.24) 0%, transparent 55%),
-            radial-gradient(circle at 12% 20%, rgba(126, 34, 206, 0.16) 0%, transparent 45%),
-            linear-gradient(180deg, #07040d 0%, #0d0618 55%, #120722 100%);
-          color: #ffffff;
+            radial-gradient(circle at 50% 88%, rgba(169, 139, 203, 0.2) 0%, transparent 55%),
+            radial-gradient(circle at 12% 20%, rgba(244, 196, 48, 0.14) 0%, transparent 45%),
+            linear-gradient(180deg, #ffffff 0%, #faf6fe 55%, #f4edfb 100%);
+          color: #160e21;
           overflow: hidden;
           box-sizing: border-box;
           font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        }
+
+        .abt-section *,
+        .abt-section *::before,
+        .abt-section *::after {
+          box-sizing: border-box;
         }
 
         /* Top-Left Portrait Artwork */
@@ -50,13 +56,14 @@ export default function AboutSection({ illustrationSrc }) {
           height: auto;
           display: block;
           object-fit: contain;
-          filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.65));
+          filter: drop-shadow(0 16px 32px rgba(169, 139, 203, 0.35));
         }
 
         .abt-container {
           position: relative;
           z-index: 2;
           max-width: 1080px;
+          width: 100%;
           margin: 0 auto;
         }
 
@@ -64,102 +71,140 @@ export default function AboutSection({ illustrationSrc }) {
         .abt-header {
           text-align: center;
           max-width: 820px;
-          margin: 0 auto 4rem;
+          margin: 0 auto clamp(2.5rem, 5vw, 4rem);
         }
         .abt-title {
-          margin: 0 0 1.45rem;
-          font-size: clamp(1.85rem, 3vw, 2.35rem);
+          margin: 0 0 clamp(1rem, 2.5vw, 1.45rem);
+          font-size: clamp(1.75rem, 3.6vw, 2.5rem);
           font-weight: 800;
           letter-spacing: -0.025em;
-          color: #ffffff;
+          line-height: 1.15;
+          color: #160e21;
         }
         .abt-title span {
-          background: linear-gradient(95deg, #c084fc 0%, #9333ea 100%);
+          background: linear-gradient(95deg, #3b2259 0%, #5e388a 55%, #8f5614 100%);
           -webkit-background-clip: text;
           -webkit-text-fill-color: transparent;
         }
         .abt-lead {
-          margin: 0 0 1.35rem;
-          font-size: clamp(0.95rem, 1.3vw, 1.04rem);
+          margin: 0 0 clamp(1rem, 2vw, 1.35rem);
+          font-size: clamp(0.95rem, 1.45vw, 1.06rem);
           line-height: 1.65;
-          color: #e4dff0;
+          color: #1c1329;
+          font-weight: 600;
         }
         .abt-sublead {
           margin: 0;
-          font-size: clamp(0.92rem, 1.25vw, 1.01rem);
+          font-size: clamp(0.9rem, 1.35vw, 1.02rem);
           line-height: 1.65;
-          color: #d6cfe6;
+          color: #291c3b;
+          font-weight: 500;
         }
 
         /* 2-Column Pillars */
         .abt-grid {
           display: grid;
           grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 3.5rem;
-          align-items: start;
-          margin-bottom: 4.25rem;
+          gap: clamp(1.25rem, 3vw, 2.5rem);
+          align-items: stretch;
+          margin-bottom: clamp(2.5rem, 5vw, 4.25rem);
         }
         .abt-col {
           display: flex;
           flex-direction: column;
+          padding: clamp(1.4rem, 3vw, 2.15rem);
+          border-radius: clamp(18px, 2.5vw, 24px);
+          background: #ffffff;
+          border: 1.5px solid rgba(169, 139, 203, 0.45);
+          box-shadow:
+            0 16px 36px rgba(169, 139, 203, 0.16),
+            inset 0 1px 0 #ffffff;
+          transition: transform 0.25s ease, box-shadow 0.25s ease;
+        }
+        .abt-col:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 20px 42px rgba(169, 139, 203, 0.22);
+        }
+        .abt-col:last-child {
+          border-color: rgba(244, 196, 48, 0.65);
+          background: linear-gradient(165deg, #ffffff 0%, #fdf9ee 100%);
+          box-shadow:
+            0 16px 36px rgba(244, 196, 48, 0.16),
+            0 4px 16px rgba(169, 139, 203, 0.12);
         }
         .abt-col-heading {
-          margin: 0 0 1.15rem;
-          font-size: clamp(1.3rem, 2.1vw, 1.65rem);
+          margin: 0 0 1rem;
+          font-size: clamp(1.2rem, 2.2vw, 1.65rem);
           font-weight: 800;
           letter-spacing: -0.02em;
-          line-height: 1.2;
+          line-height: 1.25;
         }
         .abt-heading-gradient {
-          background: linear-gradient(95deg, #f3e8ff 0%, #d8b4fe 45%, #a855f7 100%);
+          background: linear-gradient(95deg, #160e21 0%, #3b2259 55%, #5e388a 100%);
           -webkit-background-clip: text;
           -webkit-text-fill-color: transparent;
         }
         .abt-heading-split {
-          color: #ffffff;
+          color: #160e21;
         }
         .abt-heading-split span {
-          background: linear-gradient(95deg, #c084fc 0%, #9333ea 100%);
+          background: linear-gradient(95deg, #4c2c72 0%, #8f5614 100%);
           -webkit-background-clip: text;
           -webkit-text-fill-color: transparent;
         }
 
         .abt-col-desc {
-          margin: 0 0 1.45rem;
-          font-size: 0.94rem;
+          margin: 0 0 1.35rem;
+          font-size: clamp(0.88rem, 1.25vw, 0.95rem);
           line-height: 1.65;
-          color: #dcd5eb;
-          max-width: 440px;
+          color: #241933;
+          font-weight: 500;
         }
 
         .abt-list {
           margin: 0;
-          padding-left: 1.35rem;
+          padding-left: 1.25rem;
           display: flex;
           flex-direction: column;
-          gap: 0.45rem;
-          font-size: 0.94rem;
-          line-height: 1.6;
-          color: #e9e4f5;
+          gap: 0.6rem;
+          font-size: clamp(0.88rem, 1.25vw, 0.95rem);
+          line-height: 1.55;
+          color: #160e21;
+          font-weight: 600;
+        }
+        .abt-list li {
+          padding-left: 0.25rem;
         }
         .abt-list li::marker {
-          color: #c084fc;
-          font-weight: 600;
+          color: #5e388a;
+          font-weight: 700;
+        }
+        .abt-col:last-child .abt-list li::marker {
+          color: #9e650d;
         }
 
         /* Bottom Scale & Trust Footer */
         .abt-footer {
           text-align: center;
-          padding-top: 0.5rem;
+          padding-top: 0.25rem;
         }
         .abt-footer-title {
+          display: inline-block;
           margin: 0;
-          font-size: clamp(1.35rem, 2.2vw, 1.7rem);
-          font-weight: 800;
-          letter-spacing: -0.02em;
+          padding: 0.75rem clamp(1.35rem, 3.5vw, 2rem);
+          border-radius: 999px;
+          background: linear-gradient(135deg, #2b1b42 0%, #241933 100%);
+          border: 1.5px solid #f4c430;
+          font-size: clamp(1rem, 1.8vw, 1.35rem);
+          font-weight: 750;
+          letter-spacing: -0.015em;
           color: #ffffff;
+          box-shadow:
+            0 12px 28px rgba(36, 25, 51, 0.22),
+            0 0 18px rgba(244, 196, 48, 0.25);
         }
 
+        /* Tablet & Below */
         @media (max-width: 900px) {
           .abt-portrait-wrap {
             position: relative;
@@ -171,7 +216,24 @@ export default function AboutSection({ illustrationSrc }) {
           }
           .abt-grid {
             grid-template-columns: 1fr;
-            gap: 2.5rem;
+          }
+        }
+
+        /* Mobile */
+        @media (max-width: 600px) {
+          .abt-header {
+            text-align: left;
+          }
+          .abt-footer-title {
+            display: block;
+            width: 100%;
+            text-align: center;
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .abt-col {
+            transition: none;
           }
         }
       `}</style>

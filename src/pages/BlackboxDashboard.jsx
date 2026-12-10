@@ -1,10 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
-import { io } from "socket.io-client";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../api";
+import { createWebRTCSession } from "../utils/webrtcRoom";
 import "../style/UserDashboard.css";
-
-const SOCKET_URL = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/api$/, "");
 
 export default function BlackboxDashboard() {
   const { user, logout } = useAuth();
@@ -21,10 +19,11 @@ export default function BlackboxDashboard() {
   const [seconds, setSeconds] = useState(0);
   const [toast, setToast] = useState("");
 
+  const [localStream, setLocalStream] = useState(null);
+  const [remoteStream, setRemoteStream] = useState(null);
+
   const remoteAudioRef = useRef(null);
-  const pcRef = useRef(null);
-  const socketRef = useRef(null);
-  const streamRef = useRef(null);
+  const sessionRef = useRef(null);
 
   const notify = (msg) => {
     setToast(msg);
@@ -57,6 +56,15 @@ export default function BlackboxDashboard() {
     const t = setInterval(() => setSeconds((s) => s + 1), 1000);
     return () => clearInterval(t);
   }, [activeRoom]);
+
+  useEffect(() => {
+    if (remoteAudioRef.current && remoteStream) {
+      remoteAudioRef.current.srcObject = remoteStream;
+      remoteAudioRef.current.play().catch((err) => {
+        console.warn("Audio autoplay blocked:", err);
+      });
+    }
+  }, [remoteStream]);
 
   async function handleSaveProfile(e) {
     e.preventDefault();
@@ -122,44 +130,15 @@ export default function BlackboxDashboard() {
   async function joinVoiceRoom(session) {
     const roomId = session.id;
     try {
-      // Strictly audio-only WebRTC stream (no camera)
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-      streamRef.current = stream;
-
-      const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
-      pcRef.current = pc;
-      stream.getTracks().forEach((t) => pc.addTrack(t, stream));
-      pc.ontrack = (e) => {
-        if (remoteAudioRef.current) remoteAudioRef.current.srcObject = e.streams[0];
-      };
-
-      const socket = io(SOCKET_URL);
-      socketRef.current = socket;
-      pc.onicecandidate = (e) => {
-        if (e.candidate) socket.emit("webrtc-ice-candidate", { roomId, candidate: e.candidate });
-      };
-
-      socket.emit("join-room", { roomId, userId: user.id, username: user.username });
-
-      socket.on("peer-joined", async () => {
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-        socket.emit("webrtc-offer", { roomId, offer });
-      });
-
-      socket.on("webrtc-offer", async ({ offer }) => {
-        await pc.setRemoteDescription(new RTCSessionDescription(offer));
-        const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-        socket.emit("webrtc-answer", { roomId, answer });
-      });
-
-      socket.on("webrtc-answer", async ({ answer }) => {
-        await pc.setRemoteDescription(new RTCSessionDescription(answer));
-      });
-
-      socket.on("webrtc-ice-candidate", async ({ candidate }) => {
-        if (candidate) await pc.addIceCandidate(new RTCIceCandidate(candidate));
+      sessionRef.current?.cleanup();
+      sessionRef.current = await createWebRTCSession({
+        roomId,
+        user,
+        role: "BLACKBOX_MENTOR",
+        wantVideo: false,
+        onLocalStream: setLocalStream,
+        onRemoteStream: setRemoteStream,
+        onError: notify,
       });
 
       setSeconds(0);
@@ -174,18 +153,17 @@ export default function BlackboxDashboard() {
   }
 
   function hangUp() {
-    streamRef.current?.getTracks().forEach((t) => t.stop());
-    pcRef.current?.close();
-    socketRef.current?.disconnect();
+    sessionRef.current?.cleanup();
+    sessionRef.current = null;
+    setLocalStream(null);
+    setRemoteStream(null);
     setActiveRoom(null);
     setActivePeerLabel("");
   }
 
-  // Slot-booked requests start with status "PENDING" (and slot_id set)
   const pendingRequests = sessions.filter(
     (s) => (s.status === "PENDING" || s.status === "PENDING_APPROVAL") && s.slot_id
   );
-  // Approved scheduled slots + instant active calls
   const activeAndUpcoming = sessions.filter(
     (s) => ["APPROVED", "ACTIVE"].includes(s.status) || (s.status === "PENDING" && !s.slot_id)
   );
@@ -446,7 +424,7 @@ export default function BlackboxDashboard() {
           </p>
         </div>
 
-        <audio ref={remoteAudioRef} autoPlay />
+        <audio ref={remoteAudioRef} autoPlay playsInline />
 
         {/* LIVE AUDIO ROOM BANNER */}
         {activeRoom && (
@@ -474,7 +452,7 @@ export default function BlackboxDashboard() {
                 type="button"
                 className="bbx-btn-soft"
                 onClick={() => {
-                  const t = streamRef.current?.getAudioTracks()[0];
+                  const t = localStream?.getAudioTracks()[0];
                   if (t) {
                     t.enabled = !t.enabled;
                     setMuted(!t.enabled);

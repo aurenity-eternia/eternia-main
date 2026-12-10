@@ -1,8 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { io } from "socket.io-client";
 import { api } from "../../api";
-
-const SOCKET_URL = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/api$/, "");
+import { createWebRTCSession } from "../../utils/webrtcRoom";
 
 export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) {
   const [experts, setExperts] = useState([]);
@@ -16,10 +14,11 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
   const [muted, setMuted] = useState(false);
   const [seconds, setSeconds] = useState(0);
 
+  const [localStream, setLocalStream] = useState(null);
+  const [remoteStream, setRemoteStream] = useState(null);
+
   const remoteAudioRef = useRef(null);
-  const pcRef = useRef(null);
-  const socketRef = useRef(null);
-  const streamRef = useRef(null);
+  const sessionRef = useRef(null);
 
   async function loadExperts() {
     setLoadingExperts(true);
@@ -43,6 +42,15 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
     const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
     return () => clearInterval(timer);
   }, [inCall]);
+
+  useEffect(() => {
+    if (remoteAudioRef.current && remoteStream) {
+      remoteAudioRef.current.srcObject = remoteStream;
+      remoteAudioRef.current.play().catch((err) => {
+        console.warn("Audio autoplay blocked:", err);
+      });
+    }
+  }, [remoteStream]);
 
   async function handleBookSlot(expert) {
     const slotId = selectedSlotByExpert[expert.id];
@@ -71,52 +79,15 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
   async function connectAudioRoom(roomId, expertLabel = "BlackBox Audio Expert") {
     setConnecting(true);
     try {
-      // Strictly audio-only WebRTC stream (no video)
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-      streamRef.current = stream;
-
-      const pc = new RTCPeerConnection({
-        iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
-      });
-      pcRef.current = pc;
-
-      stream.getTracks().forEach((t) => pc.addTrack(t, stream));
-      pc.ontrack = (e) => {
-        if (remoteAudioRef.current) remoteAudioRef.current.srcObject = e.streams[0];
-      };
-
-      const socket = io(SOCKET_URL);
-      socketRef.current = socket;
-
-      pc.onicecandidate = (e) => {
-        if (e.candidate) socket.emit("webrtc-ice-candidate", { roomId, candidate: e.candidate });
-      };
-
-      socket.emit("join-room", {
+      sessionRef.current?.cleanup();
+      sessionRef.current = await createWebRTCSession({
         roomId,
-        userId: user.id,
-        username: user.username,
-      });
-
-      socket.on("peer-joined", async () => {
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-        socket.emit("webrtc-offer", { roomId, offer });
-      });
-
-      socket.on("webrtc-offer", async ({ offer }) => {
-        await pc.setRemoteDescription(new RTCSessionDescription(offer));
-        const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-        socket.emit("webrtc-answer", { roomId, answer });
-      });
-
-      socket.on("webrtc-answer", async ({ answer }) => {
-        await pc.setRemoteDescription(new RTCSessionDescription(answer));
-      });
-
-      socket.on("webrtc-ice-candidate", async ({ candidate }) => {
-        if (candidate) await pc.addIceCandidate(new RTCIceCandidate(candidate));
+        user,
+        role: "USER",
+        wantVideo: false,
+        onLocalStream: setLocalStream,
+        onRemoteStream: setRemoteStream,
+        onError: notify,
       });
 
       setSeconds(0);
@@ -143,16 +114,17 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
   }
 
   function hangUp() {
-    streamRef.current?.getTracks().forEach((t) => t.stop());
-    pcRef.current?.close();
-    socketRef.current?.disconnect();
+    sessionRef.current?.cleanup();
+    sessionRef.current = null;
+    setLocalStream(null);
+    setRemoteStream(null);
     setInCall(false);
     setMuted(false);
     setActiveExpertName("");
   }
 
   function toggleMute() {
-    const track = streamRef.current?.getAudioTracks()[0];
+    const track = localStream?.getAudioTracks()[0];
     if (track) {
       track.enabled = !track.enabled;
       setMuted(!track.enabled);
@@ -180,7 +152,7 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
         }
         .bb-top-bar h1 {
           margin: 2px 0 4px;
-          font-size: 2rem;
+          font-size: clamp(1.55rem, 4.2vw, 2rem);
           font-weight: 800;
           color: #160c28;
           letter-spacing: -0.02em;
@@ -215,6 +187,7 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
           gap: 4px;
           height: 24px;
           margin-right: 10px;
+          flex-shrink: 0;
         }
         .bb-wave-bar {
           width: 3.5px;
@@ -223,7 +196,7 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
         }
         .bb-grid {
           display: grid;
-          grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+          grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
           gap: 18px;
           margin-bottom: 1.75rem;
         }
@@ -237,6 +210,7 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
           flex-direction: column;
           justify-content: space-between;
           gap: 14px;
+          min-width: 0;
         }
         .bb-slot-chips {
           display: flex;
@@ -297,9 +271,24 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
         .bb-appt-row:last-child {
           margin-bottom: 0;
         }
+
+        @media (max-width: 600px) {
+          .bb-live-banner,
+          .bb-card {
+            padding: 16px;
+            border-radius: 18px;
+          }
+          .bb-live-banner > div:last-child {
+            width: 100%;
+            display: flex;
+          }
+          .bb-live-banner > div:last-child button {
+            flex: 1;
+          }
+        }
       `}</style>
 
-      <audio ref={remoteAudioRef} autoPlay />
+      <audio ref={remoteAudioRef} autoPlay playsInline />
 
       {/* HEADER */}
       <div className="bb-top-bar">
@@ -429,6 +418,7 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
                       color: "#5b21b6",
                       fontSize: "0.7rem",
                       fontWeight: 700,
+                      whiteSpace: "nowrap",
                     }}
                   >
                     🎙️ Audio Expert

@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
-import { io } from "socket.io-client";
 import { api } from "../../api";
+import { createWebRTCSession } from "../../utils/webrtcRoom";
 
-const SOCKET_URL = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/api$/, "");
 const MAX_SECONDS = 30 * 60; // 30 minutes limit
 
 const AVATAR_GRADIENTS = [
@@ -25,26 +24,25 @@ export default function ExpertConnectTab({
   const [experts, setExperts] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
-  const [apptFilter, setApptFilter] = useState("UPCOMING"); // "UPCOMING" | "PAST"
+  const [apptFilter, setApptFilter] = useState("UPCOMING");
 
-  // Modal + Slot Selection State
   const [selectedExpert, setSelectedExpert] = useState(null);
   const [availableSlots, setAvailableSlots] = useState([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [selectedSlotId, setSelectedSlotId] = useState(null);
   const [bookingId, setBookingId] = useState(null);
 
-  // Active WebRTC Call State
   const [activeCallRoom, setActiveCallRoom] = useState(null);
   const [secondsLeft, setSecondsLeft] = useState(MAX_SECONDS);
   const [muted, setMuted] = useState(false);
   const [cameraOff, setCameraOff] = useState(false);
 
+  const [localStream, setLocalStream] = useState(null);
+  const [remoteStream, setRemoteStream] = useState(null);
+
   const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
-  const pcRef = useRef(null);
-  const socketRef = useRef(null);
-  const streamRef = useRef(null);
+  const sessionRef = useRef(null);
 
   const sessionCost = pricing?.price ?? 10;
 
@@ -55,7 +53,6 @@ export default function ExpertConnectTab({
     return () => endCall();
   }, []);
 
-  // Enforce 30-minute countdown timer
   useEffect(() => {
     if (!activeCallRoom) return;
     const timer = setInterval(() => {
@@ -70,6 +67,19 @@ export default function ExpertConnectTab({
     }, 1000);
     return () => clearInterval(timer);
   }, [activeCallRoom]);
+
+  useEffect(() => {
+    if (localVideoRef.current && localStream) {
+      localVideoRef.current.srcObject = localStream;
+    }
+  }, [localStream, activeCallRoom]);
+
+  useEffect(() => {
+    if (remoteVideoRef.current && remoteStream) {
+      remoteVideoRef.current.srcObject = remoteStream;
+      remoteVideoRef.current.play().catch(() => {});
+    }
+  }, [remoteStream, activeCallRoom]);
 
   async function openBookingModal(exp) {
     setSelectedExpert(exp);
@@ -90,48 +100,20 @@ export default function ExpertConnectTab({
 
   async function startVideoCall(roomId) {
     try {
+      sessionRef.current?.cleanup();
       setSecondsLeft(MAX_SECONDS);
+      setMuted(false);
+      setCameraOff(false);
       setActiveCallRoom(roomId);
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-      streamRef.current = stream;
-      if (localVideoRef.current) localVideoRef.current.srcObject = stream;
 
-      const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
-      pcRef.current = pc;
-
-      stream.getTracks().forEach((track) => pc.addTrack(track, stream));
-      pc.ontrack = (event) => {
-        if (remoteVideoRef.current) remoteVideoRef.current.srcObject = event.streams[0];
-      };
-
-      const socket = io(SOCKET_URL);
-      socketRef.current = socket;
-
-      pc.onicecandidate = (e) => {
-        if (e.candidate) socket.emit("webrtc-ice-candidate", { roomId, candidate: e.candidate });
-      };
-
-      socket.emit("join-room", { roomId, userId: user.id, username: user.username, anonymous: false });
-
-      socket.on("peer-joined", async () => {
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-        socket.emit("webrtc-offer", { roomId, offer });
-      });
-
-      socket.on("webrtc-offer", async ({ offer }) => {
-        await pc.setRemoteDescription(new RTCSessionDescription(offer));
-        const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-        socket.emit("webrtc-answer", { roomId, answer });
-      });
-
-      socket.on("webrtc-answer", async ({ answer }) => {
-        await pc.setRemoteDescription(new RTCSessionDescription(answer));
-      });
-
-      socket.on("webrtc-ice-candidate", async ({ candidate }) => {
-        if (candidate) await pc.addIceCandidate(new RTCIceCandidate(candidate));
+      sessionRef.current = await createWebRTCSession({
+        roomId,
+        user,
+        role: "USER",
+        wantVideo: true,
+        onLocalStream: setLocalStream,
+        onRemoteStream: setRemoteStream,
+        onError: notify,
       });
     } catch {
       notify("Camera/Mic permission required for video call.");
@@ -140,9 +122,10 @@ export default function ExpertConnectTab({
   }
 
   function endCall() {
-    streamRef.current?.getTracks().forEach((t) => t.stop());
-    pcRef.current?.close();
-    socketRef.current?.disconnect();
+    sessionRef.current?.cleanup();
+    sessionRef.current = null;
+    setLocalStream(null);
+    setRemoteStream(null);
     setActiveCallRoom(null);
   }
 
@@ -210,7 +193,7 @@ export default function ExpertConnectTab({
         }
         .exp-top-bar h1 {
           margin: 2px 0 4px;
-          font-size: 2.05rem;
+          font-size: clamp(1.55rem, 4.2vw, 2.05rem);
           font-weight: 800;
           color: #160c28;
           letter-spacing: -0.02em;
@@ -288,7 +271,7 @@ export default function ExpertConnectTab({
           display: inline-flex;
           align-items: center;
           gap: 8px;
-          flex-shrink: 0;
+          flex-wrap: wrap;
         }
         .exp-filter-pill {
           width: auto !important;
@@ -388,8 +371,14 @@ export default function ExpertConnectTab({
           display: flex;
           align-items: center;
           gap: 8px;
-          flex-wrap: wrap;
+          overflow-x: auto;
+          -webkit-overflow-scrolling: touch;
+          scrollbar-width: none;
+          padding-bottom: 4px;
           margin-bottom: 1.35rem;
+        }
+        .exp-chip-strip::-webkit-scrollbar {
+          display: none;
         }
         .exp-cat-chip {
           width: auto !important;
@@ -397,6 +386,7 @@ export default function ExpertConnectTab({
           align-items: center;
           justify-content: center;
           white-space: nowrap;
+          flex-shrink: 0;
           padding: 7px 16px;
           border-radius: 999px;
           border: 1px solid #e3d7f7;
@@ -431,7 +421,7 @@ export default function ExpertConnectTab({
           border: 1px solid #e4daf5;
           background: #ffffff;
           color: #160c28;
-          font-size: 0.85rem;
+          font-size: 16px;
           outline: none;
           box-sizing: border-box;
         }
@@ -452,6 +442,7 @@ export default function ExpertConnectTab({
           border: 1px solid rgba(255, 255, 255, 0.52);
           box-shadow: 0 12px 26px rgba(59, 18, 110, 0.09);
           color: #1c0b36;
+          min-width: 0;
         }
         .exp-card-top {
           display: flex;
@@ -521,6 +512,7 @@ export default function ExpertConnectTab({
           justify-content: space-between;
           align-items: center;
           gap: 10px;
+          flex-wrap: wrap;
         }
         .exp-cost-label {
           display: block;
@@ -580,13 +572,16 @@ export default function ExpertConnectTab({
           justify-content: center;
           padding: 1rem;
           z-index: 120;
+          overflow-y: auto;
         }
         .exp-modal-card {
           width: 100%;
           max-width: 480px;
+          max-height: 90dvh;
+          overflow-y: auto;
           background: #ffffff;
           border-radius: 24px;
-          padding: 26px;
+          padding: 24px;
           box-shadow: 0 24px 50px rgba(20, 6, 40, 0.28);
           border: 1px solid #ebe2fa;
         }
@@ -628,6 +623,24 @@ export default function ExpertConnectTab({
           .exp-cards-grid,
           .exp-slot-grid {
             grid-template-columns: 1fr;
+          }
+          .exp-search-wrap {
+            width: 100%;
+          }
+          .exp-appt-box,
+          .exp-studio-box {
+            padding: 16px;
+            border-radius: 18px;
+          }
+          .exp-appt-row {
+            padding: 12px 14px;
+          }
+          .exp-rejoin-btn {
+            width: 100% !important;
+          }
+          .exp-modal-card {
+            padding: 18px;
+            border-radius: 20px;
           }
         }
       `}</style>
@@ -675,7 +688,7 @@ export default function ExpertConnectTab({
               type="button"
               className="usr-btn-soft"
               onClick={() => {
-                const track = streamRef.current?.getAudioTracks()[0];
+                const track = localStream?.getAudioTracks()[0];
                 if (track) {
                   track.enabled = !track.enabled;
                   setMuted(!track.enabled);
@@ -688,7 +701,7 @@ export default function ExpertConnectTab({
               type="button"
               className="usr-btn-soft"
               onClick={() => {
-                const track = streamRef.current?.getVideoTracks()[0];
+                const track = localStream?.getVideoTracks()[0];
                 if (track) {
                   track.enabled = !track.enabled;
                   setCameraOff(!track.enabled);
@@ -943,6 +956,7 @@ export default function ExpertConnectTab({
                   cursor: "pointer",
                   fontWeight: 700,
                   color: "#24074d",
+                  flexShrink: 0,
                 }}
               >
                 ✕
@@ -965,7 +979,6 @@ export default function ExpertConnectTab({
                 "Certified wellbeing counselor offering confidential 1-on-1 video guidance for stress, anxiety, academic pressure, and personal growth."}
             </div>
 
-            {/* Available Time Slots Picker */}
             <div style={{ marginBottom: "16px" }}>
               <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 800, color: "#24074d" }}>
                 Select an Available 30-Minute Time Slot
@@ -1027,13 +1040,14 @@ export default function ExpertConnectTab({
                 fontSize: "0.84rem",
                 fontWeight: 700,
                 marginBottom: "16px",
+                gap: "8px",
               }}
             >
               <span>Session Fee (Requires Mentor Approval)</span>
-              <span>{sessionCost} ETN</span>
+              <span style={{ whiteSpace: "nowrap" }}>{sessionCost} ETN</span>
             </div>
 
-            <div style={{ display: "flex", gap: "10px" }}>
+            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
               <button
                 type="button"
                 className="usr-btn-soft"

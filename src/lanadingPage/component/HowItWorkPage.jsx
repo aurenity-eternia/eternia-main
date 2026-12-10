@@ -32,7 +32,7 @@ const WALKTHROUGH_STEPS = [
     seconds: 4,
     icon: Headphones,
     title: "Vent in BlackBox or Unwind with Sound Therapy",
-    desc: "Enter encrypted voice-only rooms to talk freely, chat with SARA 24/7, or listen to curated grounding audio.",
+    desc: "Enter encrypted voice-only rooms to talk freely, chat with Mizu 24/7, or listen to curated grounding audio.",
   },
   {
     step: "03",
@@ -75,7 +75,6 @@ export default function HowItWorksPage({
         setIsPlaying(false);
       }
     } catch {
-      // Fallback if browser blocks unmuted playback
       vid.muted = true;
       setIsMuted(true);
       await vid.play();
@@ -132,8 +131,11 @@ export default function HowItWorksPage({
       <style>{`
         .hiw-page {
           min-height: 100vh;
-          background: radial-gradient(circle at 50% 10%, #261248 0%, #100722 52%, #07030f 100%);
-          color: #ffffff;
+          background:
+            radial-gradient(circle at 12% 14%, rgba(169, 139, 203, 0.22) 0%, transparent 45%),
+            radial-gradient(circle at 88% 20%, rgba(244, 196, 48, 0.16) 0%, transparent 42%),
+            linear-gradient(180deg, #faf6fe 0%, #ffffff 42%, #f7f2fc 100%);
+          color: #160e21;
           padding-bottom: 5rem;
           font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         }
@@ -141,7 +143,7 @@ export default function HowItWorksPage({
         .hiw-container {
           max-width: 1080px;
           margin: 0 auto;
-          padding: 1.5rem 1.5rem 0;
+          padding: 6.5rem 1.5rem 0;
         }
 
         .hiw-top-bar {
@@ -157,18 +159,20 @@ export default function HowItWorksPage({
           display: inline-flex;
           align-items: center;
           gap: 0.5rem;
-          padding: 0.55rem 1.1rem;
+          padding: 0.58rem 1.15rem;
           border-radius: 999px;
-          background: rgba(255, 255, 255, 0.06);
-          border: 1px solid rgba(196, 168, 255, 0.22);
-          color: #e9d5ff;
+          background: rgba(255, 255, 255, 0.92);
+          border: 1px solid rgba(169, 139, 203, 0.45);
+          box-shadow: 0 4px 14px rgba(46, 26, 71, 0.08);
+          color: #2e1a47;
           font-size: 0.85rem;
           font-weight: 600;
           text-decoration: none;
-          transition: background 0.2s ease, transform 0.2s ease;
+          transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
         }
         .hiw-back-link:hover {
-          background: rgba(168, 85, 247, 0.2);
+          background: #ffffff;
+          border-color: #825eaa;
           transform: translateX(-2px);
         }
 
@@ -176,11 +180,12 @@ export default function HowItWorksPage({
           display: inline-flex;
           align-items: center;
           gap: 0.45rem;
-          padding: 0.42rem 1rem;
+          padding: 0.45rem 1.05rem;
           border-radius: 999px;
-          background: rgba(168, 85, 247, 0.15);
-          border: 1px solid rgba(196, 168, 255, 0.28);
-          color: #e9d5ff;
+          background: rgba(255, 255, 255, 0.94);
+          border: 1px solid rgba(169, 139, 203, 0.45);
+          box-shadow: 0 4px 14px rgba(46, 26, 71, 0.08);
+          color: #462c63;
           font-size: 0.74rem;
           font-weight: 700;
           letter-spacing: 0.1em;
@@ -193,22 +198,25 @@ export default function HowItWorksPage({
           margin: 0 auto 2.5rem;
         }
         .hiw-title {
-          margin: 0.75rem 0 0.85rem;
+          margin: 0.5rem 0 0.85rem;
           font-size: clamp(2rem, 4.2vw, 3.1rem);
           font-weight: 800;
           line-height: 1.1;
           letter-spacing: -0.03em;
+          color: #160e21;
         }
         .hiw-title span {
-          background: linear-gradient(120deg, #f3e8ff 0%, #c084fc 52%, #9333ea 100%);
+          background: linear-gradient(120deg, #2e1a47 0%, #6d4798 52%, #b58316 100%);
           -webkit-background-clip: text;
+          background-clip: text;
           -webkit-text-fill-color: transparent;
         }
         .hiw-sub {
           margin: 0;
           font-size: 1rem;
-          line-height: 1.6;
-          color: #cbbfe0;
+          line-height: 1.65;
+          color: #4d3f63;
+          font-weight: 500;
         }
 
         /* Video Showcase Frame */
@@ -216,9 +224,9 @@ export default function HowItWorksPage({
           position: relative;
           border-radius: 26px;
           padding: 10px;
-          background: linear-gradient(145deg, rgba(192, 132, 252, 0.35), rgba(88, 28, 135, 0.18));
-          border: 1px solid rgba(216, 180, 254, 0.32);
-          box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65), 0 0 50px rgba(126, 34, 206, 0.25);
+          background: linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(235, 224, 248, 0.85));
+          border: 1px solid rgba(169, 139, 203, 0.45);
+          box-shadow: 0 24px 60px rgba(46, 26, 71, 0.16), 0 4px 16px rgba(150, 116, 189, 0.18);
           margin-bottom: 2.5rem;
         }
 
@@ -228,7 +236,7 @@ export default function HowItWorksPage({
           min-height: 420px;
           border-radius: 18px;
           overflow: hidden;
-          background: #0d061a;
+          background: #160e21;
           aspect-ratio: 16 / 9;
         }
 
@@ -253,8 +261,8 @@ export default function HowItWorksPage({
           flex-direction: column;
           align-items: center;
           justify-content: center;
-          gap: 0.85rem;
-          background: radial-gradient(circle, rgba(16, 7, 34, 0.32) 0%, rgba(9, 4, 18, 0.62) 100%);
+          gap: 0.95rem;
+          background: radial-gradient(circle, rgba(22, 14, 33, 0.28) 0%, rgba(16, 9, 26, 0.62) 100%);
           border: none;
           color: #ffffff;
           cursor: pointer;
@@ -265,9 +273,10 @@ export default function HowItWorksPage({
           width: 78px;
           height: 78px;
           border-radius: 50%;
-          background: linear-gradient(135deg, #a855f7 0%, #6b21a8 100%);
-          border: 2px solid rgba(255, 255, 255, 0.5);
-          box-shadow: 0 0 0 12px rgba(168, 85, 247, 0.22), 0 16px 36px rgba(0, 0, 0, 0.5);
+          background: linear-gradient(135deg, #f7cf46 0%, #f4c430 100%);
+          color: #160e21;
+          border: 2px solid #ffffff;
+          box-shadow: 0 0 0 12px rgba(244, 196, 48, 0.28), 0 16px 36px rgba(0, 0, 0, 0.42);
           display: inline-flex;
           align-items: center;
           justify-content: center;
@@ -287,8 +296,8 @@ export default function HowItWorksPage({
           gap: 0.6rem;
           padding: 1.5rem;
           text-align: center;
-          background: #140926;
-          color: #e9d5ff;
+          background: #1c1329;
+          color: #f3e8ff;
           z-index: 5;
         }
 
@@ -300,11 +309,11 @@ export default function HowItWorksPage({
           bottom: 16px;
           padding: 8px 12px;
           border-radius: 999px;
-          background: rgba(14, 7, 28, 0.85);
-          backdrop-filter: blur(16px) saturate(160%);
-          -webkit-backdrop-filter: blur(16px) saturate(160%);
-          border: 1px solid rgba(216, 180, 254, 0.24);
-          box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+          background: rgba(255, 255, 255, 0.92);
+          backdrop-filter: blur(18px) saturate(165%);
+          -webkit-backdrop-filter: blur(18px) saturate(165%);
+          border: 1px solid rgba(169, 139, 203, 0.5);
+          box-shadow: 0 10px 28px rgba(22, 14, 33, 0.24);
           display: flex;
           align-items: center;
           gap: 12px;
@@ -322,22 +331,26 @@ export default function HowItWorksPage({
           gap: 6px;
           padding: 7px 14px;
           border-radius: 999px;
-          border: 1px solid rgba(255, 255, 255, 0.16);
-          background: rgba(255, 255, 255, 0.08);
-          color: #ffffff;
+          border: 1px solid rgba(169, 139, 203, 0.45);
+          background: #ffffff;
+          color: #160e21;
           font-size: 0.78rem;
-          font-weight: 600;
+          font-weight: 700;
           white-space: nowrap;
           cursor: pointer;
           transition: background 0.18s ease, border-color 0.18s ease;
         }
         .hiw-ctrl-btn:hover {
-          background: rgba(168, 85, 247, 0.35);
-          border-color: rgba(216, 180, 254, 0.45);
+          background: #f5effc;
+          border-color: #825eaa;
         }
         .hiw-ctrl-btn.primary {
-          background: linear-gradient(135deg, #9333ea 0%, #6b21a8 100%);
-          border-color: rgba(233, 213, 255, 0.35);
+          background: #9674bd;
+          border-color: #825eaa;
+          color: #ffffff;
+        }
+        .hiw-ctrl-btn.primary:hover {
+          background: #825eaa;
         }
         .hiw-ctrl-btn.icon-only {
           width: 34px !important;
@@ -356,7 +369,7 @@ export default function HowItWorksPage({
           flex: 1;
           height: 6px;
           border-radius: 999px;
-          background: rgba(255, 255, 255, 0.16);
+          background: rgba(150, 116, 189, 0.24);
           cursor: pointer;
           position: relative;
           overflow: hidden;
@@ -364,13 +377,14 @@ export default function HowItWorksPage({
         .hiw-progress-fill {
           height: 100%;
           border-radius: 999px;
-          background: linear-gradient(90deg, #c084fc 0%, #9333ea 100%);
+          background: linear-gradient(90deg, #9674bd 0%, #f4c430 100%);
           transition: width 0.1s linear;
         }
         .hiw-time-label {
           font-size: 0.74rem;
+          font-weight: 600;
           font-variant-numeric: tabular-nums;
-          color: #cbbfe0;
+          color: #3b2259;
           white-space: nowrap;
           flex-shrink: 0;
         }
@@ -380,8 +394,8 @@ export default function HowItWorksPage({
           align-items: center;
           gap: 5px;
           font-size: 0.75rem;
-          font-weight: 600;
-          color: #d8b4fe;
+          font-weight: 700;
+          color: #5b3b82;
           white-space: nowrap;
           flex-shrink: 0;
         }
@@ -397,64 +411,73 @@ export default function HowItWorksPage({
         .hiw-step-card {
           width: 100% !important;
           margin: 0 !important;
-          padding: 1.45rem;
-          border-radius: 20px;
-          background: rgba(255, 255, 255, 0.04);
-          border: 1px solid rgba(196, 168, 255, 0.14);
+          padding: 1.5rem;
+          border-radius: 22px;
+          background: rgba(255, 255, 255, 0.92);
+          border: 1px solid rgba(169, 139, 203, 0.35);
+          box-shadow: 0 10px 28px rgba(46, 26, 71, 0.07);
           text-align: left;
           cursor: pointer;
-          transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+          transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
         }
         .hiw-step-card:hover,
         .hiw-step-card.active {
           transform: translateY(-3px);
-          background: rgba(147, 51, 234, 0.14);
-          border-color: rgba(192, 132, 252, 0.55);
+          background: #ffffff;
+          border-color: #9674bd;
+          box-shadow: 0 16px 36px rgba(150, 116, 189, 0.2);
         }
 
         .hiw-step-top {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          margin-bottom: 0.9rem;
+          margin-bottom: 0.95rem;
         }
         .hiw-step-icon {
-          width: 38px;
-          height: 38px;
+          width: 40px;
+          height: 40px;
           border-radius: 12px;
-          background: rgba(168, 85, 247, 0.22);
-          color: #e9d5ff;
+          background: rgba(150, 116, 189, 0.16);
+          color: #6b4696;
           display: inline-flex;
           align-items: center;
           justify-content: center;
         }
+        .hiw-step-card.active .hiw-step-icon {
+          background: #9674bd;
+          color: #ffffff;
+        }
         .hiw-time-chip {
-          padding: 0.25rem 0.65rem;
+          padding: 0.28rem 0.7rem;
           border-radius: 999px;
-          background: rgba(255, 255, 255, 0.08);
-          color: #d8b4fe;
+          background: rgba(244, 196, 48, 0.22);
+          border: 1px solid rgba(234, 182, 28, 0.45);
+          color: #4a3504;
           font-size: 0.72rem;
           font-weight: 700;
         }
         .hiw-step-card h3 {
           margin: 0 0 0.5rem;
-          font-size: 1.02rem;
+          font-size: 1.04rem;
           font-weight: 700;
-          color: #ffffff;
+          color: #160e21;
         }
         .hiw-step-card p {
           margin: 0;
-          font-size: 0.85rem;
+          font-size: 0.86rem;
           line-height: 1.55;
-          color: #bfb3d6;
+          color: #544569;
         }
 
         /* Bottom CTA Banner */
         .hiw-cta-banner {
           padding: 2rem 2.25rem;
           border-radius: 24px;
-          background: linear-gradient(135deg, rgba(126, 34, 206, 0.28), rgba(30, 14, 62, 0.72));
-          border: 1px solid rgba(216, 180, 254, 0.28);
+          background: linear-gradient(135deg, #2e1a47 0%, #4c2c72 58%, #653c94 100%);
+          border: 1px solid rgba(169, 139, 203, 0.45);
+          box-shadow: 0 20px 44px rgba(46, 26, 71, 0.22);
+          color: #ffffff;
           display: flex;
           align-items: center;
           justify-content: space-between;
@@ -467,16 +490,17 @@ export default function HowItWorksPage({
           gap: 0.55rem;
           padding: 0.9rem 1.85rem;
           border-radius: 999px;
-          background: #ffffff;
-          color: #160c28;
+          background: linear-gradient(135deg, #f7cf46 0%, #f4c430 100%);
+          border: 1px solid #eab61c;
+          color: #160e21;
           font-size: 0.92rem;
           font-weight: 700;
           text-decoration: none;
-          box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+          box-shadow: 0 10px 26px rgba(244, 196, 48, 0.35);
           transition: transform 0.2s ease, background 0.2s ease;
         }
         .hiw-primary-btn:hover {
-          background: #f3e8ff;
+          background: linear-gradient(135deg, #fae078 0%, #f7cf46 100%);
           transform: translateY(-2px);
         }
 
@@ -487,10 +511,13 @@ export default function HowItWorksPage({
           .hiw-bar-tag {
             display: none;
           }
+          .hiw-video-inner {
+            min-height: 260px;
+          }
         }
       `}</style>
 
-      <Navbar />
+      {/* <Navbar /> */}
 
       <div className="hiw-container">
         <div className="hiw-top-bar">
@@ -500,7 +527,7 @@ export default function HowItWorksPage({
           </Link>
 
           <span className="hiw-badge">
-            <Sparkles size={14} />
+            <Sparkles size={14} color="#f4c430" />
             <span>Platform Walkthrough</span>
           </span>
         </div>
@@ -538,9 +565,9 @@ export default function HowItWorksPage({
 
             {videoError && (
               <div className="hiw-error-box">
-                <AlertCircle size={32} color="#f87171" />
+                <AlertCircle size={32} color="#f4c430" />
                 <strong>Video could not be loaded</strong>
-                <span style={{ fontSize: "0.85rem", color: "#cbbfe0", maxWidth: "420px" }}>
+                <span style={{ fontSize: "0.85rem", color: "#dfd3f5", maxWidth: "420px" }}>
                   Place your MP4 file inside <code>frontend/public/walkthrough.mp4</code> and pass{" "}
                   <code>videoSrc="/walkthrough.mp4"</code>.
                 </span>
@@ -555,7 +582,7 @@ export default function HowItWorksPage({
                 aria-label="Play walkthrough video"
               >
                 <span className="hiw-play-circle">
-                  <Play size={30} fill="#ffffff" />
+                  <Play size={30} fill="currentColor" />
                 </span>
                 <span style={{ fontWeight: 700, fontSize: "0.95rem", letterSpacing: "0.02em" }}>
                   Watch Eternia Walkthrough
@@ -595,7 +622,7 @@ export default function HowItWorksPage({
               </div>
 
               <span className="hiw-bar-tag">
-                <ShieldCheck size={14} />
+                <ShieldCheck size={14} color="#7a58a1" />
                 <span>Zero-Identity Sanctuary</span>
               </span>
 
@@ -650,10 +677,10 @@ export default function HowItWorksPage({
         {/* Bottom CTA */}
         <div className="hiw-cta-banner">
           <div>
-            <h3 style={{ margin: "0 0 0.35rem", fontSize: "1.25rem", fontWeight: 800 }}>
+            <h3 style={{ margin: "0 0 0.35rem", fontSize: "1.25rem", fontWeight: 800, color: "#ffffff" }}>
               Ready to enter your safe space?
             </h3>
-            <p style={{ margin: 0, fontSize: "0.9rem", color: "#d6cfe6" }}>
+            <p style={{ margin: 0, fontSize: "0.9rem", color: "#e9d5ff" }}>
               Use your campus SPOC code or QR invite link to create an anonymous handle in under 60 seconds.
             </p>
           </div>

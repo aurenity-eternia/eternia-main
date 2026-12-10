@@ -1,10 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
-import { io } from "socket.io-client";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../api";
+import { createWebRTCSession } from "../utils/webrtcRoom";
 import "../style/UserDashboard.css";
-
-const SOCKET_URL = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/api$/, "");
 
 export default function MentorDashboard() {
   const { user, logout } = useAuth();
@@ -22,11 +20,12 @@ export default function MentorDashboard() {
   const [flagAlert, setFlagAlert] = useState(null);
   const [toast, setToast] = useState("");
 
+  const [localStream, setLocalStream] = useState(null);
+  const [remoteStream, setRemoteStream] = useState(null);
+
   const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
-  const pcRef = useRef(null);
-  const socketRef = useRef(null);
-  const streamRef = useRef(null);
+  const sessionRef = useRef(null);
 
   const notify = (msg) => {
     setToast(msg);
@@ -49,6 +48,19 @@ export default function MentorDashboard() {
     loadData();
     return () => endCall();
   }, []);
+
+  useEffect(() => {
+    if (localVideoRef.current && localStream) {
+      localVideoRef.current.srcObject = localStream;
+    }
+  }, [localStream, activeRoom]);
+
+  useEffect(() => {
+    if (remoteVideoRef.current && remoteStream) {
+      remoteVideoRef.current.srcObject = remoteStream;
+      remoteVideoRef.current.play().catch(() => {});
+    }
+  }, [remoteStream, activeRoom]);
 
   async function handleAddSlot(e) {
     e.preventDefault();
@@ -100,67 +112,25 @@ export default function MentorDashboard() {
 
   async function joinVideoRoom(session) {
     try {
+      sessionRef.current?.cleanup();
       setActiveRoom(session);
       setSessionNotes(session.notes || "");
       setFlagAlert(null);
       setMuted(false);
       setCameraOff(false);
 
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-      streamRef.current = stream;
-      if (localVideoRef.current) localVideoRef.current.srcObject = stream;
-
-      const pc = new RTCPeerConnection({
-        iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
-      });
-      pcRef.current = pc;
-
-      stream.getTracks().forEach((track) => pc.addTrack(track, stream));
-      pc.ontrack = (event) => {
-        if (remoteVideoRef.current) remoteVideoRef.current.srcObject = event.streams[0];
-      };
-
-      const socket = io(SOCKET_URL);
-      socketRef.current = socket;
-
-      pc.onicecandidate = (event) => {
-        if (event.candidate) {
-          socket.emit("webrtc-ice-candidate", { roomId: session.id, candidate: event.candidate });
-        }
-      };
-
-      socket.emit("join-room", {
+      sessionRef.current = await createWebRTCSession({
         roomId: session.id,
-        userId: user.id,
-        username: user.username,
-        anonymous: false,
+        user,
         role: "MENTOR",
-      });
-
-      socket.on("content-flagged", (flag) => {
-        setFlagAlert(flag);
-        notify(`🚩 Flagged language detected (${(flag.matchedWords || []).join(", ")})`);
-      });
-
-      socket.on("peer-joined", async () => {
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-        socket.emit("webrtc-offer", { roomId: session.id, offer });
-      });
-
-      socket.on("webrtc-offer", async ({ offer }) => {
-        await pc.setRemoteDescription(new RTCSessionDescription(offer));
-        const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-        socket.emit("webrtc-answer", { roomId: session.id, answer });
-      });
-
-      socket.on("webrtc-answer", async ({ answer }) => {
-        await pc.setRemoteDescription(new RTCSessionDescription(answer));
-      });
-
-      socket.on("webrtc-ice-candidate", async ({ candidate }) => {
-        if (candidate) await pc.addIceCandidate(new RTCIceCandidate(candidate));
+        wantVideo: true,
+        onLocalStream: setLocalStream,
+        onRemoteStream: setRemoteStream,
+        onFlagged: (flag) => {
+          setFlagAlert(flag);
+          notify(`🚩 Flagged language detected (${(flag.matchedWords || []).join(", ")})`);
+        },
+        onError: notify,
       });
     } catch {
       notify("Camera and microphone permissions are required.");
@@ -169,9 +139,10 @@ export default function MentorDashboard() {
   }
 
   function endCall() {
-    streamRef.current?.getTracks().forEach((t) => t.stop());
-    pcRef.current?.close();
-    socketRef.current?.disconnect();
+    sessionRef.current?.cleanup();
+    sessionRef.current = null;
+    setLocalStream(null);
+    setRemoteStream(null);
     setActiveRoom(null);
     setFlagAlert(null);
   }
@@ -643,7 +614,7 @@ export default function MentorDashboard() {
                 type="button"
                 className="mnt-btn-soft"
                 onClick={() => {
-                  const t = streamRef.current?.getAudioTracks()[0];
+                  const t = localStream?.getAudioTracks()[0];
                   if (t) {
                     t.enabled = !t.enabled;
                     setMuted(!t.enabled);
@@ -656,7 +627,7 @@ export default function MentorDashboard() {
                 type="button"
                 className="mnt-btn-soft"
                 onClick={() => {
-                  const t = streamRef.current?.getVideoTracks()[0];
+                  const t = localStream?.getVideoTracks()[0];
                   if (t) {
                     t.enabled = !t.enabled;
                     setCameraOff(!t.enabled);
@@ -779,7 +750,6 @@ export default function MentorDashboard() {
 
           {/* Right Column: Publish Availability Slots + Counselor Profile */}
           <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
-            {/* Upload Available Time Slots */}
             <div className="mnt-card">
               <h3 style={{ margin: "0 0 4px", fontSize: "1.05rem", fontWeight: 800, color: "#160c28" }}>
                 Upload Available Time Slots
@@ -855,7 +825,6 @@ export default function MentorDashboard() {
               </div>
             </div>
 
-            {/* Counselor Directory Profile */}
             <form
               className="mnt-card"
               onSubmit={async (e) => {

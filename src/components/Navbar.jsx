@@ -10,7 +10,7 @@ const tools = [
   { label: "Peer Connect", path: "/peer-connect" },
   { label: "BlackBox", path: "/blackbox" },
   { label: "Sounds", path: "/sounds" },
-  { label: "Self-Help", path: "/self-help" },
+  // { label: "Self-Help", path: "/self-help" },
 ];
 
 function BellIcon() {

@@ -1,6 +1,7 @@
 import React from "react";
+import eterniaLogo from "../../assets/logo-white.png";
 
-export default function Footer({ logoSrc }) {
+export default function Footer({ logoSrc = eterniaLogo }) {
   const platformLinks = [
     { label: "BlackBox Voice", href: "#services" },
     { label: "Peer Connect", href: "#services" },
@@ -67,8 +68,9 @@ export default function Footer({ logoSrc }) {
           margin-bottom: 1.1rem;
         }
         .ftr-logo-img {
-          height: 58px;
+          height: 54px;
           width: auto;
+          max-width: 185px;
           display: block;
           object-fit: contain;
         }
@@ -175,76 +177,7 @@ export default function Footer({ logoSrc }) {
           {/* Brand Column (Left) */}
           <div className="ftr-brand-col">
             <a href="#home" className="ftr-logo-link" aria-label="Eternia Home">
-              {logoSrc ? (
-                <img src={logoSrc} alt="Eternia" className="ftr-logo-img" />
-              ) : (
-                /* Built-in SVG matching your Eternia cursive E + cyan-to-violet infinity mark */
-                <svg
-                  width="164"
-                  height="68"
-                  viewBox="0 0 210 86"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                  aria-label="Eternia"
-                >
-                  <defs>
-                    <linearGradient
-                      id="eterniaInfinityGrad"
-                      x1="44"
-                      y1="52"
-                      x2="132"
-                      y2="66"
-                      gradientUnits="userSpaceOnUse"
-                    >
-                      <stop offset="0%" stopColor="#67E8F9" />
-                      <stop offset="52%" stopColor="#A78BFA" />
-                      <stop offset="100%" stopColor="#C084FC" />
-                    </linearGradient>
-                  </defs>
-
-                  {/* Gradient Infinity Loop passing through the lower loop of E */}
-                  <path
-                    d="M68 56C60 47 45 47 45 57C45 67 60 67 68 58L82 46C90 37 105 37 105 47C105 57 90 57 82 48"
-                    stroke="url(#eterniaInfinityGrad)"
-                    strokeWidth="3.2"
-                    strokeLinecap="round"
-                  />
-                  <path
-                    d="M46 54C44 63 57 69 67 59L83 45C93 35 107 40 105 50C103 60 89 60 81 51L69 41C60 34 48 39 46 49"
-                    stroke="url(#eterniaInfinityGrad)"
-                    strokeWidth="3.1"
-                    strokeLinecap="round"
-                  />
-
-                  {/* Cursive White Capital "E" */}
-                  <path
-                    d="M52 24C57 16 53 7 43 8C31 9 23 23 27 32C30 38 39 39 45 36C36 37 25 43 24 55C23 67 34 73 48 69C57 66 64 60 69 54"
-                    stroke="#FFFFFF"
-                    strokeWidth="3.6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M15 36C22 36 32 36 42 35"
-                    stroke="#FFFFFF"
-                    strokeWidth="3.2"
-                    strokeLinecap="round"
-                  />
-
-                  {/* Clean Geometric "ternia" Wordmark */}
-                  <text
-                    x="66"
-                    y="43"
-                    fill="#F8FAFC"
-                    fontFamily="'Plus Jakarta Sans', 'Inter', sans-serif"
-                    fontSize="27"
-                    fontWeight="400"
-                    letterSpacing="0.8"
-                  >
-                    ternia
-                  </text>
-                </svg>
-              )}
+              <img src={logoSrc} alt="Eternia" className="ftr-logo-img" />
             </a>
 
             <p className="ftr-brand-desc">
@@ -303,9 +236,12 @@ export default function Footer({ logoSrc }) {
 
         {/* Bottom Copyright & 24/7 Helpline Note */}
         <div className="ftr-bottom">
-          <span>© {new Date().getFullYear()} Eternia Wellbeing. All rights reserved.</span>
+          <span>
+            © {new Date().getFullYear()} Eternia Wellbeing. All rights reserved.
+          </span>
           <div className="ftr-helpline">
-            24/7 India Crisis Helpline: <strong>Tele-MANAS 14416</strong> · <strong>KIRAN 1800-599-0019</strong>
+            24/7 India Crisis Helpline: <strong>Tele-MANAS 14416</strong> ·{" "}
+            <strong>KIRAN 1800-599-0019</strong>
           </div>
         </div>
       </div>

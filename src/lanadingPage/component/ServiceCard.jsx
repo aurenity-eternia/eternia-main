@@ -1,4 +1,3 @@
-
 import React from "react";
 import "../style/ServiceCard.css";
 
@@ -105,10 +104,11 @@ const ServiceCard = ({
   image,
   icon,
   href = "#",
-  theme = "purple",
+  theme = "lavender", // "lavender" (#a98bcb) | "gold" (#f4c430)
   shape = "leftTop",
 }) => {
   const clipId = `puzzle-clip-${id}`;
+  const isGold = theme === "gold";
 
   return (
     <article className={`puzzle-card ${theme}`}>
@@ -123,9 +123,23 @@ const ServiceCard = ({
             <path d={puzzlePaths[shape]} />
           </clipPath>
 
+          {/* Soft Lavender-White Frosted Tint Over Image */}
           <linearGradient id={`${clipId}-overlay`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#100918" stopOpacity=".28" />
-            <stop offset="100%" stopColor="#100918" stopOpacity=".72" />
+            <stop
+              offset="0%"
+              stopColor={isGold ? "#fff9e6" : "#f7f3fc"}
+              stopOpacity="0.62"
+            />
+            <stop
+              offset="55%"
+              stopColor="#ffffff"
+              stopOpacity="0.82"
+            />
+            <stop
+              offset="100%"
+              stopColor={isGold ? "#fdf3d1" : "#efe7f8"}
+              stopOpacity="0.94"
+            />
           </linearGradient>
         </defs>
 
@@ -148,13 +162,21 @@ const ServiceCard = ({
         <path
           d={puzzlePaths[shape]}
           className="puzzle-outline"
+          fill="none"
+          stroke={isGold ? "#f4c430" : "#a98bcb"}
+          strokeWidth="2.5"
         />
       </svg>
 
       {/* Card Content */}
       <div className="puzzle-card-content">
         <div className="puzzle-card-heading">
-          <span className="puzzle-icon">{icon}</span>
+          <span
+            className="puzzle-icon"
+            style={{ color: isGold ? "#d4a418" : "#a98bcb" }}
+          >
+            {icon}
+          </span>
           <h3>{title}</h3>
         </div>
 

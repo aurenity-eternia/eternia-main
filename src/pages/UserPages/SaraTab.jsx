@@ -736,7 +736,7 @@ export default function SaaraTab({ user }) {
           position: relative;
         }
         .saara-voice-visual {
-          width: min(64vw, 280px);
+          width: min(62vw, 260px);
           aspect-ratio: 1;
           display: grid;
           place-items: center;
@@ -793,6 +793,20 @@ export default function SaaraTab({ user }) {
         @keyframes saara-orb-float { 0%,100% { translate: 0 0; } 50% { translate: 0 -9px; } }
         @keyframes saara-orb-ring { to { rotate: 360deg; } }
         @keyframes saara-ripple { 0% { transform: scale(.72); opacity: .68; } 100% { transform: scale(1.45); opacity: 0; } }
+
+        @media (max-width: 600px) {
+          .saara-etn-stage {
+            padding: 22px 16px;
+            border-radius: 20px;
+          }
+          .saara-etn-stage h2 {
+            font-size: 1.45rem !important;
+          }
+          .saara-etn-stage button {
+            width: 100%;
+            max-width: 280px;
+          }
+        }
       `}</style>
 
       {/* Top Bar */}
@@ -808,12 +822,12 @@ export default function SaaraTab({ user }) {
       >
         <div>
           <div className="usr-kicker">YOUR AI COMPANION</div>
-          <h1 style={{ margin: "2px 0", fontSize: "1.9rem", color: "#160c28" }}>
+          <h1 style={{ margin: "2px 0", fontSize: "clamp(1.55rem, 4.2vw, 1.9rem)", color: "#160c28" }}>
             Saara
           </h1>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
           <button
             type="button"
             onClick={() => setShowTranscript((prev) => !prev)}
@@ -963,13 +977,14 @@ export default function SaaraTab({ user }) {
                 key={m.id}
                 style={{
                   alignSelf: m.role === "user" ? "flex-end" : "flex-start",
-                  maxWidth: "78%",
+                  maxWidth: "84%",
                   padding: "10px 14px",
                   borderRadius: "14px",
                   background: m.role === "user" ? "#24074d" : "#f5effd",
                   color: m.role === "user" ? "#ffffff" : "#160c28",
                   fontSize: "0.88rem",
                   lineHeight: 1.45,
+                  wordBreak: "break-word",
                 }}
               >
                 {m.text}

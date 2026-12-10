@@ -1,25 +1,72 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import { ArrowRight } from "lucide-react";
 import "../style/Navbar.css";
+import eterniaLogo from "../../assets/logo.png"; // Or "/eternia-logo.png" if placed in public/
 
 const Navbar = () => {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [activeHref, setActiveHref] = useState("#home");
+  const navRef = useRef(null);
 
   const navLinks = [
-    { name: "Product", href: "#product" },
+    { name: "Home", href: "#home" },
+    { name: "Services", href: "#services" },
     { name: "About", href: "#about" },
     { name: "FAQ", href: "#faq" },
     { name: "Testimonials", href: "#testimonials" },
   ];
 
+  // Add subtle elevation when scrolled
+  useEffect(() => {
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 18);
+    };
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  // Close mobile menu on outside click or Escape key
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    const handleClickOutside = (e) => {
+      if (navRef.current && !navRef.current.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [menuOpen]);
+
+  const handleLinkClick = (href) => {
+    setActiveHref(href);
+    setMenuOpen(false);
+  };
+
   return (
-    <header className="navbar-wrapper">
+    <header
+      ref={navRef}
+      className={`navbar-wrapper ${scrolled ? "is-scrolled" : ""}`}
+    >
       <nav className="navbar" aria-label="Primary Navigation">
         {/* Left: Eternia Logo */}
-        <a href="/" className="navbar-logo">
-          <span className="logo-symbol" aria-hidden="true">
-            ℒ
-          </span>
-          <span className="logo-text">Eternia</span>
+        <a href="/" className="navbar-logo" aria-label="Eternia Home">
+          <img
+            src={eterniaLogo}
+            alt="Eternia"
+            className="navbar-logo-img"
+          />
         </a>
 
         {/* Center: Navigation Links */}
@@ -28,39 +75,33 @@ const Navbar = () => {
             <a
               key={link.name}
               href={link.href}
-              className="nav-link-item"
-              onClick={() => setMenuOpen(false)}
+              className={`nav-link-item ${
+                activeHref === link.href ? "is-active" : ""
+              }`}
+              onClick={() => handleLinkClick(link.href)}
             >
               {link.name}
             </a>
           ))}
 
-          {/* Mobile-only auth actions inside dropdown */}
+          {/* Mobile-only CTA inside dropdown */}
           <div className="mobile-nav-actions">
-            {/* <a
-              href="/login"
-              className="signin-btn"
-              onClick={() => setMenuOpen(false)}
-            >
-              Sign in
-            </a> */}
             <a
               href="/login"
               className="get-started-btn"
               onClick={() => setMenuOpen(false)}
             >
-              Get Started
+              <span>Get Started</span>
+              <ArrowRight size={15} strokeWidth={2.4} />
             </a>
           </div>
         </div>
 
-        {/* Right: Sign in + White Capsule Get Started CTA */}
+        {/* Right: Primary Pill CTA */}
         <div className="nav-actions">
-          {/* <a href="/login" className="signin-btn">
-            Sign in
-          </a> */}
           <a href="/login" className="get-started-btn">
-            Get Started
+            <span>Get Started</span>
+            <ArrowRight size={15} strokeWidth={2.4} />
           </a>
         </div>
 
@@ -68,7 +109,7 @@ const Navbar = () => {
         <button
           type="button"
           className={`menu-toggle ${menuOpen ? "open" : ""}`}
-          onClick={() => setMenuOpen(!menuOpen)}
+          onClick={() => setMenuOpen((prev) => !prev)}
           aria-label="Toggle navigation"
           aria-expanded={menuOpen}
         >

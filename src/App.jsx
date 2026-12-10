@@ -108,14 +108,14 @@ export default function App() {
           </ProtectedRoute>
         }
       />
-      <Route
+      {/* <Route
         path="/self-help"
         element={
           <ProtectedRoute roles={["USER", "SPOC", "ADMIN"]}>
             <h1>Self-Help</h1>
           </ProtectedRoute>
         }
-      />
+      /> */}
 
       {/* Catch-all MUST remain at the bottom */}
       <Route path="*" element={<Navigate to="/" replace />} />

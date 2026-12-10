@@ -1,5 +1,7 @@
-import React from "react";
+import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import IntroSplash from "../lanadingPage/component/IntroSplash";
+import Navbar from "../lanadingPage/component/Navbar";
 import HeroSection from "../lanadingPage/pages/Hero";
 import ServicesSection from "../lanadingPage/pages/ServicesSection";
 import AboutSection from "../lanadingPage/component/AboutSection";
@@ -11,21 +13,23 @@ import Eternia from "../lanadingPage/component/EterniaAcronymBanner";
 
 const LandingPage = () => {
   const navigate = useNavigate();
+  const [showIntro, setShowIntro] = useState(true);
 
   const handleSelectService = (serviceId) => {
     navigate("/login", { state: { service: serviceId } });
   };
 
   return (
-    <div>
-     
+    <div style={{ width: "100%", overflowX: "clip" }}>
+      {showIntro && <IntroSplash onComplete={() => setShowIntro(false)} />}
+
+      <Navbar />
       <HeroSection />
       <Eternia />
       <ServicesSection onSelectService={handleSelectService} />
-      
-        <AboutSection illustrationSrc={aboutGirlImg}/>
-        <FaqSection backgroundImage={faqBg} />
-        <Footer />
+      <AboutSection illustrationSrc={aboutGirlImg} />
+      <FaqSection backgroundImage={faqBg} />
+      <Footer />
     </div>
   );
 };

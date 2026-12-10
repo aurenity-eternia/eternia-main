@@ -41,8 +41,11 @@ export default function FaqSection({
           width: 100%;
           min-height: 560px;
           padding: 4.5rem 1.5rem 5.5rem;
-          background-color: #120822;
-          color: #ffffff;
+          background:
+            radial-gradient(circle at 12% 18%, rgba(169, 139, 203, 0.16) 0%, transparent 45%),
+            radial-gradient(circle at 88% 85%, rgba(244, 196, 48, 0.14) 0%, transparent 48%),
+            #000;
+          color: #241933;
           overflow: hidden;
           box-sizing: border-box;
           font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -58,26 +61,27 @@ export default function FaqSection({
           object-position: right center;
           pointer-events: none;
           z-index: 0;
+          opacity: 2;
         }
 
-        /* Subtle Left-Side Readability Scrim */
+        /* Light Frosted Left-Side Readability Scrim (#ffffff + #a98bcb) */
         .faq-scrim {
           position: absolute;
           inset: 0;
           background:
             linear-gradient(
               90deg,
-              rgba(16, 8, 30, 0.86) 0%,
-              rgba(16, 8, 30, 0.56) 46%,
-              rgba(16, 8, 30, 0.14) 76%,
-              rgba(16, 8, 30, 0.22) 100%
+              rgba(255, 255, 255, 0.96) 0%,
+              rgba(255, 255, 255, 0.86) 48%,
+              rgba(248, 243, 253, 0.52) 78%,
+              rgba(255, 255, 255, 0.35) 100%
             ),
             linear-gradient(
               180deg,
-              rgba(12, 6, 24, 0.55) 0%,
-              transparent 24%,
-              transparent 82%,
-              rgba(10, 5, 20, 0.72) 100%
+              rgba(255, 255, 255, 0.85) 0%,
+              transparent 22%,
+              transparent 80%,
+              rgba(246, 240, 253, 0.9) 100%
             );
           pointer-events: none;
           z-index: 1;
@@ -94,52 +98,78 @@ export default function FaqSection({
         .faq-heading {
           margin: 0 0 3.5rem;
           text-align: center;
-          font-size: clamp(1.65rem, 2.8vw, 2.15rem);
-          font-weight: 700;
-          letter-spacing: -0.02em;
-          color: #b8afc8;
+          font-size: clamp(1.75rem, 3vw, 2.3rem);
+          font-weight: 800;
+          letter-spacing: -0.025em;
+          color: #241933;
+        }
+
+        .faq-heading span {
+          background: linear-gradient(90deg, #7d5ea3 0%, #a98bcb 55%, #e0ad14 100%);
+          -webkit-background-clip: text;
+          background-clip: text;
+          -webkit-text-fill-color: transparent;
         }
 
         /* Left-Aligned Accordion Column */
         .faq-list {
-          max-width: 530px;
+          max-width: 560px;
           display: flex;
           flex-direction: column;
-          gap: 1.55rem;
+          gap: 1.15rem;
         }
 
         .faq-item {
-          border-radius: 14px;
-          transition: background 0.2s ease;
+          border-radius: 18px;
+          padding: 0.75rem 1.1rem;
+          background: rgba(255, 255, 255, 0.88);
+          border: 1.5px solid rgba(169, 139, 203, 0.38);
+          box-shadow: 0 8px 24px rgba(169, 139, 203, 0.14);
+          backdrop-filter: blur(12px);
+          -webkit-backdrop-filter: blur(12px);
+          transition: border-color 0.22s ease, box-shadow 0.22s ease, background 0.22s ease;
+        }
+
+        .faq-item:hover {
+          border-color: #a98bcb;
+          box-shadow: 0 12px 28px rgba(169, 139, 203, 0.24);
+        }
+
+        .faq-item.is-open {
+          background: linear-gradient(155deg, #ffffff 0%, #fdf8e7 100%);
+          border-color: #f4c430;
+          box-shadow:
+            0 14px 32px rgba(244, 196, 48, 0.22),
+            0 4px 16px rgba(169, 139, 203, 0.16);
         }
 
         .faq-trigger {
           width: 100%;
-          padding: 0.35rem 0.25rem;
+          padding: 0.35rem 0.2rem;
           background: transparent;
           border: none;
           display: flex;
           align-items: center;
-          gap: 1.15rem;
+          gap: 1rem;
           text-align: left;
           cursor: pointer;
-          color: #b8afc8;
-          font-size: clamp(0.98rem, 1.35vw, 1.12rem);
-          font-weight: 500;
+          color: #2d1f40;
+          font-size: clamp(0.98rem, 1.35vw, 1.1rem);
+          font-weight: 600;
           line-height: 1.45;
-          transition: color 0.18s ease, transform 0.18s ease;
+          transition: color 0.18s ease;
         }
 
         .faq-trigger:hover {
-          color: #f3e8ff;
+          color: #7d5ea3;
         }
 
         .faq-trigger[aria-expanded="true"] {
-          color: #ffffff;
-          font-weight: 600;
+          color: #241933;
+          font-weight: 700;
         }
 
-        /* Purple Chevron Dart Icon */
+        /* Lavender-to-Gold Chevron Dart Icon */
         .faq-arrow {
           flex-shrink: 0;
           display: inline-flex;
@@ -149,25 +179,24 @@ export default function FaqSection({
         }
 
         .faq-trigger:hover .faq-arrow {
-          filter: drop-shadow(0 0 8px rgba(168, 85, 247, 0.55));
+          filter: drop-shadow(0 2px 8px rgba(169, 139, 203, 0.55));
         }
 
         .faq-trigger[aria-expanded="true"] .faq-arrow {
           transform: rotate(90deg);
-          filter: drop-shadow(0 0 10px rgba(192, 132, 252, 0.7));
+          filter: drop-shadow(0 2px 10px rgba(244, 196, 48, 0.65));
         }
 
         /* Expandable Answer */
         .faq-answer {
-          margin: 0.55rem 0 0.25rem 2.55rem;
-          padding: 0.85rem 1.05rem;
+          margin: 0.65rem 0 0.25rem 2.35rem;
+          padding: 0.9rem 1.1rem;
           border-radius: 12px;
-          background: rgba(24, 12, 46, 0.72);
-          border: 1px solid rgba(192, 132, 252, 0.2);
-          backdrop-filter: blur(10px);
+          background: #ffffff;
+          border: 1px solid rgba(244, 196, 48, 0.55);
           font-size: 0.9rem;
-          line-height: 1.6;
-          color: #dfd6f0;
+          line-height: 1.62;
+          color: #46375c;
         }
 
         @media (max-width: 820px) {
@@ -176,7 +205,7 @@ export default function FaqSection({
           }
           .faq-bg-img {
             object-position: 72% center;
-            opacity: 0.42;
+            opacity: 0.25;
           }
           .faq-list {
             max-width: 100%;
@@ -196,13 +225,15 @@ export default function FaqSection({
       <div className="faq-scrim" aria-hidden="true" />
 
       <div className="faq-container">
-        <h2 className="faq-heading">Frequently asked Questions</h2>
+        <h2 className="faq-heading">
+          Frequently Asked Questions<span></span>
+        </h2>
 
         <div className="faq-list">
           {faqs.map((item, idx) => {
             const isOpen = openIndex === idx;
             return (
-              <div key={idx} className="faq-item">
+              <div key={idx} className={`faq-item ${isOpen ? "is-open" : ""}`}>
                 <button
                   type="button"
                   className="faq-trigger"
@@ -211,14 +242,14 @@ export default function FaqSection({
                 >
                   <span className="faq-arrow" aria-hidden="true">
                     <svg
-                      width="22"
-                      height="24"
+                      width="20"
+                      height="22"
                       viewBox="0 0 22 24"
                       fill="none"
                     >
                       <path
                         d="M2 2L20 12L2 22L5.8 12L2 2Z"
-                        fill="url(#faqDartGrad)"
+                        fill={isOpen ? "url(#faqDartGold)" : "url(#faqDartGrad)"}
                       />
                       <defs>
                         <linearGradient
@@ -229,8 +260,19 @@ export default function FaqSection({
                           y2="22"
                           gradientUnits="userSpaceOnUse"
                         >
-                          <stop stopColor="#9333EA" />
-                          <stop offset="1" stopColor="#6B21A8" />
+                          <stop stopColor="#a98bcb" />
+                          <stop offset="1" stopColor="#7d5ea3" />
+                        </linearGradient>
+                        <linearGradient
+                          id="faqDartGold"
+                          x1="2"
+                          y1="2"
+                          x2="20"
+                          y2="22"
+                          gradientUnits="userSpaceOnUse"
+                        >
+                          <stop stopColor="#f4c430" />
+                          <stop offset="1" stopColor="#e0ad14" />
                         </linearGradient>
                       </defs>
                     </svg>

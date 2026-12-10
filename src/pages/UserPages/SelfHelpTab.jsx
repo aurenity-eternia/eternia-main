@@ -13,11 +13,11 @@ export default function SelfHelpTab({ quests, completedIds, onRefresh, notify })
   }, []);
 
   return (
-    <>
+    <div className="usr-section">
       <div className="usr-header">
         <div>
           <div className="usr-kicker">DAILY ENGAGEMENT</div>
-          <h1>Self-Help & Quests</h1>
+          {/* <h1>Self-Help &amp; Quests</h1> */}
           <p className="usr-sub">Complete daily wellbeing quests to earn ECC credits and reflect privately.</p>
         </div>
       </div>
@@ -29,7 +29,7 @@ export default function SelfHelpTab({ quests, completedIds, onRefresh, notify })
             const done = completedIds.includes(q.id);
             return (
               <div key={q.id} className="usr-list-row">
-                <div>
+                <div style={{ flex: 1, minWidth: 0 }}>
                   <strong>{q.title}</strong>
                   <small style={{ display: "block", color: "#6b5e82" }}>{q.prompt}</small>
                 </div>
@@ -81,7 +81,7 @@ export default function SelfHelpTab({ quests, completedIds, onRefresh, notify })
               onChange={(e) => setNote(e.target.value)}
               required
             />
-            <button className="usr-btn-primary" type="submit">
+            <button className="usr-btn-primary" type="submit" style={{ width: "100%" }}>
               Save Entry
             </button>
           </form>
@@ -89,9 +89,11 @@ export default function SelfHelpTab({ quests, completedIds, onRefresh, notify })
           <div style={{ marginTop: "1rem" }}>
             {entries.map((entry) => (
               <div key={entry.id} className="usr-list-row">
-                <div>
+                <div style={{ width: "100%", minWidth: 0 }}>
                   <strong>{entry.mood_label}</strong>
-                  <p style={{ margin: "0.2rem 0", fontSize: "0.9rem" }}>{entry.entry_text}</p>
+                  <p style={{ margin: "0.2rem 0", fontSize: "0.9rem", wordBreak: "break-word" }}>
+                    {entry.entry_text}
+                  </p>
                   <small style={{ color: "#7c6d96" }}>
                     {new Date(entry.created_at).toLocaleString()}
                   </small>
@@ -101,6 +103,6 @@ export default function SelfHelpTab({ quests, completedIds, onRefresh, notify })
           </div>
         </div>
       </div>
-    </>
+    </div>
   );
 }

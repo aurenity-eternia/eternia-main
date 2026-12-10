@@ -1,4 +1,7 @@
 
+
+
+
 .puzzle-card {
   position: relative;
   isolation: isolate;
@@ -7,7 +10,7 @@
   min-width: 0;
   overflow: visible;
 
-  filter: drop-shadow(0 0 7px var(--glow));
+  filter: drop-shadow(0 6px 14px color-mix(in srgb, var(--glow) 32%, transparent));
   transition: filter 0.35s ease, transform 0.35s ease;
 }
 
@@ -23,11 +26,11 @@
 }
 
 .puzzle-outline {
-  fill: none;
+  fill: rgba(255, 255, 255, 0.85);
   stroke: var(--glow);
   stroke-width: 3;
   stroke-linejoin: round;
-  filter: drop-shadow(0 0 7px var(--glow));
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--glow) 45%, transparent));
   vector-effect: non-scaling-stroke;
 }
 
@@ -53,12 +56,12 @@
 
 .puzzle-icon {
   font-size: 23px;
-  color: white;
+  color: var(--glow);
 }
 
 .puzzle-card-heading h3 {
   margin: 0;
-  color: white;
+  color: #1f162e;
   font-size: clamp(15px, 1.5vw, 21px);
   font-weight: 650;
 }
@@ -66,7 +69,7 @@
 .puzzle-card-content p {
   max-width: 190px;
   margin: 10px 0;
-  color: rgba(255,255,255,.88);
+  color: #463a5c;
   font-size: 12px;
   line-height: 1.5;
 }
@@ -83,13 +86,13 @@
   align-items: center;
   justify-content: center;
 
-  color: white;
+  color: #1f162e;
   font-size: 22px;
   text-decoration: none;
 
   border-radius: 50%;
-  border: 1px solid rgba(255,255,255,.4);
-  background: rgba(255,255,255,.14);
+  border: 1.5px solid var(--glow);
+  background: rgba(255, 255, 255, 0.9);
 
   backdrop-filter: blur(10px);
   transition: all .3s ease;
@@ -97,36 +100,37 @@
 
 .puzzle-card-button:hover {
   background: var(--glow);
+  color: #ffffff;
   transform: translateX(3px);
 }
 
-/* Individual color themes */
+/* Individual color themes (Eternia Palette) */
 
 .theme-orange {
-  --glow: #f4a56e;
+  --glow: #f4c430;
 }
 
 .theme-peach {
-  --glow: #f3a18b;
+  --glow: #e8b44c;
 }
 
 .theme-purple {
-  --glow: #cb81ff;
+  --glow: #a98bcb;
 }
 
 .theme-green {
-  --glow: #6bdfa3;
+  --glow: #9372b8;
 }
 
 .theme-blue {
-  --glow: #648eff;
+  --glow: #bba2d6;
 }
 
 /* Hover */
 
 .puzzle-card:hover {
   transform: translateY(-3px);
-  filter: drop-shadow(0 0 15px var(--glow));
+  filter: drop-shadow(0 8px 20px color-mix(in srgb, var(--glow) 48%, transparent));
 }
 
 /* Responsive content */
@@ -145,3 +149,4 @@
     max-width: 230px;
   }
 }
+

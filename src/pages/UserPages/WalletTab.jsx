@@ -222,7 +222,7 @@ export default function WalletTab({
         }
         .wlt-top-bar h1 {
           margin: 2px 0 4px;
-          font-size: 2rem;
+          font-size: clamp(1.55rem, 4.2vw, 2rem);
           font-weight: 800;
           color: #160c28;
           letter-spacing: -0.02em;
@@ -256,6 +256,7 @@ export default function WalletTab({
           display: flex;
           flex-direction: column;
           gap: 20px;
+          min-width: 0;
         }
         .wlt-panel {
           background: rgba(255, 255, 255, 0.96);
@@ -263,6 +264,7 @@ export default function WalletTab({
           padding: 24px;
           border: 1px solid #ebe2fa;
           box-shadow: 0 12px 32px rgba(45, 16, 84, 0.05);
+          min-width: 0;
         }
 
         /* Hero Balance Card */
@@ -285,6 +287,7 @@ export default function WalletTab({
           display: flex;
           justify-content: space-between;
           align-items: center;
+          flex-wrap: wrap;
           gap: 10px;
           margin-bottom: 14px;
         }
@@ -306,7 +309,7 @@ export default function WalletTab({
         }
         .wlt-hero-balance {
           margin: 0;
-          font-size: 2.25rem;
+          font-size: clamp(1.85rem, 6vw, 2.25rem);
           font-weight: 800;
           letter-spacing: -0.02em;
           line-height: 1.1;
@@ -391,7 +394,7 @@ export default function WalletTab({
           border-radius: 16px;
           border: 1.5px solid #dfd2f5;
           background: #faf7ff;
-          font-size: 1.05rem;
+          font-size: 16px;
           font-weight: 700;
           color: #160c28;
           outline: none;
@@ -453,7 +456,7 @@ export default function WalletTab({
           background: #faf7ff;
           color: #160c28;
           font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-          font-size: 0.95rem;
+          font-size: 16px;
           font-weight: 800;
           letter-spacing: 0.04em;
           text-transform: uppercase;
@@ -571,8 +574,16 @@ export default function WalletTab({
           }
         }
         @media (max-width: 520px) {
+          .wlt-panel,
+          .wlt-hero-card {
+            padding: 16px;
+            border-radius: 18px;
+          }
           .wlt-preset-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+          .wlt-ref-btn {
+            width: 100% !important;
           }
         }
       `}</style>
@@ -691,7 +702,7 @@ export default function WalletTab({
 
           {/* 2. REDEEM REFERRAL CODE FOR ETERNIAN MONEY */}
           <form className="wlt-panel" onSubmit={handleRedeemReferral}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: "1.05rem", color: "#160c28" }}>
                   Redeem Referral Code
@@ -734,7 +745,7 @@ export default function WalletTab({
 
           {/* 3. XP TO ETERNIAN MONEY CONVERTER (5 XP = 1 ETN) */}
           <form className="wlt-panel" onSubmit={handleXpConversion}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px", gap: "8px", flexWrap: "wrap" }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: "1.05rem", color: "#160c28" }}>
                   Convert XP to Eternian Money

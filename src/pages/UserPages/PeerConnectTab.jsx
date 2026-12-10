@@ -231,7 +231,7 @@ export default function PeerConnectTab({
         }
         .peer-top-bar h1 {
           margin: 2px 0 4px;
-          font-size: 2rem;
+          font-size: clamp(1.55rem, 4.2vw, 2rem);
           font-weight: 800;
           color: #160c28;
           letter-spacing: -0.02em;
@@ -286,6 +286,7 @@ export default function PeerConnectTab({
           background: #fcfaff;
           height: 100%;
           overflow: hidden;
+          min-width: 0;
         }
         .peer-sidebar-head {
           padding: 16px 18px;
@@ -316,7 +317,7 @@ export default function PeerConnectTab({
           border-radius: 999px;
           border: 1px solid #e2d6f5;
           background: #f8f5fc;
-          font-size: 0.84rem;
+          font-size: 16px;
           outline: none;
           color: #160c28;
           box-sizing: border-box;
@@ -349,6 +350,8 @@ export default function PeerConnectTab({
           display: flex;
           flex-direction: column;
           height: 100%;
+          min-height: 0;
+          min-width: 0;
           background-color: #f6f2fc;
           background-image: radial-gradient(#dfd3f5 0.75px, transparent 0.75px);
           background-size: 18px 18px;
@@ -385,6 +388,7 @@ export default function PeerConnectTab({
         }
         .peer-icebreaker-btn {
           width: auto !important;
+          max-width: 100%;
           padding: 7px 14px;
           border-radius: 999px;
           border: 1px solid #dfd2f7;
@@ -422,12 +426,55 @@ export default function PeerConnectTab({
         @media (max-width: 820px) {
           .peer-shell {
             grid-template-columns: 1fr;
-            height: 680px;
+            grid-template-rows: auto minmax(0, 1fr);
+            height: calc(100dvh - 190px);
+            min-height: 520px;
+            border-radius: 18px;
           }
           .peer-sidebar {
-            max-height: 210px;
+            height: auto;
+            max-height: none;
             border-right: none;
             border-bottom: 1px solid #ece3fa;
+          }
+          .peer-sidebar-head {
+            padding: 10px 14px;
+          }
+          .peer-search-box {
+            padding: 8px 12px;
+          }
+          .peer-sidebar > div:last-child {
+            display: flex;
+            flex-direction: row;
+            overflow-x: auto;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+          }
+          .peer-member-row {
+            min-width: 210px;
+            max-width: 240px;
+            flex-shrink: 0;
+            padding: 10px 12px;
+            border-bottom: 3px solid transparent;
+            border-right: 1px solid #f4effc;
+            border-left: none;
+          }
+          .peer-member-row.active {
+            border-left-color: transparent;
+            border-bottom-color: #24074d;
+          }
+          .peer-chat-topbar {
+            padding: 10px 14px;
+          }
+          .peer-chat-pane > div:nth-child(2) {
+            padding: 14px !important;
+          }
+          .peer-chat-pane form {
+            padding: 10px 12px !important;
+          }
+          .peer-chat-pane form input {
+            font-size: 16px !important;
+            padding: 10px 14px !important;
           }
         }
       `}</style>
@@ -633,7 +680,7 @@ export default function PeerConnectTab({
         <div className="peer-chat-pane">
           {/* Chat Top Bar */}
           <div className="peer-chat-topbar">
-            <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0 }}>
               <div
                 style={{
                   width: "42px",
@@ -651,8 +698,8 @@ export default function PeerConnectTab({
               >
                 {activePartnerName.slice(0, 2).toUpperCase()}
               </div>
-              <div>
-                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                   <span style={{ fontWeight: 800, color: "#160c28", fontSize: "0.98rem" }}>
                     {activePartnerName}
                   </span>
@@ -767,7 +814,7 @@ export default function PeerConnectTab({
                     key={m.id || idx}
                     style={{
                       alignSelf: isMine ? "flex-end" : "flex-start",
-                      maxWidth: "72%",
+                      maxWidth: "82%",
                       background: isMine
                         ? "linear-gradient(135deg, #24074d 0%, #3b126e 100%)"
                         : "#ffffff",
@@ -778,6 +825,7 @@ export default function PeerConnectTab({
                       boxShadow: "0 3px 10px rgba(22, 12, 40, 0.06)",
                       fontSize: "0.9rem",
                       lineHeight: 1.45,
+                      wordBreak: "break-word",
                     }}
                   >
                     {!isMine && (
@@ -864,11 +912,12 @@ export default function PeerConnectTab({
                 onChange={(e) => setText(e.target.value)}
                 style={{
                   flex: 1,
+                  minWidth: 0,
                   padding: "11px 18px",
                   borderRadius: "999px",
                   border: "1px solid #dfd3f5",
                   background: "#f8f5fc",
-                  fontSize: "0.9rem",
+                  fontSize: "16px",
                   outline: "none",
                   color: "#160c28",
                 }}

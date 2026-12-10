@@ -3,6 +3,7 @@ import { useAuth } from "../context/AuthContext";
 import { api } from "../api";
 import "../style/UserDashboard.css";
 import "../style/global.css";
+import eterniaLogo from "../assets/logo.png"; // Place your logo at src/assets/eternia-logo.png (or use "/eternia-logo.png" if in public/)
 
 import ThinkingLoader from "../lanadingPage/component/ThinkingLoader";
 import ExpertConnectTab from "../pages/UserPages/ExpertConnectTabs";
@@ -74,6 +75,7 @@ function getStatusStyle(status = "") {
 export default function UserDashboard() {
   const { user, logout } = useAuth();
   const [activeTab, setActiveTab] = useState("overview");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [dash, setDash] = useState({
     profile: {},
@@ -92,6 +94,11 @@ export default function UserDashboard() {
   function notify(msg) {
     setToast(msg);
     setTimeout(() => setToast(""), 3500);
+  }
+
+  function handleSelectTab(tabId) {
+    setActiveTab(tabId);
+    setMobileMenuOpen(false);
   }
 
   async function loadDashboard() {
@@ -151,11 +158,6 @@ export default function UserDashboard() {
   return (
     <div className="usr-shell">
       <style>{`
-        .usr-topbar {
-          position: static !important;
-          top: auto !important;
-        }
-
         /* Keep Saara Companion contained cleanly inside the Eternia tab */
         .saara-tab-wrapper .saara-screen {
           min-height: 76vh;
@@ -268,6 +270,7 @@ export default function UserDashboard() {
           background: rgba(255, 255, 255, 0.1);
           border: 1px solid rgba(255, 255, 255, 0.18);
           color: rgba(255, 255, 255, 0.92);
+          white-space: nowrap;
         }
         .etn-bento-title h4 {
           margin: 0 0 6px;
@@ -301,6 +304,7 @@ export default function UserDashboard() {
           display: flex;
           justify-content: space-between;
           align-items: center;
+          gap: 10px;
           margin-top: 18px;
           padding-top: 12px;
           border-top: 1px solid rgba(255, 255, 255, 0.1);
@@ -324,6 +328,7 @@ export default function UserDashboard() {
           color: #ffffff;
           font-size: 0.82rem;
           font-weight: 600;
+          white-space: nowrap;
           transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
         }
         .etn-bento-card:hover .etn-bento-pill {
@@ -343,6 +348,7 @@ export default function UserDashboard() {
           justify-content: center;
           color: #ffffff;
           font-size: 0.95rem;
+          flex-shrink: 0;
           transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
         }
         .etn-bento-card:hover .etn-bento-circle {
@@ -364,6 +370,7 @@ export default function UserDashboard() {
           display: flex;
           justify-content: space-between;
           align-items: center;
+          flex-wrap: wrap;
           margin-bottom: 1rem;
           gap: 12px;
         }
@@ -405,59 +412,60 @@ export default function UserDashboard() {
         @media (max-width: 960px) {
           .etn-bento-grid12 {
             grid-template-columns: 1fr;
+            gap: 14px;
           }
           .etn-span-5, .etn-span-7, .etn-span-4 {
             grid-column: span 1;
-            min-height: 200px;
+            min-height: 190px;
           }
           .etn-activity-item {
             flex-direction: column;
             align-items: flex-start;
           }
         }
+
+        @media (max-width: 600px) {
+          .etn-bento-shell,
+          .etn-activity-shell {
+            padding: 16px;
+            border-radius: 18px;
+          }
+          .etn-bento-card {
+            padding: 18px;
+            border-radius: 16px;
+            min-height: 175px;
+          }
+          .etn-bento-title h4 {
+            font-size: 1.12rem;
+          }
+          .etn-bento-desc {
+            font-size: 0.84rem;
+          }
+          .saara-tab-wrapper .saara-screen {
+            min-height: 68vh;
+            border-radius: 18px;
+          }
+        }
       `}</style>
 
-      <header
-        className="usr-topbar"
-        style={{
-          position: "static",
-          top: "auto",
-          display: "flex",
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: "12px",
-          padding: "10px 22px",
-          borderRadius: "999px",
-        }}
-      >
+      {/* TOPBAR WITH ETERNIA LOGO + HAMBURGER MENU ON MOBILE */}
+      <header className="usr-topbar">
         <div
           className="usr-brand"
-          onClick={() => setActiveTab("overview")}
-          style={{
-            fontWeight: 800,
-            fontSize: "1.25rem",
-            color: "#2b0d52",
-            whiteSpace: "nowrap",
-            cursor: "pointer",
-            flexShrink: 0,
-          }}
+          onClick={() => handleSelectTab("overview")}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => e.key === "Enter" && handleSelectTab("overview")}
         >
-          Eternia
+          <img
+            src={eterniaLogo}
+            alt="Eternia"
+            className="usr-brand-logo"
+          />
         </div>
 
-        <nav
-          className="usr-nav"
-          style={{
-            display: "flex",
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: "6px",
-            flexWrap: "nowrap",
-            overflowX: "auto",
-          }}
-        >
+        {/* Desktop Inline Nav */}
+        <nav className="usr-nav usr-nav-desktop" aria-label="Primary Navigation">
           {TABS.map((t) => {
             const isActive = activeTab === t.id;
             return (
@@ -465,22 +473,7 @@ export default function UserDashboard() {
                 key={t.id}
                 type="button"
                 className={`usr-nav-btn ${isActive ? "active" : ""}`}
-                onClick={() => setActiveTab(t.id)}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  width: "auto",
-                  padding: "8px 16px",
-                  borderRadius: "999px",
-                  border: "none",
-                  whiteSpace: "nowrap",
-                  cursor: "pointer",
-                  fontSize: "0.88rem",
-                  fontWeight: isActive ? 600 : 500,
-                  background: isActive ? "#24074d" : "transparent",
-                  color: isActive ? "#ffffff" : "#564a6e",
-                }}
+                onClick={() => handleSelectTab(t.id)}
               >
                 {t.label}
               </button>
@@ -488,37 +481,14 @@ export default function UserDashboard() {
           })}
         </nav>
 
-        <div
-          className="usr-topbar-right"
-          style={{
-            display: "flex",
-            flexDirection: "row",
-            alignItems: "center",
-            gap: "10px",
-            flexShrink: 0,
-          }}
-        >
+        <div className="usr-topbar-right">
           <button
             type="button"
             className="usr-credit-chip"
-            onClick={() => setActiveTab("wallet")}
+            onClick={() => handleSelectTab("wallet")}
             title="Open Eternian Wallet"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              width: "auto",
-              padding: "7px 14px",
-              borderRadius: "999px",
-              border: "none",
-              background: "#efe7fb",
-              color: "#3b126e",
-              fontWeight: 700,
-              fontSize: "0.84rem",
-              whiteSpace: "nowrap",
-              cursor: "pointer",
-            }}
           >
-            {balance} Eternian
+            {balance} ETN
           </button>
 
           <button
@@ -526,27 +496,62 @@ export default function UserDashboard() {
             className="usr-avatar-btn"
             onClick={logout}
             title="Sign Out"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              width: "38px",
-              height: "38px",
-              minWidth: "38px",
-              padding: 0,
-              borderRadius: "50%",
-              border: "1.5px solid #dfd3f5",
-              background: "#ffffff",
-              color: "#2b0d52",
-              fontWeight: 700,
-              fontSize: "0.85rem",
-              lineHeight: 1,
-              cursor: "pointer",
-            }}
           >
             {activeUser?.username?.slice(0, 2).toUpperCase() || "US"}
           </button>
+
+          <button
+            type="button"
+            className="usr-hamburger-btn"
+            aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={mobileMenuOpen}
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+          >
+            {mobileMenuOpen ? (
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            ) : (
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+                <path d="M4 7h16M4 12h16M4 17h16" />
+              </svg>
+            )}
+          </button>
         </div>
+
+        {/* Mobile Hamburger Dropdown Menu */}
+        {mobileMenuOpen && (
+          <nav className="usr-mobile-drawer" aria-label="Mobile Navigation">
+            {TABS.map((t) => {
+              const isActive = activeTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={`usr-mobile-nav-item ${isActive ? "active" : ""}`}
+                  onClick={() => handleSelectTab(t.id)}
+                >
+                  <span>{t.label}</span>
+                  {isActive && <span className="usr-mobile-active-dot">●</span>}
+                </button>
+              );
+            })}
+            {/* <button
+              type="button"
+              className="usr-mobile-nav-item"
+              onClick={() => handleSelectTab("selfhelp")}
+            >
+              <span>Self-Help Quests</span>
+            </button> */}
+            <button
+              type="button"
+              className="usr-mobile-logout-btn"
+              onClick={logout}
+            >
+              Sign Out ({activeUser?.username})
+            </button>
+          </nav>
+        )}
       </header>
 
       {toast && <div className="usr-toast">{toast}</div>}
@@ -604,18 +609,20 @@ export default function UserDashboard() {
                     Quick Care Access
                   </h3>
                 </div>
-                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                  <button
+                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", width: "100%", maxWidth: "420px" }}>
+                  {/* <button
                     type="button"
                     className="usr-btn-soft"
-                    onClick={() => setActiveTab("selfhelp")}
+                    style={{ flex: 1 }}
+                    onClick={() => handleSelectTab("selfhelp")}
                   >
                     Self-Help Quests
-                  </button>
+                  </button> */}
                   <button
                     type="button"
                     className="usr-btn-soft"
-                    onClick={() => setActiveTab("wallet")}
+                    style={{ flex: 1 }}
+                    onClick={() => handleSelectTab("wallet")}
                   >
                     + Add Eternian Money
                   </button>
@@ -626,7 +633,7 @@ export default function UserDashboard() {
                 {/* TOP ROW LEFT (5 COLS): SARA AI Companion */}
                 <div
                   className="etn-bento-card etn-span-5"
-                  onClick={() => setActiveTab("sara")}
+                  onClick={() => handleSelectTab("sara")}
                   style={{
                     background:
                       "radial-gradient(circle at 70% 28%, rgba(96, 165, 250, 0.34), transparent 56%), linear-gradient(165deg, #0d1d3a 0%, #173261 55%, #0a152b 100%)",
@@ -657,7 +664,7 @@ export default function UserDashboard() {
                 {/* TOP ROW RIGHT (7 COLS): Expert Connect */}
                 <div
                   className="etn-bento-card etn-span-7"
-                  onClick={() => setActiveTab("expert")}
+                  onClick={() => handleSelectTab("expert")}
                   style={{
                     background:
                       "radial-gradient(circle at 75% 42%, rgba(244, 114, 182, 0.24), transparent 52%), linear-gradient(155deg, #25133b 0%, #432266 58%, #1a0e2b 100%)",
@@ -697,7 +704,7 @@ export default function UserDashboard() {
                 {/* BOTTOM ROW 1 (4 COLS): BlackBox */}
                 <div
                   className="etn-bento-card etn-span-4"
-                  onClick={() => setActiveTab("blackbox")}
+                  onClick={() => handleSelectTab("blackbox")}
                   style={{
                     background:
                       "radial-gradient(circle at 60% 80%, rgba(250, 204, 21, 0.25), transparent 52%), linear-gradient(145deg, #1a0f29 0%, #2d1847 58%, #150b21 100%)",
@@ -728,7 +735,7 @@ export default function UserDashboard() {
                 {/* BOTTOM ROW 2 (4 COLS): Peer Connect */}
                 <div
                   className="etn-bento-card etn-span-4"
-                  onClick={() => setActiveTab("peer")}
+                  onClick={() => handleSelectTab("peer")}
                   style={{
                     background:
                       "radial-gradient(circle at 50% 68%, rgba(192, 132, 252, 0.28), transparent 56%), linear-gradient(155deg, #24113b 0%, #3d1c63 58%, #180b29 100%)",
@@ -764,7 +771,7 @@ export default function UserDashboard() {
                 {/* BOTTOM ROW 3 (4 COLS): Sound Therapy */}
                 <div
                   className="etn-bento-card etn-span-4"
-                  onClick={() => setActiveTab("sounds")}
+                  onClick={() => handleSelectTab("sounds")}
                   style={{
                     background:
                       "radial-gradient(circle at 50% 62%, rgba(52, 211, 153, 0.26), transparent 56%), linear-gradient(145deg, #0e221d 0%, #193b32 58%, #0b1a16 100%)",
@@ -842,14 +849,14 @@ export default function UserDashboard() {
                     <button
                       type="button"
                       className="usr-btn-primary"
-                      onClick={() => setActiveTab("sara")}
+                      onClick={() => handleSelectTab("sara")}
                     >
                       Chat with SARA
                     </button>
                     <button
                       type="button"
                       className="usr-btn-soft"
-                      onClick={() => setActiveTab("expert")}
+                      onClick={() => handleSelectTab("expert")}
                     >
                       Explore Experts
                     </button>
@@ -892,7 +899,7 @@ export default function UserDashboard() {
                           </div>
                         </div>
 
-                        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
                           <span
                             style={{
                               padding: "4px 12px",
@@ -911,7 +918,7 @@ export default function UserDashboard() {
                           <button
                             type="button"
                             className="usr-btn-soft"
-                            onClick={() => setActiveTab(meta.tab)}
+                            onClick={() => handleSelectTab(meta.tab)}
                             style={{ padding: "5px 12px", fontSize: "0.78rem" }}
                           >
                             Open →

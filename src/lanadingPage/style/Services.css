@@ -1,4 +1,3 @@
-
 /* =====================================
    SERVICES SECTION
 ===================================== */
@@ -13,12 +12,12 @@
   background:
     radial-gradient(
       ellipse at 50% 45%,
-      rgba(113, 47, 157, 0.16),
-      transparent 55%
+      rgba(169, 139, 203, 0.16),
+      transparent 60%
     ),
-    #090711;
+    #ffffff;
 
-  color: #fff;
+  color: #221830;
 }
 
 /* Ambient background glow */
@@ -32,18 +31,18 @@
   height: 350px;
   border-radius: 50%;
   filter: blur(110px);
-  opacity: 0.2;
+  opacity: 0.25;
   pointer-events: none;
 }
 
 .services-section::before {
-  background: #c36c8b;
+  background: #a98bcb;
   top: 15%;
   left: -180px;
 }
 
 .services-section::after {
-  background: #7555ff;
+  background: #f4c430;
   bottom: 0;
   right: -180px;
 }
@@ -62,8 +61,9 @@
   margin-bottom: 10px;
 
   font-size: 10px;
+  font-weight: 700;
   letter-spacing: 3px;
-  color: #d9a1f6;
+  color: #a98bcb;
 }
 
 .services-header h2 {
@@ -72,10 +72,11 @@
   font-size: clamp(28px, 3.5vw, 42px);
   font-weight: 700;
   letter-spacing: -1.5px;
+  color: #221830;
 }
 
 .services-header h2 span {
-  color: #d99af5;
+  color: #f4c430;
 }
 
 .services-header p {
@@ -83,7 +84,7 @@
 
   font-size: 13px;
   line-height: 1.6;
-  color: rgba(255,255,255,0.68);
+  color: #5b4d70;
 }
 
 /* =====================================
@@ -160,12 +161,12 @@
 
   border-radius: 50%;
 
-  background: inherit;
+  background: #ffffff;
   border: 2px solid var(--glow);
 
   box-shadow:
-    0 0 14px var(--glow),
-    inset 0 0 10px rgba(255,255,255,0.06);
+    0 0 14px rgba(169, 139, 203, 0.35),
+    inset 0 0 10px rgba(244, 196, 48, 0.15);
 
   pointer-events: none;
 }
@@ -220,8 +221,8 @@
   width: 85%;
   height: 85%;
 
-  background: #a34de9;
-  opacity: 0.23;
+  background: #a98bcb;
+  opacity: 0.25;
   filter: blur(55px);
   border-radius: 50%;
 }
@@ -243,25 +244,25 @@
 
   border-radius: 48% 48% 35% 35% / 45% 45% 22% 22%;
 
-  border: 2px solid rgba(225, 151, 255, 0.85);
+  border: 2px solid #a98bcb;
 
   background:
     radial-gradient(
       ellipse at 50% 15%,
-      rgba(209, 128, 255, 0.25),
+      rgba(244, 196, 48, 0.22),
       transparent 60%
     ),
     linear-gradient(
       160deg,
-      #291532,
-      #130b22 65%,
-      #35203e
+      #ffffff,
+      #f6f1fc 65%,
+      #ede4f7
     );
 
   box-shadow:
-    0 0 12px rgba(219, 132, 255, 0.85),
-    0 0 35px rgba(174, 74, 255, 0.35),
-    inset 0 0 35px rgba(255, 190, 255, 0.09);
+    0 10px 28px rgba(169, 139, 203, 0.35),
+    0 0 24px rgba(244, 196, 48, 0.18),
+    inset 0 0 30px rgba(255, 255, 255, 0.9);
 }
 
 /* Decorative stars */
@@ -271,7 +272,7 @@
   top: 12%;
   left: 15%;
 
-  color: #f7d9a1;
+  color: #f4c430;
   font-size: 20px;
 }
 
@@ -283,11 +284,11 @@
   font-size: 65px;
   line-height: 1;
 
-  color: #f4a5d8;
+  color: #f4c430;
 
   text-shadow:
-    0 0 12px #f5a2db,
-    0 0 30px rgba(232, 111, 207, 0.8);
+    0 0 12px rgba(244, 196, 48, 0.55),
+    0 0 26px rgba(169, 139, 203, 0.45);
 }
 
 /* Eternia name */
@@ -300,10 +301,10 @@
   font-weight: 500;
   letter-spacing: 1px;
 
-  color: #fff3ff;
+  color: #221830;
 
   text-shadow:
-    0 0 12px rgba(255, 208, 255, 0.6);
+    0 2px 10px rgba(169, 139, 203, 0.25);
 }
 
 .center-arch p {
@@ -313,7 +314,7 @@
 
   font-size: 12px;
   line-height: 1.6;
-  color: rgba(255,255,255,0.82);
+  color: #5b4d70;
 }
 
 /* Platform */
@@ -327,10 +328,10 @@
 
   border-radius: 50%;
 
-  background: #f7b2b5;
+  background: #f4c430;
   box-shadow:
-    0 0 12px #ffa3d5,
-    0 0 28px #d27dff;
+    0 0 12px rgba(244, 196, 48, 0.7),
+    0 0 24px rgba(169, 139, 203, 0.55);
 }
 
 /* =====================================
