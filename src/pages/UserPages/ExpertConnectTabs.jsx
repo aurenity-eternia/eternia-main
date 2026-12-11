@@ -115,8 +115,8 @@ export default function ExpertConnectTab({
         onRemoteStream: setRemoteStream,
         onError: notify,
       });
-    } catch {
-      notify("Camera/Mic permission required for video call.");
+    } catch (err) {
+      notify(err.message || "Camera/Mic permission required for video call.");
       setActiveCallRoom(null);
     }
   }

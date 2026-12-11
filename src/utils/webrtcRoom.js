@@ -1,5 +1,5 @@
 import { io } from "socket.io-client";
-import { SOCKET_BASE_URL } from "../api";
+import { api, SOCKET_BASE_URL } from "../api";
 
 export async function createWebRTCSession({
   roomId,
@@ -11,6 +11,13 @@ export async function createWebRTCSession({
   onFlagged,
   onError,
 }) {
+  const iceConfiguration = await api("/rtc/ice-servers");
+  if (!iceConfiguration.turnConfigured && import.meta.env.PROD) {
+    throw new Error(
+      "TURN is not configured on the backend. Cross-network calls require TURN_URLS and TURN_SHARED_SECRET."
+    );
+  }
+
   let localStream;
   try {
     localStream = await navigator.mediaDevices.getUserMedia({
@@ -41,11 +48,14 @@ export async function createWebRTCSession({
   onLocalStream?.(localStream);
 
   const pc = new RTCPeerConnection({
-    iceServers: [
-      { urls: "stun:stun.l.google.com:19302" },
-      { urls: "stun:stun1.l.google.com:19302" },
-    ],
+    iceServers: iceConfiguration.iceServers,
   });
+
+  pc.oniceconnectionstatechange = () => {
+    if (pc.iceConnectionState === "failed") {
+      onError?.("Could not connect to the other participant. Check the TURN server and firewall configuration.");
+    }
+  };
 
   localStream.getTracks().forEach((track) => {
     pc.addTrack(track, localStream);

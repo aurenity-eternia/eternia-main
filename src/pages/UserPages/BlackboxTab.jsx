@@ -94,8 +94,10 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
       setMuted(false);
       setActiveExpertName(expertLabel);
       setInCall(true);
-    } catch {
-      if (notify) notify("Microphone permission is required for the BlackBox audio call.");
+    } catch (err) {
+      if (notify) {
+        notify(err.message || "Microphone permission is required for the BlackBox audio call.");
+      }
     } finally {
       setConnecting(false);
     }

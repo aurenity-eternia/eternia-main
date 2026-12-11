@@ -132,8 +132,8 @@ export default function MentorDashboard() {
         },
         onError: notify,
       });
-    } catch {
-      notify("Camera and microphone permissions are required.");
+    } catch (err) {
+      notify(err.message || "Camera and microphone permissions are required.");
       setActiveRoom(null);
     }
   }

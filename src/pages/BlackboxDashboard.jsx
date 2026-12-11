@@ -147,8 +147,8 @@ export default function BlackboxDashboard() {
         session.student?.username ? `@${session.student.username}` : session.caller_label || "Student"
       );
       setActiveRoom(roomId);
-    } catch {
-      notify("Microphone permission required for audio call.");
+    } catch (err) {
+      notify(err.message || "Microphone permission required for audio call.");
     }
   }
 
