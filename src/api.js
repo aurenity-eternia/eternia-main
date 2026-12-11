@@ -1,8 +1,15 @@
 const DEFAULT_API_BASE_URL = import.meta.env.DEV
   ? "http://localhost:5000/api"
   : "https://eternia-backend-jk57.onrender.com/api";
+const configuredApiBaseUrl = (import.meta.env.VITE_API_URL || "").trim();
+const isLoopbackApiUrl =
+  /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i.test(configuredApiBaseUrl);
 
-export const API_BASE_URL = (import.meta.env.VITE_API_URL || DEFAULT_API_BASE_URL).replace(/\/+$/, "");
+export const API_BASE_URL = (
+  import.meta.env.PROD && isLoopbackApiUrl
+    ? DEFAULT_API_BASE_URL
+    : configuredApiBaseUrl || DEFAULT_API_BASE_URL
+).replace(/\/+$/, "");
 export const SOCKET_BASE_URL = API_BASE_URL.replace(/\/api$/, "");
 export async function api(path, options = {}) {
   const token = localStorage.getItem("access_token");
