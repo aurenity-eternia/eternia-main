@@ -1,7 +1,9 @@
+// const DEFAULT_API_BASE_URL = import.meta.env.DEV
+//   ? "http://localhost:5000/api"
+//   : "https://eternia-backend-jk57.onrender.com/api";
 const DEFAULT_API_BASE_URL = import.meta.env.DEV
-  ? "http://localhost:5000/api"
-  : "https://eternia-backend-jk57.onrender.com/api";
-
+  ? "https://eternia-backend-jk57.onrender.com/api"
+  : "http://localhost:5000/api";
 export const API_BASE_URL = (import.meta.env.VITE_API_URL || DEFAULT_API_BASE_URL).replace(/\/+$/, "");
 export const SOCKET_BASE_URL = API_BASE_URL.replace(/\/api$/, "");
 export async function api(path, options = {}) {
