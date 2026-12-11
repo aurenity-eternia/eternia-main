@@ -70,7 +70,14 @@ export default function App() {
       <Route path="/admin/dashboard" element={<RolePage role="ADMIN" element={<AdminDashboard />} />} />
       <Route path="/spoc/dashboard" element={<RolePage role="SPOC" element={<SpocDashboard />} />} />
       <Route path="/mentor/dashboard" element={<RolePage role="MENTOR" element={<MentorDashboard />} />} />
-      <Route path="/peer/dashboard" element={<RolePage role="PEER_TO_PEER" element={<PeerDashboard />} />} />
+      <Route
+        path="/peer/dashboard"
+        element={
+          <ProtectedRoute roles={["PEER_TO_PEER", "PEER"]}>
+            <PeerDashboard />
+          </ProtectedRoute>
+        }
+      />
       <Route path="/blackbox/dashboard" element={<RolePage role="BLACKBOX_MENTOR" element={<BlackboxDashboard />} />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/how-it-works" element={<HowItWorks />} />
@@ -87,7 +94,7 @@ export default function App() {
       <Route
         path="/peer-connect"
         element={
-          <ProtectedRoute roles={["USER", "PEER_TO_PEER", "ADMIN"]}>
+          <ProtectedRoute roles={["USER", "PEER_TO_PEER", "PEER", "ADMIN"]}>
             <h1>Peer Connect</h1>
           </ProtectedRoute>
         }

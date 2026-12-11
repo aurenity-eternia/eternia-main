@@ -1,14 +1,15 @@
-const RAW_BASE = (import.meta.env.VITE_API_URL || "https://eternia-backend-jk57.onrender.com/api").replace(/\/+$/, "");
+export const API_BASE_URL = (import.meta.env.VITE_API_URL || "https://eternia-backend-jk57.onrender.com/api").replace(/\/+$/, "");
+export const SOCKET_BASE_URL = API_BASE_URL.replace(/\/api$/, "");
 // const RAW_BASE = (import.meta.env.VITE_API_URL || "http://localhost:5000/api").replace(/\/+$/, "");
 export async function api(path, options = {}) {
   const token = localStorage.getItem("access_token");
   const cleanPath = path.startsWith("/") ? path : `/${path}`;
 
-  // Avoid /api/api if both RAW_BASE and path include /api
+  // Avoid /api/api if both API_BASE_URL and path include /api
   const url =
-    RAW_BASE.endsWith("/api") && cleanPath.startsWith("/api/")
-      ? `${RAW_BASE}${cleanPath.slice(4)}`
-      : `${RAW_BASE}${cleanPath}`;
+    API_BASE_URL.endsWith("/api") && cleanPath.startsWith("/api/")
+      ? `${API_BASE_URL}${cleanPath.slice(4)}`
+      : `${API_BASE_URL}${cleanPath}`;
 
   const isFormData = options.body instanceof FormData;
 

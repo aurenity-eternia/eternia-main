@@ -485,11 +485,11 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
             Your BlackBox Audio Appointments
           </h3>
           {myBlackboxSessions.map((s) => {
-            const canJoin = ["APPROVED", "ACTIVE", "PENDING"].includes(s.status) && !inCall;
+            const canJoin = ["APPROVED", "ACTIVE"].includes(s.status) && !inCall;
             const statusBg =
               s.status === "APPROVED" || s.status === "ACTIVE"
                 ? "#dcfce7"
-                : s.status === "PENDING_APPROVAL"
+                : ["PENDING", "PENDING_APPROVAL"].includes(s.status)
                 ? "#fef3c7"
                 : s.status === "CANCELLED"
                 ? "#fee2e2"
@@ -497,7 +497,7 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
             const statusColor =
               s.status === "APPROVED" || s.status === "ACTIVE"
                 ? "#15803d"
-                : s.status === "PENDING_APPROVAL"
+                : ["PENDING", "PENDING_APPROVAL"].includes(s.status)
                 ? "#92400e"
                 : s.status === "CANCELLED"
                 ? "#b91c1c"

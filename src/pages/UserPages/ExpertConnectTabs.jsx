@@ -751,7 +751,7 @@ export default function ExpertConnectTab({
         ) : (
           <div>
             {visibleAppointments.map((apt) => {
-              const isPending = apt.status === "PENDING_APPROVAL";
+              const isPending = ["PENDING", "PENDING_APPROVAL"].includes(apt.status);
 
               return (
                 <div key={apt.id} className="exp-appt-row">

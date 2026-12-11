@@ -1,8 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { io } from "socket.io-client";
-import { api } from "../../api";
-
-const SOCKET_URL = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/api$/, "");
+import { api, SOCKET_BASE_URL } from "../../api";
 
 const AVATAR_GRADIENTS = [
   "linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)",
@@ -129,7 +127,7 @@ export default function PeerConnectTab({
   useEffect(() => {
     if (!session?.id || !user?.id) return;
 
-    const activeSocket = io(SOCKET_URL);
+    const activeSocket = io(SOCKET_BASE_URL);
     socketRef.current = activeSocket;
 
     activeSocket.emit("join-room", {

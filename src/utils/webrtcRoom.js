@@ -1,6 +1,5 @@
 import { io } from "socket.io-client";
-
-const SOCKET_URL = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/api$/, "");
+import { SOCKET_BASE_URL } from "../api";
 
 export async function createWebRTCSession({
   roomId,
@@ -80,7 +79,7 @@ export async function createWebRTCSession({
     }
   }
 
-  const socket = io(SOCKET_URL, { transports: ["websocket", "polling"] });
+  const socket = io(SOCKET_BASE_URL, { transports: ["websocket", "polling"] });
 
   pc.onicecandidate = (event) => {
     if (event.candidate) {

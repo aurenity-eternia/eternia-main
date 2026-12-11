@@ -1,10 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { io } from "socket.io-client";
 import { useAuth } from "../context/AuthContext";
-import { api } from "../api";
+import { api, SOCKET_BASE_URL } from "../api";
 import "../style/UserDashboard.css";
-
-const SOCKET_URL = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/api$/, "");
 
 export default function PeerDashboard() {
   const { user, logout } = useAuth();
@@ -33,7 +31,7 @@ export default function PeerDashboard() {
 
   useEffect(() => {
     loadSessions();
-    const s = io(SOCKET_URL);
+    const s = io(SOCKET_BASE_URL);
     socketRef.current = s;
 
     s.on("receive-chat", (msg) => {
