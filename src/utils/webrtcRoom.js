@@ -1,3 +1,4 @@
+
 import { io } from "socket.io-client";
 import { api, SOCKET_BASE_URL } from "../api";
 
@@ -12,13 +13,14 @@ export async function createWebRTCSession({
   onError,
 }) {
   const iceConfiguration = await api("/rtc/ice-servers");
-  if (!iceConfiguration.turnConfigured && import.meta.env.PROD) {
-    throw new Error(
-      "TURN is not configured on the backend. Cross-network calls require TURN_URLS and TURN_SHARED_SECRET."
-    );
-  }
+
+  console.log("ICE configuration:", {
+    turnConfigured: iceConfiguration.turnConfigured,
+    servers: iceConfiguration.iceServers.map((server) => server.urls),
+  });
 
   let localStream;
+
   try {
     localStream = await navigator.mediaDevices.getUserMedia({
       audio: {
@@ -26,22 +28,23 @@ export async function createWebRTCSession({
         noiseSuppression: true,
         autoGainControl: true,
       },
-      video: wantVideo,
+      video: wantVideo
+        ? { facingMode: "user" }
+        : false,
     });
   } catch (err) {
-    if (wantVideo) {
-      // Fallback to audio-only when testing two tabs on the same laptop or camera is busy
+    if (!wantVideo) throw err;
+
+    console.warn("Video unavailable; trying audio only:", err);
+
+    try {
       localStream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
+        audio: true,
         video: false,
       });
-      onError?.("Camera is busy in another window — connected with audio only.");
-    } else {
-      throw err;
+      onError?.("Camera unavailable. Connected with audio only.");
+    } catch (audioError) {
+      throw audioError;
     }
   }
 
@@ -49,30 +52,65 @@ export async function createWebRTCSession({
 
   const pc = new RTCPeerConnection({
     iceServers: iceConfiguration.iceServers,
+    iceCandidatePoolSize: 10,
   });
-
-  pc.oniceconnectionstatechange = () => {
-    if (pc.iceConnectionState === "failed") {
-      onError?.("Could not connect to the other participant. Check the TURN server and firewall configuration.");
-    }
-  };
 
   localStream.getTracks().forEach((track) => {
     pc.addTrack(track, localStream);
   });
 
   const remoteMediaStream = new MediaStream();
+
   pc.ontrack = (event) => {
-    if (event.streams && event.streams[0]) {
-      event.streams[0].getTracks().forEach((t) => {
-        if (!remoteMediaStream.getTracks().some((existing) => existing.id === t.id)) {
-          remoteMediaStream.addTrack(t);
+    const incomingStream = event.streams?.[0];
+
+    if (incomingStream) {
+      incomingStream.getTracks().forEach((track) => {
+        if (
+          !remoteMediaStream
+            .getTracks()
+            .some((existing) => existing.id === track.id)
+        ) {
+          remoteMediaStream.addTrack(track);
         }
       });
-    } else if (event.track) {
+    } else if (
+      event.track &&
+      !remoteMediaStream
+        .getTracks()
+        .some((existing) => existing.id === event.track.id)
+    ) {
       remoteMediaStream.addTrack(event.track);
     }
-    onRemoteStream?.(new MediaStream(remoteMediaStream.getTracks()));
+
+    onRemoteStream?.(remoteMediaStream);
+  };
+
+  pc.oniceconnectionstatechange = () => {
+    console.log("ICE connection:", pc.iceConnectionState);
+
+    if (pc.iceConnectionState === "connected" ||
+        pc.iceConnectionState === "completed") {
+      console.log("WebRTC media connection established.");
+    }
+
+    if (pc.iceConnectionState === "failed") {
+      onError?.(
+        "Direct connection failed. This network may require a TURN relay."
+      );
+    }
+
+    if (pc.iceConnectionState === "disconnected") {
+      console.warn("WebRTC connection temporarily disconnected.");
+    }
+  };
+
+  pc.onconnectionstatechange = () => {
+    console.log("Peer connection:", pc.connectionState);
+  };
+
+  pc.onicegatheringstatechange = () => {
+    console.log("ICE gathering:", pc.iceGatheringState);
   };
 
   const pendingCandidates = [];
@@ -81,18 +119,33 @@ export async function createWebRTCSession({
   async function flushPendingCandidates() {
     while (pendingCandidates.length > 0) {
       const candidate = pendingCandidates.shift();
+
       try {
-        await pc.addIceCandidate(new RTCIceCandidate(candidate));
-      } catch (e) {
-        console.warn("ICE candidate flush error:", e);
+        await pc.addIceCandidate(
+          new RTCIceCandidate(candidate)
+        );
+      } catch (error) {
+        console.warn("ICE candidate error:", error);
       }
     }
   }
 
-  const socket = io(SOCKET_BASE_URL, { transports: ["websocket", "polling"] });
+  const socket = io(SOCKET_BASE_URL, {
+    transports: ["websocket", "polling"],
+    reconnection: true,
+  });
+
+  socket.on("connect_error", (error) => {
+    console.error("Socket connection error:", error);
+    onError?.("Could not connect to the call server.");
+  });
+
+  socket.on("disconnect", (reason) => {
+    console.warn("Socket disconnected:", reason);
+  });
 
   pc.onicecandidate = (event) => {
-    if (event.candidate) {
+    if (event.candidate && socket.connected) {
       socket.emit("webrtc-ice-candidate", {
         roomId: String(roomId),
         candidate: event.candidate,
@@ -117,51 +170,74 @@ export async function createWebRTCSession({
   socket.on("peer-joined", async () => {
     try {
       if (pc.signalingState !== "stable") return;
-      const offer = await pc.createOffer({
-        offerToReceiveAudio: true,
-        offerToReceiveVideo: wantVideo,
-      });
+
+      const offer = await pc.createOffer();
+
       await pc.setLocalDescription(offer);
-      socket.emit("webrtc-offer", { roomId: String(roomId), offer });
-    } catch (e) {
-      console.error("Failed to create offer:", e);
+
+      socket.emit("webrtc-offer", {
+        roomId: String(roomId),
+        offer: pc.localDescription,
+      });
+    } catch (error) {
+      console.error("Offer creation failed:", error);
     }
   });
 
   socket.on("webrtc-offer", async ({ offer }) => {
     try {
-      await pc.setRemoteDescription(new RTCSessionDescription(offer));
+      if (pc.signalingState !== "stable") {
+        console.warn("Ignoring offer: peer connection is not stable.");
+        return;
+      }
+
+      await pc.setRemoteDescription(
+        new RTCSessionDescription(offer)
+      );
+
       remoteDescSet = true;
       await flushPendingCandidates();
 
       const answer = await pc.createAnswer();
+
       await pc.setLocalDescription(answer);
-      socket.emit("webrtc-answer", { roomId: String(roomId), answer });
-    } catch (e) {
-      console.error("Failed to handle offer:", e);
+
+      socket.emit("webrtc-answer", {
+        roomId: String(roomId),
+        answer: pc.localDescription,
+      });
+    } catch (error) {
+      console.error("Offer handling failed:", error);
     }
   });
 
   socket.on("webrtc-answer", async ({ answer }) => {
     try {
-      await pc.setRemoteDescription(new RTCSessionDescription(answer));
+      await pc.setRemoteDescription(
+        new RTCSessionDescription(answer)
+      );
+
       remoteDescSet = true;
       await flushPendingCandidates();
-    } catch (e) {
-      console.error("Failed to handle answer:", e);
+    } catch (error) {
+      console.error("Answer handling failed:", error);
     }
   });
 
   socket.on("webrtc-ice-candidate", async ({ candidate }) => {
     if (!candidate) return;
+
     if (!remoteDescSet) {
       pendingCandidates.push(candidate);
       return;
     }
+
     try {
-      await pc.addIceCandidate(new RTCIceCandidate(candidate));
-    } catch (e) {
-      console.warn("Failed to add ICE candidate:", e);
+      await pc.addIceCandidate(
+        new RTCIceCandidate(candidate)
+      );
+    } catch (error) {
+      console.warn("ICE candidate addition failed:", error);
     }
   });
 
@@ -169,8 +245,9 @@ export async function createWebRTCSession({
     pc,
     socket,
     localStream,
+
     cleanup() {
-      localStream.getTracks().forEach((t) => t.stop());
+      localStream.getTracks().forEach((track) => track.stop());
       pc.close();
       socket.disconnect();
     },
