@@ -7,7 +7,7 @@ export default function Footer({ logoSrc = eterniaLogo }) {
     { label: "Peer Connect", href: "#services" },
     { label: "Expert Connect", href: "#services" },
     { label: "Sound Therapy", href: "#services" },
-    { label: "SARA Companion", href: "#services" },
+    { label: "Mizu Companion", href: "#services" },
   ];
 
   const companyLinks = [

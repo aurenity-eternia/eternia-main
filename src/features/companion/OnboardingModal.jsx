@@ -6,7 +6,7 @@ const GOALS = [
   "Organize my daily tasks",
   "Explore learning opportunities",
   "Get personalized assistance",
-  "Just explore Saara",
+  "Just explore Mizu",
 ];
 
 export default function OnboardingModal({ userId, displayName, onComplete }) {
@@ -45,14 +45,14 @@ export default function OnboardingModal({ userId, displayName, onComplete }) {
           ))}
         </div>
 
-        <p className="onboarding-eyebrow">SAARA · YOUR AI COMPANION</p>
+        <p className="onboarding-eyebrow">MIZU · YOUR AI COMPANION</p>
 
         {step === 0 && (
           <>
             <div className="onboarding-orb">✦</div>
             <h2 id="onboarding-title">Welcome, {displayName}.</h2>
             <p className="onboarding-description">
-              I'm Saara, your AI companion inside Eternia. I'm here to help you explore, learn, organize your activities, and make your experience more personal.
+              I'm Mizu, your AI companion inside Eternia. I'm here to help you explore, learn, organize your activities, and make your experience more personal.
             </p>
             <div className="onboarding-info">
               <span>✦</span>
@@ -74,7 +74,7 @@ export default function OnboardingModal({ userId, displayName, onComplete }) {
             <div className="onboarding-feature-list">
               <div><span>01</span><p><strong>Discover</strong> Explore the features available in Eternia.</p></div>
               <div><span>02</span><p><strong>Get guidance</strong> Ask questions and get help when you need it.</p></div>
-              <div><span>03</span><p><strong>Speak naturally</strong> Start a voice conversation with Saara.</p></div>
+              <div><span>03</span><p><strong>Speak naturally</strong> Start a voice conversation with Mizu.</p></div>
             </div>
           </>
         )}

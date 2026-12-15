@@ -10,7 +10,7 @@ export async function connectVoiceLive(conversationId, callbacks) {
   socket.binaryType = "arraybuffer";
 
   await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("Saara connection timed out.")), 10000);
+    const timer = setTimeout(() => reject(new Error("Mizu connection timed out.")), 10000);
 
     socket.onopen = () => {
       socket.send(JSON.stringify({ type: "authenticate", ticket }));
@@ -18,7 +18,7 @@ export async function connectVoiceLive(conversationId, callbacks) {
 
     socket.onerror = () => {
       clearTimeout(timer);
-      reject(new Error("WebSocket connection to Saara server failed."));
+      reject(new Error("WebSocket connection to Mizu failed."));
     };
 
     socket.onmessage = (event) => {

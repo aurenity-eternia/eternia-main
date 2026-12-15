@@ -88,7 +88,7 @@ export default function Signup() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  // Auto-switch to By SPOC & verify if student arrived via scanned QR URL (?spoc=... or ?institute=...)
+  // Auto-switch to By SPOC & verify if student arrived via scanned QR URL
   useEffect(() => {
     const paramCode =
       searchParams.get("spoc") ||
@@ -256,8 +256,58 @@ export default function Signup() {
     }
   }
 
+  // Password strength indicator
+  const getPasswordStrength = (pw) => {
+    if (!pw) return { label: "", color: "#e2d6f8", width: "0%" };
+    if (pw.length < 6) return { label: "Too short", color: "#ef4444", width: "30%" };
+    const hasNumOrSym = /[\d!@#$%^&*]/.test(pw);
+    if (pw.length >= 8 && hasNumOrSym) {
+      return { label: "Strong", color: "#10b981", width: "100%" };
+    }
+    return { label: "Good", color: "#f59e0b", width: "66%" };
+  };
+  const pwStrength = getPasswordStrength(password);
+
   const sharedStyles = (
     <style>{`
+      .etn-page-shell {
+        position: relative;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        overflow-x: hidden;
+        padding: 5.5rem 16px 3rem;
+        background:
+          radial-gradient(circle at 12% 18%, rgba(168, 85, 247, 0.16), transparent 36%),
+          radial-gradient(circle at 88% 82%, rgba(109, 40, 217, 0.14), transparent 40%),
+          linear-gradient(160deg, #faf7ff 0%, #f2eaff 50%, #ebe0ff 100%);
+      }
+
+      .etn-orb {
+        position: fixed;
+        border-radius: 50%;
+        filter: blur(65px);
+        pointer-events: none;
+        z-index: 0;
+      }
+      .etn-orb-1 {
+        width: 300px;
+        height: 300px;
+        top: -70px;
+        right: -50px;
+        background: rgba(168, 85, 247, 0.22);
+      }
+      .etn-orb-2 {
+        width: 280px;
+        height: 280px;
+        bottom: -80px;
+        left: -60px;
+        background: rgba(91, 33, 182, 0.16);
+      }
+
+      /* Top Bar */
       .etn-auth-topbar {
         position: fixed;
         top: 0;
@@ -267,7 +317,7 @@ export default function Signup() {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 16px 32px;
+        padding: 18px 36px;
         pointer-events: none;
       }
       .etn-auth-topbar > * {
@@ -276,11 +326,11 @@ export default function Signup() {
       .etn-brand-pill {
         display: inline-flex;
         align-items: center;
-        gap: 9px;
-        padding: 8px 16px;
+        gap: 10px;
+        padding: 9px 18px;
         border-radius: 999px;
         background: rgba(255, 255, 255, 0.88);
-        backdrop-filter: blur(12px);
+        backdrop-filter: blur(14px);
         border: 1px solid rgba(109, 40, 217, 0.16);
         color: #24074d;
         font-weight: 800;
@@ -289,10 +339,11 @@ export default function Signup() {
         box-shadow: 0 8px 24px rgba(36, 7, 77, 0.08);
       }
       .etn-brand-dot {
-        width: 9px;
-        height: 9px;
+        width: 10px;
+        height: 10px;
         border-radius: 50%;
-        background: linear-gradient(135deg, #6d28d9, #a855f7);
+        background: linear-gradient(135deg, #6d28d9, #c084fc);
+        box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.2);
       }
       .etn-signin-chip {
         display: inline-flex;
@@ -302,8 +353,8 @@ export default function Signup() {
         border-radius: 999px;
         background: #24074d;
         color: #ffffff;
-        font-size: 0.84rem;
-        font-weight: 700;
+        font-size: 0.82rem;
+        font-weight: 800;
         text-decoration: none;
         box-shadow: 0 10px 24px rgba(36, 7, 77, 0.22);
         transition: transform 0.18s ease, box-shadow 0.18s ease;
@@ -313,40 +364,79 @@ export default function Signup() {
         box-shadow: 0 14px 28px rgba(36, 7, 77, 0.3);
       }
 
-      /* Landing Choice Cards */
+      /* Main Single Card */
+      .etn-card-container {
+        position: relative;
+        z-index: 5;
+        width: 100%;
+        max-width: 468px;
+        margin: 0 auto;
+      }
+      .etn-glass-panel {
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(20px);
+        border: 1px solid #ffffff;
+        border-radius: 28px;
+        padding: 32px 30px 28px;
+        box-shadow:
+          0 28px 60px rgba(36, 7, 77, 0.12),
+          0 2px 10px rgba(109, 40, 217, 0.06);
+        animation: etnFadeUp 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      @keyframes etnFadeUp {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+
+      .etn-kicker-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 12px;
+        border-radius: 999px;
+        background: linear-gradient(135deg, #f5effd, #ede2ff);
+        border: 1px solid #dfd2f7;
+        color: #5b21b6;
+        font-size: 0.69rem;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      /* Mode Choice Screen */
       .etn-choice-header {
+        position: relative;
+        z-index: 5;
         text-align: center;
         max-width: 540px;
         margin: 0 auto 2rem;
       }
-      .etn-kicker-badge {
-        display: inline-block;
-        padding: 5px 14px;
-        border-radius: 999px;
-        background: rgba(255, 255, 255, 0.82);
-        border: 1px solid #dfd2f7;
-        color: #5b21b6;
-        font-size: 0.72rem;
-        font-weight: 800;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        margin-bottom: 12px;
-      }
-      .etn-choice-card-enhanced {
+      .etn-choice-grid {
         position: relative;
-        text-align: left;
-        padding: 28px 26px !important;
-        border-radius: 24px !important;
-        background: rgba(255, 255, 255, 0.88) !important;
-        backdrop-filter: blur(16px);
-        border: 1px solid rgba(109, 40, 217, 0.16) !important;
-        box-shadow: 0 18px 40px rgba(36, 7, 77, 0.09);
-        transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+        z-index: 5;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 18px;
+        width: 100%;
+        max-width: 620px;
       }
-      .etn-choice-card-enhanced:hover {
-        transform: translateY(-5px);
+      .etn-choice-card {
+        width: 100% !important;
+        margin: 0 !important;
+        text-align: left !important;
+        padding: 26px 24px !important;
+        border-radius: 24px !important;
+        background: rgba(255, 255, 255, 0.92) !important;
+        backdrop-filter: blur(18px);
+        border: 1.5px solid rgba(109, 40, 217, 0.16) !important;
+        box-shadow: 0 20px 44px rgba(36, 7, 77, 0.1) !important;
+        cursor: pointer;
+        transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease !important;
+      }
+      .etn-choice-card:hover {
+        transform: translateY(-4px) !important;
         border-color: #6d28d9 !important;
-        box-shadow: 0 24px 48px rgba(36, 7, 77, 0.16);
+        box-shadow: 0 26px 52px rgba(36, 7, 77, 0.16) !important;
       }
       .etn-card-top {
         display: flex;
@@ -377,111 +467,226 @@ export default function Signup() {
         font-weight: 800;
         font-size: 0.9rem;
       }
-      .etn-choice-card-enhanced strong {
+      .etn-choice-card strong {
         display: block;
-        font-size: 1.15rem;
+        font-size: 1.12rem;
         color: #160c28;
         margin-bottom: 6px;
       }
-      .etn-choice-card-enhanced span {
+      .etn-choice-card span {
         display: block;
-        font-size: 0.86rem;
+        font-size: 0.85rem;
         color: #5b4d75;
         line-height: 1.45;
+        font-weight: 400;
       }
 
-      /* Split-Screen Left Hero Enhancements */
-      .etn-hero-steps {
-        margin-top: 24px;
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-        text-align: left;
-        background: rgba(255, 255, 255, 0.08);
-        border: 1px solid rgba(255, 255, 255, 0.16);
-        border-radius: 18px;
-        padding: 16px 18px;
-      }
-      .etn-hero-step-row {
+      /* Card Top Bar */
+      .etn-card-top-bar {
         display: flex;
         align-items: center;
-        gap: 10px;
-        font-size: 0.84rem;
-        color: rgba(255, 255, 255, 0.9);
+        justify-content: space-between;
+        margin-bottom: 14px;
       }
-      .etn-hero-step-num {
-        width: 22px;
-        height: 22px;
-        border-radius: 50%;
-        background: rgba(255, 255, 255, 0.2);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 0.72rem;
+      .etn-back-btn {
+        width: auto !important;
+        min-width: unset !important;
+        margin: 0 !important;
+        padding: 6px 12px !important;
+        border-radius: 999px !important;
+        background: #f5effd !important;
+        border: 1px solid #e3d6f7 !important;
+        color: #4c1d95 !important;
+        font-size: 0.76rem !important;
+        font-weight: 700 !important;
+        cursor: pointer;
+        box-shadow: none !important;
+        line-height: 1.2 !important;
+      }
+      .etn-back-btn:hover {
+        background: #ebe0ff !important;
+      }
+
+      .etn-card-title {
+        margin: 0 0 6px;
+        font-size: 1.72rem;
         font-weight: 800;
-        flex-shrink: 0;
+        color: #180733;
+        letter-spacing: -0.02em;
+      }
+      .etn-card-subtitle {
+        margin: 0 0 1.25rem;
+        font-size: 0.88rem;
+        color: #5b4d75;
+        line-height: 1.5;
       }
 
-      /* Form Enhancements */
+      /* Clean Custom Segmented Toggle (Replaces broken Auth.css toggle) */
+      .etn-segmented-track {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        padding: 5px;
+        background: #f2ebfc;
+        border: 1px solid #e4d6f8;
+        border-radius: 16px;
+        margin-bottom: 1.2rem;
+      }
+      .etn-segmented-btn {
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 10px 14px !important;
+        border-radius: 12px !important;
+        border: none !important;
+        background: transparent !important;
+        color: #5b4d75 !important;
+        font-size: 0.86rem !important;
+        font-weight: 700 !important;
+        cursor: pointer;
+        box-shadow: none !important;
+        transition: all 0.2s ease !important;
+      }
+      .etn-segmented-btn.active {
+        background: linear-gradient(135deg, #4c1d95 0%, #24074d 100%) !important;
+        color: #ffffff !important;
+        box-shadow: 0 6px 16px rgba(36, 7, 77, 0.24) !important;
+      }
+
+      /* Form Fields */
+      .etn-form-group {
+        margin-bottom: 15px;
+      }
       .etn-field-label {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        font-size: 0.78rem;
+        font-size: 0.79rem;
         font-weight: 700;
-        color: #3b126e;
-        margin-bottom: 5px;
+        color: #2e0d59;
+        margin-bottom: 6px;
       }
-      .etn-qr-card {
-        background: #faf7ff;
-        border: 1.5px dashed #cbb5f2;
-        border-radius: 18px;
-        padding: 18px;
-        text-align: center;
+      .etn-field-hint {
+        font-size: 0.73rem;
+        color: #6b5e82;
+        font-weight: 500;
       }
-      .etn-qr-action-btn {
-        width: 100%;
-        margin-top: 10px;
-        padding: 11px 16px;
-        border-radius: 14px;
-        border: 1px solid #d5c3f5;
-        background: #f5effd;
-        color: #24074d;
-        font-size: 0.85rem;
-        font-weight: 700;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        cursor: pointer;
-        transition: all 0.18s ease;
-      }
-      .etn-qr-action-btn:hover {
-        background: #24074d;
-        color: #ffffff;
-        border-color: #24074d;
-      }
-      .etn-pass-wrap {
+
+      /* Input Shell with Embedded Right Action Button */
+      .etn-input-shell {
         position: relative;
+        display: flex;
+        align-items: center;
         width: 100%;
       }
-      .etn-eye-btn {
+      .etn-input-icon {
         position: absolute;
-        right: 12px;
+        left: 14px;
         top: 50%;
         transform: translateY(-50%);
-        background: none;
-        border: none;
-        color: #6b5e82;
-        font-size: 0.78rem;
-        font-weight: 700;
-        cursor: pointer;
-        padding: 4px 6px;
+        color: #7c699c;
+        font-size: 0.92rem;
+        pointer-events: none;
+        z-index: 2;
       }
+      .etn-input-clean {
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 13px 16px 13px 40px !important;
+        border-radius: 15px !important;
+        border: 1.5px solid #e2d6f8 !important;
+        background: #fcfaff !important;
+        color: #180733 !important;
+        font-size: 0.92rem !important;
+        box-sizing: border-box !important;
+        transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease !important;
+      }
+      .etn-input-clean:focus {
+        outline: none !important;
+        background: #ffffff !important;
+        border-color: #7c3aed !important;
+        box-shadow: 0 0 0 4px rgba(124, 58, 237, 0.12) !important;
+      }
+      .etn-input-clean.has-action {
+        padding-right: 84px !important;
+      }
+
+      /* Embedded Pill Action Button (Check / Show / Verify) */
+      .etn-inline-pill-btn {
+        position: absolute !important;
+        right: 9px !important;
+        top: 50% !important;
+        transform: translateY(-50%) !important;
+        width: auto !important;
+        min-width: unset !important;
+        margin: 0 !important;
+        z-index: 2;
+        background: #f3ecff !important;
+        border: 1px solid #dfd0f7 !important;
+        border-radius: 10px !important;
+        color: #4c1d95 !important;
+        font-size: 0.74rem !important;
+        font-weight: 700 !important;
+        cursor: pointer;
+        padding: 6px 11px !important;
+        line-height: 1.15 !important;
+        box-shadow: none !important;
+        transition: background 0.15s ease, color 0.15s ease !important;
+      }
+      .etn-inline-pill-btn:hover:not(:disabled) {
+        background: #4c1d95 !important;
+        color: #ffffff !important;
+        border-color: #4c1d95 !important;
+        transform: translateY(-50%) !important;
+      }
+
+      /* Password Strength Meter */
+      .etn-strength-bar {
+        height: 4px;
+        width: 100%;
+        background: #ede6f8;
+        border-radius: 999px;
+        margin-top: 7px;
+        overflow: hidden;
+      }
+      .etn-strength-fill {
+        height: 100%;
+        border-radius: 999px;
+        transition: width 0.25s ease, background-color 0.25s ease;
+      }
+
+      /* Clean Left-Aligned Checkbox Row */
+      .etn-terms-row {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        gap: 10px !important;
+        margin: 14px 0 18px !important;
+        cursor: pointer;
+        user-select: none;
+        text-align: left !important;
+      }
+      .etn-terms-row input[type="checkbox"] {
+        width: 17px !important;
+        height: 17px !important;
+        min-width: 17px !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        accent-color: #6d28d9;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+      .etn-terms-row span {
+        font-size: 0.83rem;
+        color: #4c3d66;
+        font-weight: 600;
+        line-height: 1.35;
+      }
+
+      /* Status Pills */
       .etn-status-pill {
-        font-size: 0.72rem;
+        font-size: 0.71rem;
         font-weight: 700;
-        padding: 2px 8px;
+        padding: 2px 9px;
         border-radius: 999px;
       }
       .etn-status-pill.ok {
@@ -493,40 +698,206 @@ export default function Signup() {
         color: #b91c1c;
       }
 
-      /* Questions Card Enhancements */
+      /* Verified Institute Badge */
+      .etn-verified-card {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 11px 14px;
+        border-radius: 14px;
+        background: #ecfdf5;
+        border: 1px solid #a7f3d0;
+        color: #065f46;
+        font-size: 0.83rem;
+        margin-bottom: 14px;
+      }
+      .etn-verified-change {
+        width: auto !important;
+        min-width: unset !important;
+        margin: 0 !important;
+        padding: 4px 9px !important;
+        border-radius: 8px !important;
+        background: #d1fae5 !important;
+        border: none !important;
+        box-shadow: none !important;
+        color: #065f46 !important;
+        font-size: 0.74rem !important;
+        font-weight: 700 !important;
+        cursor: pointer;
+      }
+
+      /* QR Section */
+      .etn-qr-card {
+        background: #faf7ff;
+        border: 1.5px dashed #cbb5f2;
+        border-radius: 18px;
+        padding: 18px;
+        text-align: center;
+      }
+      .etn-qr-action-btn {
+        width: 100% !important;
+        margin-top: 12px !important;
+        padding: 12px 16px !important;
+        border-radius: 14px !important;
+        border: 1.5px solid #d5c3f5 !important;
+        background: #f5effd !important;
+        color: #24074d !important;
+        font-size: 0.85rem !important;
+        font-weight: 700 !important;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        cursor: pointer;
+        box-shadow: none !important;
+        transition: all 0.18s ease !important;
+      }
+      .etn-qr-action-btn:hover {
+        background: #24074d !important;
+        color: #ffffff !important;
+        border-color: #24074d !important;
+      }
+      .etn-link-reset-btn {
+        width: auto !important;
+        min-width: unset !important;
+        margin: 10px auto 0 !important;
+        padding: 4px 8px !important;
+        background: none !important;
+        border: none !important;
+        box-shadow: none !important;
+        color: #6d28d9 !important;
+        font-size: 0.8rem !important;
+        font-weight: 700 !important;
+        text-decoration: underline;
+        cursor: pointer;
+      }
+
+      /* Submit & Error */
+      .etn-error-banner {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: #fef2f2;
+        color: #b91c1c;
+        border: 1px solid #fecaca;
+        border-radius: 14px;
+        padding: 10px 14px;
+        font-size: 0.82rem;
+        font-weight: 600;
+        margin-top: 12px;
+      }
+      .etn-submit-btn {
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 14px 20px !important;
+        border-radius: 16px !important;
+        font-size: 0.91rem !important;
+        font-weight: 800 !important;
+        letter-spacing: 0.03em;
+        box-shadow: 0 12px 26px rgba(109, 40, 217, 0.26) !important;
+        transition: transform 0.18s ease, box-shadow 0.18s ease !important;
+      }
+      .etn-submit-btn:hover:not(:disabled) {
+        transform: translateY(-1.5px);
+        box-shadow: 0 16px 32px rgba(109, 40, 217, 0.34) !important;
+      }
+
+      /* Bottom Sign In Card */
+      .etn-divider {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 22px 0 14px;
+        color: #7b6d94;
+        font-size: 0.72rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+      .etn-divider::before,
+      .etn-divider::after {
+        content: "";
+        flex: 1;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, #dfd2f7, transparent);
+      }
+      .etn-signin-card {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 16px;
+        border-radius: 18px;
+        background: linear-gradient(135deg, #f8f4ff 0%, #efe6ff 100%);
+        border: 1.5px solid #d5c2f7;
+        text-decoration: none;
+        transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+      }
+      .etn-signin-card:hover {
+        transform: translateY(-2px);
+        border-color: #6d28d9;
+        box-shadow: 0 12px 24px rgba(36, 7, 77, 0.11);
+      }
+      .etn-signin-title {
+        display: block;
+        font-size: 0.94rem;
+        font-weight: 800;
+        color: #24074d;
+      }
+      .etn-signin-sub {
+        display: block;
+        font-size: 0.76rem;
+        color: #5b4d75;
+        margin-top: 2px;
+      }
+      .etn-signin-cta {
+        display: inline-flex;
+        align-items: center;
+        padding: 8px 14px;
+        border-radius: 999px;
+        background: #24074d;
+        color: #ffffff;
+        font-size: 0.77rem;
+        font-weight: 800;
+        white-space: nowrap;
+      }
+
+      /* Questions Card */
       .etn-q-card-box {
-        background: rgba(255, 255, 255, 0.72);
-        border: 1px solid #e3d6f7;
-        border-radius: 16px;
+        background: #faf7ff;
+        border: 1.5px solid #e3d6f7;
+        border-radius: 18px;
         padding: 14px;
         margin-bottom: 12px;
       }
       .etn-q-num {
         display: inline-block;
-        font-size: 0.7rem;
+        font-size: 0.69rem;
         font-weight: 800;
-        letter-spacing: 0.05em;
+        letter-spacing: 0.06em;
         text-transform: uppercase;
         background: #24074d;
         color: #ffffff;
-        padding: 2px 9px;
+        padding: 3px 10px;
         border-radius: 999px;
         margin-bottom: 8px;
       }
 
       @media (max-width: 640px) {
-        .etn-auth-topbar {
-          padding: 12px 16px;
-        }
+        .etn-auth-topbar { padding: 14px 16px; }
+        .etn-glass-panel { padding: 26px 20px 22px; border-radius: 24px; }
       }
     `}</style>
   );
 
-  // SCREEN 1: Choose Login or Signup Mode (Individual vs By SPOC)
+  // SCREEN 1: Choose Signup Mode (Individual vs By SPOC)
   if (!step) {
     return (
-      <div className="eternia-landing-shell">
+      <div className="etn-page-shell">
         {sharedStyles}
+        <div className="etn-orb etn-orb-1" />
+        <div className="etn-orb etn-orb-2" />
 
         <header className="etn-auth-topbar">
           <Link to="/" className="etn-brand-pill">
@@ -538,63 +909,72 @@ export default function Signup() {
           </Link>
         </header>
 
-        <main className="eternia-landing-center" style={{ paddingTop: "4rem" }}>
-          <div className="etn-choice-header">
-            <span className="etn-kicker-badge">WELLBEING SANCTUARY</span>
-            <h1 style={{ margin: "0 0 10px" }}>How would you like to register?</h1>
-            <p style={{ margin: 0, color: "#5b4d75", fontSize: "0.95rem", lineHeight: 1.55 }}>
-              Join individually for personal mental wellness support, or register through your college using your Institute ID or QR code.
-            </p>
-          </div>
+        <div className="etn-choice-header">
+          <span className="etn-kicker-badge">✦ WELLBEING SANCTUARY</span>
+          <h1 style={{ margin: "12px 0 10px", color: "#180733", fontSize: "2rem", fontWeight: 800 }}>
+            How would you like to register?
+          </h1>
+          <p style={{ margin: 0, color: "#5b4d75", fontSize: "0.95rem", lineHeight: 1.55 }}>
+            Join individually for personal mental wellness support, or register through your college using your Institute ID or QR code.
+          </p>
+        </div>
 
-          <div className="eternia-choice-cards">
-            <button
-              type="button"
-              className="eternia-glass-card etn-choice-card-enhanced"
-              onClick={() => {
-                setError("");
-                setStep("INDIVIDUAL");
-              }}
-            >
-              <div className="etn-card-top">
-                <div className="etn-icon-circle">👥</div>
-                <span className="etn-card-arrow">→</span>
-              </div>
-              <strong>Individual Signup</strong>
-              <span>
-                Direct personal registration with instant access to SARA AI, Peer Listeners, and Expert Connect.
-              </span>
-            </button>
+        <div className="etn-choice-grid">
+          <button
+            type="button"
+            className="etn-choice-card"
+            onClick={() => {
+              setError("");
+              setStep("INDIVIDUAL");
+            }}
+          >
+            <div className="etn-card-top">
+              <div className="etn-icon-circle">👥</div>
+              <span className="etn-card-arrow">→</span>
+            </div>
+            <strong>Individual Signup</strong>
+            <span>
+              Direct personal registration with instant access to Mizu AI, Peer Listeners, and Expert Connect.
+            </span>
+          </button>
 
-            <button
-              type="button"
-              className="eternia-glass-card etn-choice-card-enhanced"
-              onClick={() => {
-                setError("");
-                setStep("SPOC");
-              }}
-            >
-              <div className="etn-card-top">
-                <div className="etn-icon-circle">🏛️</div>
-                <span className="etn-card-arrow">→</span>
-              </div>
-              <strong>By SPOC (Institute)</strong>
-              <span>
-                Enter your Institute ID or scan your campus QR code to link with your college wellness program.
-              </span>
-            </button>
-          </div>
+          <button
+            type="button"
+            className="etn-choice-card"
+            onClick={() => {
+              setError("");
+              setStep("SPOC");
+            }}
+          >
+            <div className="etn-card-top">
+              <div className="etn-icon-circle">🏛️</div>
+              <span className="etn-card-arrow">→</span>
+            </div>
+            <strong>By SPOC (Institute)</strong>
+            <span>
+              Enter your Institute ID or scan your campus QR code to link with your college wellness program.
+            </span>
+          </button>
+        </div>
 
-          <div style={{ marginTop: "2rem", textAlign: "center", fontSize: "0.9rem", color: "#5b4d75" }}>
-            Already have an Eternia account?{" "}
-            <Link
-              to="/login"
-              style={{ color: "#24074d", fontWeight: 800, textDecoration: "underline" }}
-            >
-              Sign in to Dashboard
-            </Link>
-          </div>
-        </main>
+        <div
+          style={{
+            position: "relative",
+            zIndex: 5,
+            marginTop: "2rem",
+            textAlign: "center",
+            fontSize: "0.9rem",
+            color: "#5b4d75",
+          }}
+        >
+          Already have an Eternia account?{" "}
+          <Link
+            to="/login"
+            style={{ color: "#24074d", fontWeight: 800, textDecoration: "underline" }}
+          >
+            Sign in to Dashboard
+          </Link>
+        </div>
       </div>
     );
   }
@@ -607,8 +987,10 @@ export default function Signup() {
     ).length;
 
     return (
-      <div className="eternia-questions-shell">
+      <div className="etn-page-shell">
         {sharedStyles}
+        <div className="etn-orb etn-orb-1" />
+        <div className="etn-orb etn-orb-2" />
 
         <header className="etn-auth-topbar">
           <Link to="/" className="etn-brand-pill">
@@ -620,146 +1002,117 @@ export default function Signup() {
           </span>
         </header>
 
-        <form
-          className="eternia-questions-box"
-          style={{ maxWidth: "490px", marginTop: "3.5rem" }}
-          onSubmit={submitRecoveryQuestions}
-        >
-          <span className="etn-kicker-badge">FINAL STEP · ACCOUNT RECOVERY</span>
-          <h2 style={{ margin: "0 0 6px" }}>Set 3 Security Questions</h2>
-          <p style={{ fontSize: "0.86rem", color: "#5b4d75", margin: "0 0 1.2rem", lineHeight: 1.5 }}>
-            Pick 3 questions and save your answers. You&apos;ll use these if you ever need to reset your password.
-          </p>
-
-          {selections.map((sel, index) => (
-            <div key={index} className="etn-q-card-box">
-              <span className="etn-q-num">Question {index + 1}</span>
-              <select
-                className="eternia-select"
-                value={sel.questionId}
-                onChange={(e) => updateSelection(index, "questionId", e.target.value)}
-                required
-              >
-                <option value="">Choose security question {index + 1}...</option>
-                {RECOVERY_QUESTIONS.filter(
-                  (q) =>
-                    String(q.id) === String(sel.questionId) ||
-                    !chosenIds.includes(String(q.id))
-                ).map((q) => (
-                  <option key={q.id} value={q.id}>
-                    {q.text}
-                  </option>
-                ))}
-              </select>
-
-              {sel.questionId && (
-                <input
-                  className="eternia-input"
-                  style={{ marginTop: "0.55rem", background: "#ffffff" }}
-                  placeholder={`Type your answer for Question ${index + 1}`}
-                  value={sel.answer}
-                  onChange={(e) => updateSelection(index, "answer", e.target.value)}
-                  required
-                />
-              )}
+        <div className="etn-card-container" style={{ maxWidth: "510px" }}>
+          <form className="etn-glass-panel" onSubmit={submitRecoveryQuestions}>
+            <div className="etn-card-top-bar">
+              <span className="etn-kicker-badge">✦ FINAL STEP · ACCOUNT RECOVERY</span>
             </div>
-          ))}
 
-          {error && <p className="eternia-error">{error}</p>}
+            <h2 className="etn-card-title" style={{ fontSize: "1.55rem" }}>
+              Set 3 Security Questions
+            </h2>
+            <p className="etn-card-subtitle">
+              Pick 3 questions and save your answers. You&apos;ll use these if you ever need to reset your password.
+            </p>
 
-          <button className="eternia-gradient-btn" disabled={busy}>
-            {busy ? "SAVING..." : "FINISH & GO TO SIGN IN →"}
-          </button>
-        </form>
+            {selections.map((sel, index) => (
+              <div key={index} className="etn-q-card-box">
+                <span className="etn-q-num">Question {index + 1}</span>
+                <select
+                  className="eternia-select"
+                  value={sel.questionId}
+                  onChange={(e) => updateSelection(index, "questionId", e.target.value)}
+                  required
+                >
+                  <option value="">Choose security question {index + 1}...</option>
+                  {RECOVERY_QUESTIONS.filter(
+                    (q) =>
+                      String(q.id) === String(sel.questionId) ||
+                      !chosenIds.includes(String(q.id))
+                  ).map((q) => (
+                    <option key={q.id} value={q.id}>
+                      {q.text}
+                    </option>
+                  ))}
+                </select>
+
+                {sel.questionId && (
+                  <input
+                    className="etn-input-clean"
+                    style={{ marginTop: "0.6rem", paddingLeft: "15px", background: "#ffffff" }}
+                    placeholder={`Type your answer for Question ${index + 1}`}
+                    value={sel.answer}
+                    onChange={(e) => updateSelection(index, "answer", e.target.value)}
+                    required
+                  />
+                )}
+              </div>
+            ))}
+
+            {error && (
+              <div className="etn-error-banner" style={{ marginBottom: "14px" }}>
+                <span>⚠️</span>
+                <span>{error}</span>
+              </div>
+            )}
+
+            <button className="eternia-gradient-btn etn-submit-btn" disabled={busy}>
+              {busy ? "SAVING..." : "FINISH & GO TO SIGN IN →"}
+            </button>
+          </form>
+        </div>
       </div>
     );
   }
 
-  // SCREEN 2: Split-Screen Create Account (Individual OR By SPOC with Institute ID + QR Scan)
+  // SCREEN 2: Single-Card Create Account (Individual OR By SPOC)
   return (
-    <div className="eternia-split-shell">
+    <div className="etn-page-shell">
       {sharedStyles}
+      <div className="etn-orb etn-orb-1" />
+      <div className="etn-orb etn-orb-2" />
 
-      <div className="eternia-hero-side">
-        <div className="eternia-hero-overlay" style={{ maxWidth: "380px" }}>
-          <Link
-            to="/"
-            style={{
-              display: "inline-block",
-              color: "#ffffff",
-              fontWeight: 800,
-              fontSize: "1.2rem",
-              textDecoration: "none",
-              marginBottom: "1rem",
-              opacity: 0.92,
-            }}
-          >
-            ✦ Eternia
-          </Link>
-          <h2>Welcome Back!</h2>
-          <p>
-            Already registered with your institute or personal account? Sign in to enter your wellbeing dashboard.
-          </p>
-          <Link to="/login" className="eternia-glass-btn">
-            SIGN IN TO DASHBOARD
-          </Link>
+      <header className="etn-auth-topbar">
+        <Link to="/" className="etn-brand-pill">
+          <span className="etn-brand-dot" />
+          Eternia
+        </Link>
+        <Link to="/login" className="etn-signin-chip">
+          Sign In →
+        </Link>
+      </header>
 
-          <div className="etn-hero-steps">
-            <div className="etn-hero-step-row">
-              <span className="etn-hero-step-num">1</span>
-              <span>
-                {step === "SPOC"
-                  ? "Verify Institute ID or scan campus QR"
-                  : "Direct Individual registration"}
-              </span>
-            </div>
-            <div className="etn-hero-step-row">
-              <span className="etn-hero-step-num">2</span>
-              <span>Choose a private username &amp; password</span>
-            </div>
-            <div className="etn-hero-step-row">
-              <span className="etn-hero-step-num">3</span>
-              <span>Set 3 recovery questions for account safety</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="eternia-form-side">
-        <div className="eternia-auth-box" style={{ maxWidth: "430px" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
-            <span className="etn-kicker-badge" style={{ margin: 0 }}>
-              {step === "SPOC" ? "CAMPUS ONBOARDING" : "PERSONAL ACCOUNT"}
+      <div className="etn-card-container">
+        <div className="etn-glass-panel">
+          <div className="etn-card-top-bar">
+            <span className="etn-kicker-badge">
+              {step === "SPOC" ? "🏛️ CAMPUS ONBOARDING" : "✦ PERSONAL ACCOUNT"}
             </span>
             <button
               type="button"
+              className="etn-back-btn"
               onClick={() => {
                 setStep("");
                 setShowScanner(false);
                 setError("");
               }}
-              style={{
-                background: "none",
-                border: "none",
-                color: "#5b4d75",
-                fontSize: "0.8rem",
-                fontWeight: 700,
-                cursor: "pointer",
-              }}
             >
-              ← Back
+              ← Change Mode
             </button>
           </div>
 
-          <h1 className="eternia-heading" style={{ marginBottom: "14px" }}>
-            Create Account
-          </h1>
+          <h1 className="etn-card-title">Create Account</h1>
+          <p className="etn-card-subtitle">
+            {step === "SPOC"
+              ? "Verify your Institute ID or scan your campus QR code to begin."
+              : "Set up your private username and password in seconds."}
+          </p>
 
-          {/* Mode Toggle: Direct Individual vs By SPOC (Institute ID) */}
-          <div className="eternia-toggle-pill">
+          {/* Clean Segmented Mode Toggle */}
+          <div className="etn-segmented-track">
             <button
               type="button"
-              className={step === "INDIVIDUAL" ? "active" : ""}
+              className={`etn-segmented-btn ${step === "INDIVIDUAL" ? "active" : ""}`}
               onClick={() => {
                 setStep("INDIVIDUAL");
                 setShowScanner(false);
@@ -770,7 +1123,7 @@ export default function Signup() {
             </button>
             <button
               type="button"
-              className={step === "SPOC" ? "active" : ""}
+              className={`etn-segmented-btn ${step === "SPOC" ? "active" : ""}`}
               onClick={() => {
                 setStep("SPOC");
                 setError("");
@@ -780,41 +1133,43 @@ export default function Signup() {
             </button>
           </div>
 
-          {/* STEP 2A (By SPOC): Enter Institute ID OR Scan QR to fetch Institute ID */}
+          {/* STEP 2A (By SPOC): Enter Institute ID OR Scan QR */}
           {step === "SPOC" && !verifiedInstitute && (
-            <div className="eternia-spoc-step" style={{ marginTop: "1rem" }}>
+            <div>
               {spocSubMode === "CODE" ? (
                 <>
-                  <div className="etn-field-label">
-                    <span>Institute ID</span>
-                    <span style={{ color: "#6b5e82", fontWeight: 500 }}>Required for SPOC signup</span>
+                  <div className="etn-form-group">
+                    <div className="etn-field-label">
+                      <span>Institute ID</span>
+                      <span className="etn-field-hint">Required for SPOC signup</span>
+                    </div>
+
+                    <div className="etn-input-shell">
+                      <span className="etn-input-icon">🏛️</span>
+                      <input
+                        className="etn-input-clean has-action"
+                        placeholder="e.g. ETN-IITD-4821"
+                        value={instituteCode}
+                        onChange={(e) => setInstituteCode(e.target.value.toUpperCase())}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            verifyInstituteId(instituteCode);
+                          }
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="etn-inline-pill-btn"
+                        disabled={busy}
+                        onClick={() => verifyInstituteId(instituteCode)}
+                      >
+                        {busy ? "..." : "Verify →"}
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="eternia-input-with-arrow">
-                    <input
-                      className="eternia-input"
-                      placeholder="e.g. ETN-IITD-4821"
-                      value={instituteCode}
-                      onChange={(e) => setInstituteCode(e.target.value.toUpperCase())}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          verifyInstituteId(instituteCode);
-                        }
-                      }}
-                    />
-                    <button
-                      type="button"
-                      className="eternia-arrow-btn"
-                      disabled={busy}
-                      onClick={() => verifyInstituteId(instituteCode)}
-                      title="Verify Institute ID"
-                    >
-                      {busy ? "..." : "→"}
-                    </button>
-                  </div>
-
-                  <p className="eternia-helper-text" style={{ marginTop: "8px" }}>
+                  <p style={{ fontSize: "0.78rem", color: "#6b5e82", margin: "0 0 8px" }}>
                     Enter your Institute ID manually, or scan your campus QR code to auto-fill it.
                   </p>
 
@@ -836,7 +1191,7 @@ export default function Signup() {
                   {!showScanner ? (
                     <button
                       type="button"
-                      className="eternia-gradient-btn"
+                      className="eternia-gradient-btn etn-submit-btn"
                       onClick={() => setShowScanner(true)}
                     >
                       Open Camera to Scan QR
@@ -852,13 +1207,13 @@ export default function Signup() {
                     />
                   )}
 
-                  <p className="eternia-helper-text" style={{ marginTop: "10px" }}>
+                  <p style={{ fontSize: "0.78rem", color: "#6b5e82", marginTop: "10px" }}>
                     Align the Institute QR code inside the camera frame to fetch your Institute ID automatically.
                   </p>
 
                   <button
                     type="button"
-                    className="eternia-purple-link"
+                    className="etn-link-reset-btn"
                     onClick={() => {
                       setSpocSubMode("CODE");
                       setShowScanner(false);
@@ -873,36 +1228,19 @@ export default function Signup() {
 
           {/* STEP 2B: Username & Password Form */}
           {(step === "INDIVIDUAL" || verifiedInstitute) && (
-            <form onSubmit={submitAccount} className="eternia-form-stack" style={{ marginTop: "1rem" }}>
+            <form onSubmit={submitAccount}>
               {verifiedInstitute && (
-                <div
-                  className="eternia-verified-badge"
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    gap: "8px",
-                    padding: "10px 14px",
-                    borderRadius: "14px",
-                  }}
-                >
+                <div className="etn-verified-card">
                   <span>
-                    ✓ <strong>{verifiedInstitute.institute_name}</strong> ({verifiedInstitute.spoc_code})
+                    ✓ <strong>{verifiedInstitute.institute_name}</strong> (
+                    {verifiedInstitute.spoc_code})
                   </span>
                   <button
                     type="button"
+                    className="etn-verified-change"
                     onClick={() => {
                       setVerifiedInstitute(null);
                       setError("");
-                    }}
-                    style={{
-                      background: "none",
-                      border: "none",
-                      color: "inherit",
-                      textDecoration: "underline",
-                      cursor: "pointer",
-                      fontSize: "0.78rem",
-                      fontWeight: 700,
                     }}
                   >
                     Change
@@ -910,7 +1248,8 @@ export default function Signup() {
                 </div>
               )}
 
-              <div>
+              {/* Username Field */}
+              <div className="etn-form-group">
                 <div className="etn-field-label">
                   <span>Username</span>
                   {usernameStatus === "available" && (
@@ -920,9 +1259,10 @@ export default function Signup() {
                     <span className="etn-status-pill bad">✕ Taken</span>
                   )}
                 </div>
-                <div className="eternia-input-with-arrow">
+                <div className="etn-input-shell">
+                  {/* <span className="etn-input-icon">@</span> */}
                   <input
-                    className="eternia-input"
+                    className="etn-input-clean has-action"
                     placeholder="Choose a unique username"
                     value={username}
                     onChange={(e) => {
@@ -934,23 +1274,26 @@ export default function Signup() {
                   />
                   <button
                     type="button"
-                    className="eternia-check-btn"
+                    className="etn-inline-pill-btn"
                     onClick={checkUsername}
-                    title="Check username availability"
                   >
-                    {usernameStatus === "checking" ? "..." : "✓"}
+                    {usernameStatus === "checking" ? "..." : "Check"}
                   </button>
                 </div>
               </div>
 
-              <div>
+              {/* Password Field */}
+              <div className="etn-form-group">
                 <div className="etn-field-label">
                   <span>Password</span>
-                  <span style={{ color: "#6b5e82", fontWeight: 500 }}>Min 6 characters</span>
+                  <span className="etn-field-hint">
+                    {password ? pwStrength.label : "Min 6 characters"}
+                  </span>
                 </div>
-                <div className="etn-pass-wrap">
+                <div className="etn-input-shell">
+                  {/* <span className="etn-input-icon">•••</span> */}
                   <input
-                    className="eternia-input"
+                    className="etn-input-clean has-action"
                     type={showPassword ? "text" : "password"}
                     placeholder="Create Password"
                     value={password}
@@ -960,15 +1303,27 @@ export default function Signup() {
                   />
                   <button
                     type="button"
-                    className="etn-eye-btn"
+                    className="etn-inline-pill-btn"
                     onClick={() => setShowPassword((prev) => !prev)}
                   >
                     {showPassword ? "Hide" : "Show"}
                   </button>
                 </div>
+                {password && (
+                  <div className="etn-strength-bar">
+                    <div
+                      className="etn-strength-fill"
+                      style={{
+                        width: pwStrength.width,
+                        backgroundColor: pwStrength.color,
+                      }}
+                    />
+                  </div>
+                )}
               </div>
 
-              <div>
+              {/* Confirm Password Field */}
+              <div className="etn-form-group">
                 <div className="etn-field-label">
                   <span>Confirm Password</span>
                   {confirm && (
@@ -981,18 +1336,22 @@ export default function Signup() {
                     </span>
                   )}
                 </div>
-                <input
-                  className="eternia-input"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="Re-enter Password"
-                  value={confirm}
-                  onChange={(e) => setConfirm(e.target.value)}
-                  minLength="6"
-                  required
-                />
+                <div className="etn-input-shell">
+                  <span className="etn-input-icon">🔒</span>
+                  <input
+                    className="etn-input-clean"
+                    type={showPassword ? "text" : "password"}
+                    placeholder="Re-enter Password"
+                    value={confirm}
+                    onChange={(e) => setConfirm(e.target.value)}
+                    minLength="6"
+                    required
+                  />
+                </div>
               </div>
 
-              <label className="eternia-checkbox-row">
+              {/* Left-Aligned Terms Checkbox */}
+              <label className="etn-terms-row">
                 <input
                   type="checkbox"
                   checked={acceptedTerms}
@@ -1001,13 +1360,31 @@ export default function Signup() {
                 <span>I accept the terms and conditions</span>
               </label>
 
-              <button className="eternia-gradient-btn" disabled={busy}>
+              <button className="eternia-gradient-btn etn-submit-btn" disabled={busy}>
                 {busy ? "CREATING ACCOUNT..." : "CONTINUE TO SECURITY QUESTIONS →"}
               </button>
             </form>
           )}
 
-          {error && <p className="eternia-error">{error}</p>}
+          {error && (
+            <div className="etn-error-banner">
+              <span>⚠️</span>
+              <span>{error}</span>
+            </div>
+          )}
+
+          {/* Divider & Sign In Card Below Form */}
+          <div className="etn-divider">Already registered?</div>
+
+          <Link to="/login" className="etn-signin-card">
+            <div>
+              <span className="etn-signin-title">Have an account?</span>
+              <span className="etn-signin-sub">
+                Sign in to enter your wellbeing dashboard
+              </span>
+            </div>
+            <span className="etn-signin-cta">Sign In →</span>
+          </Link>
         </div>
       </div>
     </div>

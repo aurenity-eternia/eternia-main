@@ -21,7 +21,7 @@ export function notifyEterniaWidgetState() {}
 export function initializeEterniaPageContext() {
   setEterniaPageContext({
     pageId: "user-saara-tab",
-    pageTitle: "Saara AI Companion",
+    pageTitle: "Mizu AI Companion",
     feature: "Wellbeing Companion",
     section: "Voice Chat",
     availableActions: ["talk to peer listener", "book expert session"],

@@ -9,7 +9,7 @@ const DEFAULT_FAQS = [
   {
     question: "Can my college faculty or administration see my chats?",
     answer:
-      "No. Conversations with Peer Supporters, Expert Mentors, BlackBox listeners, and SARA remain strictly private. Identity access can only occur under formal, authorized student safety protocols.",
+      "No. Conversations with Peer Supporters, Expert Mentors, BlackBox listeners, and Mizu remain strictly private. Identity access can only occur under formal, authorized student safety protocols.",
   },
   {
     question: "How do BlackBox voice sessions and Expert Connect work?",
@@ -19,7 +19,7 @@ const DEFAULT_FAQS = [
   {
     question: "Is Eternia free for students at partner institutions?",
     answer:
-      "Yes. Once you onboard using your campus SPOC code or QR link, all wellness modules—including SARA, Sound Therapy, Peer Connect, and counselor sessions—are covered by your institution.",
+      "Yes. Once you onboard using your campus SPOC code or QR link, all wellness modules—including Mizu, Sound Therapy, Peer Connect, and counselor sessions—are covered by your institution.",
   },
 ];
 

@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../api";
+import MemoryConsentModal from "../../features/companion/MemoryConsentModal";
 
 const AUDIO_TYPES = [
   "audio/webm;codecs=opus",
@@ -15,14 +16,14 @@ const SPEECH_END_SILENCE_MS = 850;
 const BARGE_IN_SUSTAINED_SPEECH_MS = 600;
 const BARGE_IN_PAUSE_TOLERANCE_MS = 120;
 const DAILY_LIMIT_MSG =
-  "Your 4-hour daily chat limit with Saara has ended. Come back tomorrow to continue.";
+  "Your 4-hour daily chat limit with Mizu has ended. Come back tomorrow to continue.";
 
 function getSupportedAudioType() {
   if (typeof MediaRecorder === "undefined") return "";
   return AUDIO_TYPES.find((type) => MediaRecorder.isTypeSupported(type)) ?? "";
 }
 
-export default function SaaraTab({ user }) {
+export default function MizuTab({ user }) {
   const [saaraState, setSaaraState] = useState("idle"); // idle | listening | thinking | speaking
   const [conversationId, setConversationId] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -32,6 +33,7 @@ export default function SaaraTab({ user }) {
   const [isSessionActive, setIsSessionActive] = useState(false);
   const [isSessionExpired, setIsSessionExpired] = useState(false);
   const [remainingSeconds, setRemainingSeconds] = useState(null);
+  const [showMemoryConsent, setShowMemoryConsent] = useState(false);
 
   const mountedRef = useRef(true);
   const sessionActiveRef = useRef(false);
@@ -73,62 +75,7 @@ export default function SaaraTab({ user }) {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, showTranscript]);
 
-  // 1. Initialize conversation, daily usage quota, and previous Supabase history
-  useEffect(() => {
-    mountedRef.current = true;
-
-    async function initSaara() {
-      try {
-        setIsInitializing(true);
-        setError("");
-
-        const [convRes, usageRes, historyRes] = await Promise.all([
-          api("/user/saara/conversation", { method: "POST" }),
-          api("/user/saara/daily-usage").catch(() => null),
-          api("/user/saara/history").catch(() => ({ messages: [] })),
-        ]);
-
-        if (!mountedRef.current) return;
-
-        if (convRes?.id) {
-          setConversationId(convRes.id);
-          conversationIdRef.current = convRes.id;
-        }
-
-        if (usageRes) {
-          setRemainingSeconds(usageRes.remaining_seconds ?? null);
-          if (usageRes.is_limit_reached || usageRes.remaining_seconds === 0) {
-            setIsSessionExpired(true);
-          }
-        }
-
-        if (Array.isArray(historyRes?.messages) && historyRes.messages.length > 0) {
-          setMessages(
-            historyRes.messages.map((m) => ({
-              id: m.id,
-              role: m.role,
-              text: m.content,
-            }))
-          );
-        }
-      } catch (err) {
-        if (mountedRef.current) {
-          setError(err.message || "Unable to initialize Saara.");
-        }
-      } finally {
-        if (mountedRef.current) setIsInitializing(false);
-      }
-    }
-
-    void initSaara();
-
-    return () => {
-      mountedRef.current = false;
-      stopVoiceSession();
-    };
-  }, [user?.id]);
-
-  function releaseMicrophone() {
+  const releaseMicrophone = useCallback(() => {
     if (monitorFrameRef.current !== null) {
       cancelAnimationFrame(monitorFrameRef.current);
       monitorFrameRef.current = null;
@@ -157,9 +104,9 @@ export default function SaaraTab({ user }) {
     bargeInCandidateRef.current = false;
     discardRecordingRef.current = false;
     setIsSessionActive(false);
-  }
+  }, []);
 
-  function stopVoiceSession(message = "") {
+  const stopVoiceSession = useCallback((message = "") => {
     sessionActiveRef.current = false;
     busyRef.current = false;
     playbackActiveRef.current = false;
@@ -173,7 +120,9 @@ export default function SaaraTab({ user }) {
         if (socketRef.current.readyState === WebSocket.OPEN) {
           socketRef.current.send(JSON.stringify({ type: "close" }));
         }
-      } catch {}
+      } catch {
+        // The socket may have disconnected during cleanup.
+      }
       socketRef.current.close();
       socketRef.current = null;
     }
@@ -181,7 +130,9 @@ export default function SaaraTab({ user }) {
     playbackSourcesRef.current.forEach((source) => {
       try {
         source.stop();
-      } catch {}
+      } catch {
+        // The source may already have stopped.
+      }
     });
     playbackSourcesRef.current.clear();
     playbackPendingRef.current = 0;
@@ -196,7 +147,82 @@ export default function SaaraTab({ user }) {
 
     setSaaraState("idle");
     if (message) setError(message);
-  }
+  }, [releaseMicrophone]);
+
+  // Initialize the user's Saara conversation, quota, history, and consent.
+  useEffect(() => {
+    mountedRef.current = true;
+
+    async function initSaara() {
+      try {
+        setIsInitializing(true);
+        setError("");
+
+        const convRes = await api("/user/saara/conversation", { method: "POST" });
+        const [usageRes, historyRes, consentRes] = await Promise.all([
+          api("/user/saara/daily-usage").catch((err) => {
+            if (mountedRef.current) {
+              setError(err.message || "Unable to load Mizu daily usage.");
+            }
+            return null;
+          }),
+          api("/user/saara/history").catch((err) => {
+            if (mountedRef.current) {
+              setError(err.message || "Unable to load Mizu conversation history.");
+            }
+            return { messages: [] };
+          }),
+          api("/user/saara/memory-consent").catch((err) => {
+            if (mountedRef.current) {
+              setError(err.message || "Unable to load Mizu memory preferences.");
+            }
+            return null;
+          }),
+        ]);
+
+        if (!mountedRef.current) return;
+
+        if (convRes?.id) {
+          setConversationId(convRes.id);
+          conversationIdRef.current = convRes.id;
+        }
+
+        if (usageRes) {
+          setRemainingSeconds(usageRes.remaining_seconds ?? null);
+          if (usageRes.is_limit_reached || usageRes.remaining_seconds === 0) {
+            setIsSessionExpired(true);
+          }
+        }
+
+        if (Array.isArray(historyRes?.messages) && historyRes.messages.length > 0) {
+          setMessages(
+            historyRes.messages.map((m) => ({
+              id: m.id,
+              role: m.role,
+              text: m.content,
+            }))
+          );
+        }
+
+        if (consentRes && consentRes.decided === false) {
+          setShowMemoryConsent(true);
+        }
+      } catch (err) {
+        if (mountedRef.current) {
+          setError(err.message || "Unable to initialize Mizu.");
+        }
+      } finally {
+        if (mountedRef.current) setIsInitializing(false);
+      }
+    }
+
+    void initSaara();
+
+    return () => {
+      mountedRef.current = false;
+      stopVoiceSession();
+    };
+  }, [user?.id, stopVoiceSession]);
 
   function interruptAssistantPlayback() {
     if (!busyRef.current || !playbackActiveRef.current || interruptingRef.current) {
@@ -214,7 +240,9 @@ export default function SaaraTab({ user }) {
     playbackSourcesRef.current.forEach((source) => {
       try {
         source.stop();
-      } catch {}
+      } catch {
+        // The source may already have stopped.
+      }
     });
     playbackSourcesRef.current.clear();
 
@@ -293,7 +321,7 @@ export default function SaaraTab({ user }) {
       setSaaraState("speaking");
     } catch (err) {
       if (mountedRef.current && sessionActiveRef.current) {
-        setError(`Unable to play Saara's audio: ${err.message}`);
+        setError(`Unable to play Mizu's audio: ${err.message}`);
       }
     } finally {
       playbackDecodingRef.current = Math.max(0, playbackDecodingRef.current - 1);
@@ -317,7 +345,7 @@ export default function SaaraTab({ user }) {
     socketRef.current = socket;
 
     await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("Saara connection timed out.")), 10000);
+      const timer = setTimeout(() => reject(new Error("Mizu connection timed out.")), 10000);
 
       socket.onopen = () => {
         socket.send(JSON.stringify({ type: "authenticate", ticket }));
@@ -325,7 +353,7 @@ export default function SaaraTab({ user }) {
 
       socket.onerror = () => {
         clearTimeout(timer);
-        reject(new Error("WebSocket connection to Saara failed."));
+        reject(new Error("WebSocket connection to Mizu failed."));
       };
 
       socket.onmessage = (event) => {
@@ -394,7 +422,7 @@ export default function SaaraTab({ user }) {
 
         if (msg.type === "error") {
           playbackStreamCompleteRef.current = true;
-          setError(msg.detail || "Saara could not process your voice.");
+          setError(msg.detail || "Mizu could not process your voice.");
           finishProgressivePlayback();
         }
       };
@@ -404,7 +432,7 @@ export default function SaaraTab({ user }) {
         interruptingRef.current = false;
         if (mountedRef.current && sessionActiveRef.current && busyRef.current) {
           playbackStreamCompleteRef.current = true;
-          setError("Saara's live connection closed. Please speak again.");
+          setError("Mizu's live connection closed. Please speak again.");
           finishProgressivePlayback();
         }
       };
@@ -434,7 +462,7 @@ export default function SaaraTab({ user }) {
       const ackPromise = new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
           socket.removeEventListener("message", onAck);
-          reject(new Error("Timed out waiting for Saara audio acknowledgement."));
+          reject(new Error("Timed out waiting for Mizu audio acknowledgement."));
         }, 8000);
 
         function onAck(ev) {
@@ -450,7 +478,9 @@ export default function SaaraTab({ user }) {
               socket.removeEventListener("message", onAck);
               reject(new Error(parsed.detail || "Audio upload rejected."));
             }
-          } catch {}
+          } catch {
+            // Ignore non-JSON frames that are not acknowledgement messages.
+          }
         }
         socket.addEventListener("message", onAck);
       });
@@ -461,8 +491,8 @@ export default function SaaraTab({ user }) {
           filename,
           content_type: mimeType || "audio/webm",
           page_context: {
-            pageId: "user-saara-tab",
-            pageTitle: "Saara AI Companion",
+            pageId: "user-mizu-tab",
+            pageTitle: "Mizu AI Companion",
             feature: "Wellbeing Companion",
             section: "Voice Chat",
             availableActions: ["talk to peer listener", "book expert session"],
@@ -475,7 +505,7 @@ export default function SaaraTab({ user }) {
       socket.send(JSON.stringify({ type: "end_audio" }));
     } catch (err) {
       if (!mountedRef.current || !sessionActiveRef.current) return;
-      setError(err.message || "Saara could not process your voice.");
+      setError(err.message || "Mizu could not process your voice.");
       playbackStreamCompleteRef.current = true;
       busyRef.current = false;
       setSaaraState("listening");
@@ -696,15 +726,15 @@ export default function SaaraTab({ user }) {
     } catch (err) {
       releaseMicrophone();
       setSaaraState("idle");
-      setError(err.message || "Unable to activate Saara's microphone.");
+      setError(err.message || "Unable to activate Mizu's microphone.");
     }
   }
 
   const stateLabel = {
     idle: "Ready to talk",
     listening: "Listening",
-    thinking: "Saara is thinking",
-    speaking: "Saara is speaking",
+    thinking: "Mizu is thinking",
+    speaking: "Mizu is speaking",
   }[saaraState];
 
   const descriptionText = isSessionExpired
@@ -823,7 +853,7 @@ export default function SaaraTab({ user }) {
         <div>
           <div className="usr-kicker">YOUR AI COMPANION</div>
           <h1 style={{ margin: "2px 0", fontSize: "clamp(1.55rem, 4.2vw, 1.9rem)", color: "#160c28" }}>
-            Saara
+            Mizu
           </h1>
         </div>
 
@@ -874,7 +904,7 @@ export default function SaaraTab({ user }) {
         </div>
 
         <h2 style={{ margin: "0 0 6px", fontSize: "1.75rem", color: "#160c28" }}>
-          I’m Saara.
+          I’m Mizu.
         </h2>
 
         <div
@@ -994,6 +1024,11 @@ export default function SaaraTab({ user }) {
           <div ref={bottomRef} />
         </div>
       )}
+
+      <MemoryConsentModal
+        open={showMemoryConsent}
+        onDecided={() => setShowMemoryConsent(false)}
+      />
     </div>
   );
 }

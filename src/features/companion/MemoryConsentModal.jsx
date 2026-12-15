@@ -1,9 +1,7 @@
-import React, { useState } from "react";
-import { useSaaraAuth } from "../auth/AuthContext";
+import { useState } from "react";
 import { updateMemoryConsent } from "./companionApi";
 
 export default function MemoryConsentModal({ open, onDecided }) {
-  const { user } = useSaaraAuth();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -13,7 +11,7 @@ export default function MemoryConsentModal({ open, onDecided }) {
     setSaving(true);
     setError("");
     try {
-      await updateMemoryConsent(user, granted);
+      await updateMemoryConsent(granted);
       onDecided?.(granted);
     } catch (err) {
       setError(err.message || "Your choice could not be saved. Please check your connection and try again.");
@@ -27,9 +25,9 @@ export default function MemoryConsentModal({ open, onDecided }) {
       <div className="saara-onboarding-modal">
         <p className="onboarding-eyebrow">PRIVACY &amp; MEMORY</p>
         <div className="onboarding-icon">🧠</div>
-        <h2>Should Saara remember past chats?</h2>
+        <h2>Should Mizu remember past chats?</h2>
         <p className="onboarding-description">
-          With memory enabled, Saara remembers helpful context across sessions so you don&apos;t have to repeat yourself.
+          With memory enabled, Mizu remembers helpful context across sessions so you don&apos;t have to repeat yourself.
         </p>
 
         <div className="onboarding-info">

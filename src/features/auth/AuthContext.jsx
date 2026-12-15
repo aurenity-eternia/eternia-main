@@ -1,8 +1,8 @@
 import React, { createContext, useContext, useMemo } from "react";
 
-const SaaraAuthContext = createContext(null);
+const MizuAuthContext = createContext(null);
 
-export function SaaraAuthProvider({ eterniaUser, children }) {
+export function MizuAuthProvider({ eterniaUser, children }) {
   const value = useMemo(() => {
     if (!eterniaUser?.id) {
       return { user: null, isAuthenticated: false };
@@ -20,16 +20,16 @@ export function SaaraAuthProvider({ eterniaUser, children }) {
   }, [eterniaUser]);
 
   return (
-    <SaaraAuthContext.Provider value={value}>
+    <MizuAuthContext.Provider value={value}>
       {children}
-    </SaaraAuthContext.Provider>
+    </MizuAuthContext.Provider>
   );
 }
 
-export function useSaaraAuth() {
-  const ctx = useContext(SaaraAuthContext);
+export function useMizuAuth() {
+  const ctx = useContext(MizuAuthContext);
   if (!ctx) {
-    throw new Error("useSaaraAuth must be used inside SaaraAuthProvider");
+    throw new Error("useMizuAuth must be used inside MizuAuthProvider");
   }
   return ctx;
 }
