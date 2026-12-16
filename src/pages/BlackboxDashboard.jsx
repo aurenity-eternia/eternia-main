@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../api";
 import { createWebRTCSession } from "../utils/webrtcRoom";
@@ -7,11 +7,7 @@ import "../style/UserDashboard.css";
 export default function BlackboxDashboard() {
   const { user, logout } = useAuth();
   const [sessions, setSessions] = useState([]);
-  const [slots, setSlots] = useState([]);
-  const [profileForm, setProfileForm] = useState({ specialty: "", bio: "" });
-  const [slotStart, setSlotStart] = useState("");
-  const [savingProfile, setSavingProfile] = useState(false);
-  const [addingSlot, setAddingSlot] = useState(false);
+  const [acceptingSessionId, setAcceptingSessionId] = useState(null);
 
   const [activeRoom, setActiveRoom] = useState(null);
   const [activePeerLabel, setActivePeerLabel] = useState("");
@@ -24,32 +20,59 @@ export default function BlackboxDashboard() {
 
   const remoteAudioRef = useRef(null);
   const sessionRef = useRef(null);
+  const seenIncomingRequestIdsRef = useRef(new Set());
 
-  const notify = (msg) => {
+  const notify = useCallback((msg) => {
     setToast(msg);
     setTimeout(() => setToast(""), 3500);
-  };
+  }, []);
 
-  async function loadDashboard() {
+  const loadDashboard = useCallback(async (silent = false) => {
     try {
       const res = await api("/blackbox/dashboard");
-      setSessions(res.sessions || []);
-      setSlots(res.slots || []);
-      if (res.profile) {
-        setProfileForm({
-          specialty: res.profile.specialty || "",
-          bio: res.profile.bio || "",
-        });
+      const nextSessions = res.sessions || [];
+      const incomingRequests = nextSessions.filter(
+        (session) =>
+          session.status === "PENDING" && !session.provider_id && !session.slot_id
+      );
+      if (silent) {
+        const newRequests = incomingRequests.filter(
+          (session) => !seenIncomingRequestIdsRef.current.has(session.id)
+        );
+        if (newRequests.length > 0) {
+          notify(
+            newRequests.length === 1
+              ? "New instant BlackBox call request."
+              : `${newRequests.length} new instant BlackBox call requests.`
+          );
+        }
       }
+      incomingRequests.forEach((session) =>
+        seenIncomingRequestIdsRef.current.add(session.id)
+      );
+      setSessions(nextSessions);
     } catch (err) {
-      notify(err.message);
+      if (!silent) notify(err.message);
     }
+  }, [notify]);
+
+  function hangUp() {
+    sessionRef.current?.cleanup();
+    sessionRef.current = null;
+    setLocalStream(null);
+    setRemoteStream(null);
+    setActiveRoom(null);
+    setActivePeerLabel("");
   }
 
   useEffect(() => {
     loadDashboard();
-    return () => hangUp();
-  }, []);
+    const refreshTimer = setInterval(() => loadDashboard(true), 10000);
+    return () => {
+      clearInterval(refreshTimer);
+      hangUp();
+    };
+  }, [loadDashboard]);
 
   useEffect(() => {
     if (!activeRoom) return;
@@ -66,62 +89,29 @@ export default function BlackboxDashboard() {
     }
   }, [remoteStream]);
 
-  async function handleSaveProfile(e) {
-    e.preventDefault();
-    setSavingProfile(true);
+  async function acceptIncomingRequest(sessionId) {
+    setAcceptingSessionId(sessionId);
     try {
-      await api("/blackbox/profile", {
+      const res = await api(`/blackbox/sessions/${sessionId}/accept`, {
         method: "PATCH",
-        body: JSON.stringify(profileForm),
       });
-      notify("BlackBox audio profile updated.");
+      notify(res.message || "Request accepted.");
+      await loadDashboard();
+      await joinVoiceRoom(res.session);
     } catch (err) {
       notify(err.message);
+      await loadDashboard(true);
     } finally {
-      setSavingProfile(false);
+      setAcceptingSessionId(null);
     }
   }
 
-  async function handleAddSlot(e) {
-    e.preventDefault();
-    if (!slotStart) return;
-    setAddingSlot(true);
+  async function markSessionComplete(sessionId) {
     try {
-      const res = await api("/blackbox/availability", {
-        method: "POST",
-        body: JSON.stringify({
-          slotStart: new Date(slotStart).toISOString(),
-          durationMinutes: 30,
-        }),
-      });
-      setSlotStart("");
-      notify(res.message || "30-min audio slot published.");
-      loadDashboard();
-    } catch (err) {
-      notify(err.message);
-    } finally {
-      setAddingSlot(false);
-    }
-  }
-
-  async function handleDeleteSlot(slotId) {
-    try {
-      await api(`/blackbox/availability/${slotId}`, { method: "DELETE" });
-      notify("Slot removed.");
-      loadDashboard();
-    } catch (err) {
-      notify(err.message);
-    }
-  }
-
-  async function handleRespondBooking(sessionId, action) {
-    try {
-      const res = await api(`/blackbox/sessions/${sessionId}/respond`, {
-        method: "PATCH",
-        body: JSON.stringify({ action }),
-      });
-      notify(res.message || `Booking ${action.toLowerCase()}ed.`);
-      loadDashboard();
+      await api(`/blackbox/sessions/${sessionId}/complete`, { method: "PATCH" });
+      if (activeRoom === sessionId) hangUp();
+      await loadDashboard();
+      notify("Audio call marked complete.");
     } catch (err) {
       notify(err.message);
     }
@@ -152,22 +142,15 @@ export default function BlackboxDashboard() {
     }
   }
 
-  function hangUp() {
-    sessionRef.current?.cleanup();
-    sessionRef.current = null;
-    setLocalStream(null);
-    setRemoteStream(null);
-    setActiveRoom(null);
-    setActivePeerLabel("");
-  }
-
-  const pendingRequests = sessions.filter(
-    (s) => (s.status === "PENDING" || s.status === "PENDING_APPROVAL") && s.slot_id
+  const incomingRequests = sessions.filter(
+    (s) => s.status === "PENDING" && !s.provider_id && !s.slot_id
   );
-  const activeAndUpcoming = sessions.filter(
-    (s) => ["APPROVED", "ACTIVE"].includes(s.status) || (s.status === "PENDING" && !s.slot_id)
+  const assignedCalls = sessions.filter(
+    (s) =>
+      s.status === "ACTIVE" &&
+      s.provider_id === user?.id &&
+      !s.slot_id
   );
-  const completedSessions = sessions.filter((s) => s.status === "COMPLETED");
 
   const mins = String(Math.floor(seconds / 60)).padStart(2, "0");
   const secs = String(seconds % 60).padStart(2, "0");
@@ -332,6 +315,99 @@ export default function BlackboxDashboard() {
         .bbx-list-row:last-child {
           margin-bottom: 0;
         }
+        .bbx-queue-heading {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 16px;
+          margin-bottom: 18px;
+        }
+        .bbx-section-title {
+          margin: 4px 0 0;
+          color: #160c28;
+          font-size: 1.25rem;
+          font-weight: 800;
+        }
+        .bbx-queue-count {
+          min-width: 40px;
+          height: 40px;
+          display: inline-grid;
+          place-items: center;
+          border-radius: 50%;
+          background: #efe7fb;
+          color: #4c1d95;
+          font-size: 0.9rem;
+          font-weight: 800;
+        }
+        .bbx-empty-queue {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          padding: 28px 16px 18px;
+          text-align: center;
+        }
+        .bbx-empty-orb,
+        .bbx-request-icon {
+          display: grid;
+          place-items: center;
+          flex: 0 0 auto;
+          border-radius: 50%;
+          background: #f0e9fa;
+          color: #4c1d95;
+        }
+        .bbx-empty-orb {
+          width: 68px;
+          height: 68px;
+          margin-bottom: 16px;
+          font-size: 1.7rem;
+        }
+        .bbx-empty-queue strong,
+        .bbx-request-details strong {
+          color: #24113c;
+          font-size: 0.95rem;
+        }
+        .bbx-empty-queue p,
+        .bbx-muted-copy {
+          margin: 7px 0 0;
+          color: #7c6d96;
+          font-size: 0.82rem;
+          line-height: 1.5;
+        }
+        .bbx-request-list {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+        }
+        .bbx-request-row {
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          padding: 14px;
+          border: 1px solid #eee6f8;
+          border-radius: 18px;
+          background: #fcfaff;
+        }
+        .bbx-request-icon {
+          width: 44px;
+          height: 44px;
+          font-size: 1.15rem;
+        }
+        .bbx-request-details {
+          display: flex;
+          flex: 1;
+          flex-direction: column;
+          gap: 5px;
+          min-width: 0;
+        }
+        .bbx-request-details span {
+          color: #7c6d96;
+          font-size: 0.77rem;
+        }
+        .bbx-row-actions {
+          display: flex;
+          gap: 8px;
+          align-items: center;
+        }
         .bbx-badge {
           width: 38px;
           height: 38px;
@@ -398,6 +474,22 @@ export default function BlackboxDashboard() {
             grid-template-columns: 1fr;
           }
         }
+        @media (max-width: 600px) {
+          .bbx-request-row {
+            align-items: flex-start;
+            flex-wrap: wrap;
+          }
+          .bbx-request-details {
+            padding-top: 3px;
+          }
+          .bbx-row-actions {
+            width: 100%;
+            padding-left: 58px;
+          }
+          .bbx-row-actions button {
+            flex: 1;
+          }
+        }
       `}</style>
 
       {/* TOP NAVBAR */}
@@ -417,10 +509,10 @@ export default function BlackboxDashboard() {
 
       <main className="bbx-container">
         <div>
-          <div className="bbx-kicker">BLACKBOX AUDIO DESK · VOICE-ONLY COUNSELING</div>
+          <div className="bbx-kicker">BLACKBOX MENTOR CALL DESK</div>
           <h1 className="bbx-title">Welcome, {user?.username}</h1>
           <p className="bbx-sub">
-            Manage your 30-minute audio consultation slots, approve student bookings, and host encrypted voice-only sessions.
+            Accept an incoming request to connect with a user. The first mentor to accept gets the call.
           </p>
         </div>
 
@@ -468,213 +560,96 @@ export default function BlackboxDashboard() {
           </div>
         )}
 
-        {/* ROW 1: PROFILE & 30-MINUTE AUDIO SLOTS */}
-        <div className="bbx-grid-2">
-          <form className="bbx-card" onSubmit={handleSaveProfile}>
-            <h3 style={{ margin: "0 0 4px", fontSize: "1.05rem", fontWeight: 800 }}>
-              BlackBox Audio Profile
-            </h3>
-            <p style={{ margin: "0 0 14px", fontSize: "0.78rem", color: "#7c6d96" }}>
-              Shown to students when booking a 1-on-1 audio session with you.
-            </p>
-            <input
-              className="bbx-input"
-              placeholder="Specialty (e.g., Stress, Career Anxiety, Burnout)"
-              value={profileForm.specialty}
-              onChange={(e) => setProfileForm({ ...profileForm, specialty: e.target.value })}
-            />
-            <textarea
-              className="bbx-input"
-              rows={3}
-              placeholder="Short bio about your audio counseling approach..."
-              value={profileForm.bio}
-              onChange={(e) => setProfileForm({ ...profileForm, bio: e.target.value })}
-            />
-            <button type="submit" className="bbx-btn-primary" disabled={savingProfile}>
-              {savingProfile ? "Saving..." : "Save Profile"}
-            </button>
-          </form>
+        <section className="bbx-card bbx-request-queue">
+          <div className="bbx-queue-heading">
+            <div>
+              <div className="bbx-kicker">LIVE REQUEST QUEUE</div>
+              <h2 className="bbx-section-title">Incoming call requests</h2>
+            </div>
+            <span className="bbx-queue-count">{incomingRequests.length}</span>
+          </div>
 
-          <div className="bbx-card">
-            <h3 style={{ margin: "0 0 4px", fontSize: "1.05rem", fontWeight: 800 }}>
-              Publish 30-Min Audio Slots
-            </h3>
-            <p style={{ margin: "0 0 14px", fontSize: "0.78rem", color: "#7c6d96" }}>
-              Students can book open windows for 1-on-1 voice-only calls.
-            </p>
-
-            <form
-              onSubmit={handleAddSlot}
-              style={{ display: "flex", gap: "8px", marginBottom: "14px", flexWrap: "wrap" }}
-            >
-              <input
-                type="datetime-local"
-                className="bbx-input"
-                style={{ flex: 1, marginBottom: 0 }}
-                value={slotStart}
-                onChange={(e) => setSlotStart(e.target.value)}
-                required
-              />
-              <button type="submit" className="bbx-btn-primary" disabled={addingSlot}>
-                {addingSlot ? "Adding..." : "+ Add Slot"}
-              </button>
-            </form>
-
-            {slots.length === 0 ? (
-              <p style={{ margin: 0, fontSize: "0.8rem", color: "#8b7ca6" }}>
-                No upcoming slots published yet.
-              </p>
-            ) : (
-              slots.map((sl) => (
-                <div key={sl.id} className="bbx-list-row" style={{ padding: "10px 14px" }}>
-                  <div>
-                    <strong style={{ fontSize: "0.82rem", display: "block" }}>
-                      {new Date(sl.slot_start).toLocaleString([], {
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                      })}{" "}
-                      (30m)
+          {incomingRequests.length === 0 ? (
+            <div className="bbx-empty-queue">
+              <div className="bbx-empty-orb" aria-hidden="true">🎙️</div>
+              <strong>You’re ready when a request comes in</strong>
+              <p>New user requests will appear here. The first mentor to accept connects to the user.</p>
+            </div>
+          ) : (
+            <div className="bbx-request-list">
+              {incomingRequests.map((session) => (
+                <article key={session.id} className="bbx-request-row">
+                  <div className="bbx-request-icon" aria-hidden="true">🎙️</div>
+                  <div className="bbx-request-details">
+                    <strong>
+                      {session.student?.username
+                        ? `@${session.student.username}`
+                        : session.caller_label}
                     </strong>
-                    <small style={{ fontSize: "0.74rem", color: sl.is_booked ? "#15803d" : "#6b5e82" }}>
-                      {sl.is_booked
-                        ? `Booked by @${sl.student?.username || "Student"}`
-                        : "Open for booking"}
-                    </small>
+                    <span>Requested {new Date(session.created_at).toLocaleString()}</span>
                   </div>
-                  {!sl.is_booked && (
+                  <button
+                    type="button"
+                    className="bbx-btn-primary"
+                    disabled={acceptingSessionId !== null || Boolean(activeRoom)}
+                    onClick={() => acceptIncomingRequest(session.id)}
+                  >
+                    {acceptingSessionId === session.id ? "Accepting..." : "Accept & join"}
+                  </button>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="bbx-card">
+          <div className="bbx-queue-heading">
+            <div>
+              <div className="bbx-kicker">CALLS YOU ACCEPTED</div>
+              <h2 className="bbx-section-title">Your active calls</h2>
+            </div>
+            <span className="bbx-queue-count">{assignedCalls.length}</span>
+          </div>
+
+          {assignedCalls.length === 0 ? (
+            <p className="bbx-muted-copy">Calls you accept will appear here while they’re active.</p>
+          ) : (
+            <div className="bbx-request-list">
+              {assignedCalls.map((session) => (
+                <article key={session.id} className="bbx-request-row">
+                  <div className="bbx-request-icon" aria-hidden="true">🎙️</div>
+                  <div className="bbx-request-details">
+                    <strong>
+                      {session.student?.username
+                        ? `@${session.student.username}`
+                        : session.caller_label}
+                    </strong>
+                    <span>
+                      {activeRoom === session.id ? "Connected · audio only" : "Accepted · ready to join"}
+                    </span>
+                  </div>
+                  <div className="bbx-row-actions">
                     <button
                       type="button"
-                      className="bbx-btn-danger"
-                      style={{ padding: "5px 12px", fontSize: "0.75rem" }}
-                      onClick={() => handleDeleteSlot(sl.id)}
+                      className="bbx-btn-primary"
+                      disabled={Boolean(activeRoom) || acceptingSessionId !== null}
+                      onClick={() => joinVoiceRoom(session)}
                     >
-                      Remove
+                      {activeRoom === session.id ? "In call" : "Join call"}
                     </button>
-                  )}
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-
-        {/* ROW 2: PENDING BOOKING REQUESTS */}
-        {pendingRequests.length > 0 && (
-          <div className="bbx-card">
-            <h3 style={{ margin: "0 0 12px", fontSize: "1.05rem", fontWeight: 800 }}>
-              Pending Audio Booking Requests ({pendingRequests.length})
-            </h3>
-            {pendingRequests.map((s) => (
-              <div key={s.id} className="bbx-list-row">
-                <div>
-                  <strong style={{ fontSize: "0.9rem" }}>
-                    {s.student?.username ? `@${s.student.username}` : s.caller_label}
-                    <span className="bbx-status-pill" style={{ background: "#fef3c7", color: "#92400e" }}>
-                      PENDING APPROVAL
-                    </span>
-                  </strong>
-                  <small style={{ display: "block", color: "#6b5e82", fontSize: "0.76rem", marginTop: "2px" }}>
-                    Requested time: {new Date(s.scheduled_at || s.created_at).toLocaleString()}
-                  </small>
-                </div>
-                <div style={{ display: "flex", gap: "8px" }}>
-                  <button
-                    type="button"
-                    className="bbx-btn-primary"
-                    onClick={() => handleRespondBooking(s.id, "ACCEPT")}
-                  >
-                    Accept
-                  </button>
-                  <button
-                    type="button"
-                    className="bbx-btn-danger"
-                    onClick={() => handleRespondBooking(s.id, "DECLINE")}
-                  >
-                    Decline &amp; Refund
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* ROW 3: CONFIRMED & ACTIVE AUDIO ROOMS */}
-        <div className="bbx-card">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
-            <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 800 }}>
-              Scheduled &amp; Live Audio Sessions (30-Min Limit)
-            </h3>
-            <span className="bbx-status-pill">{activeAndUpcoming.length} active</span>
-          </div>
-
-          {activeAndUpcoming.length === 0 ? (
-            <p style={{ margin: 0, fontSize: "0.84rem", color: "#7c6d96" }}>
-              No confirmed or active BlackBox audio calls right now.
-            </p>
-          ) : (
-            activeAndUpcoming.map((s) => (
-              <div key={s.id} className="bbx-list-row">
-                <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                  <span className="bbx-badge">🎙️</span>
-                  <div>
-                    <strong style={{ display: "block", fontSize: "0.9rem" }}>
-                      {s.student?.username ? `@${s.student.username}` : s.caller_label}
-                      <span className="bbx-status-pill">{s.status}</span>
-                    </strong>
-                    <small style={{ display: "block", color: "#7c6d96", fontSize: "0.75rem", marginTop: "2px" }}>
-                      {new Date(s.scheduled_at || s.created_at).toLocaleString()} · Audio-Only
-                    </small>
+                    <button
+                      type="button"
+                      className="bbx-btn-soft"
+                      onClick={() => markSessionComplete(session.id)}
+                    >
+                      Mark done
+                    </button>
                   </div>
-                </div>
-
-                <div style={{ display: "flex", gap: "8px" }}>
-                  <button
-                    type="button"
-                    className="bbx-btn-primary"
-                    onClick={() => joinVoiceRoom(s)}
-                  >
-                    Join Audio Call
-                  </button>
-                  <button
-                    type="button"
-                    className="bbx-btn-soft"
-                    onClick={async () => {
-                      await api(`/blackbox/sessions/${s.id}/complete`, { method: "PATCH" });
-                      hangUp();
-                      loadDashboard();
-                      notify("Audio session marked completed.");
-                    }}
-                  >
-                    Mark Done
-                  </button>
-                </div>
-              </div>
-            ))
+                </article>
+              ))}
+            </div>
           )}
-        </div>
-
-        {/* ROW 4: COMPLETED HISTORY */}
-        {completedSessions.length > 0 && (
-          <div className="bbx-card">
-            <h3 style={{ margin: "0 0 12px", fontSize: "1rem", fontWeight: 800 }}>
-              Completed Audio Sessions ({completedSessions.length})
-            </h3>
-            {completedSessions.slice(0, 10).map((s) => (
-              <div key={s.id} className="bbx-list-row" style={{ opacity: 0.85 }}>
-                <div>
-                  <strong style={{ fontSize: "0.86rem" }}>
-                    {s.student?.username ? `@${s.student.username}` : s.caller_label}
-                  </strong>
-                  <small style={{ display: "block", color: "#7c6d96", fontSize: "0.74rem" }}>
-                    {new Date(s.scheduled_at || s.created_at).toLocaleString()}
-                  </small>
-                </div>
-                <span className="bbx-status-pill" style={{ background: "#dcfce7", color: "#15803d" }}>
-                  COMPLETED
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
+        </section>
       </main>
     </div>
   );
