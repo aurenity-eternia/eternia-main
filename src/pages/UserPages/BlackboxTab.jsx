@@ -680,6 +680,7 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
                   ? "Connecting..."
                   : "Speak to a mentor"}
               </button>
+              <p>Mentor is available between 5 PM to 9 PM</p>
             </div>
           )}
 
