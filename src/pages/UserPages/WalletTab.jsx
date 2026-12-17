@@ -1,22 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { api } from "../../api";
+import loadRazorpayScript from "../../utils/loadRazorpayScript";
 
 const PRESET_AMOUNTS = [50, 100, 250, 500];
 const XP_PER_ETN = 5; // 5 XP = 1 Eternian Money (ETN)
-
-function loadRazorpayScript() {
-  return new Promise((resolve) => {
-    if (window.Razorpay) {
-      resolve(true);
-      return;
-    }
-    const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
-    document.body.appendChild(script);
-  });
-}
 
 export default function WalletTab({
   balance = 0,

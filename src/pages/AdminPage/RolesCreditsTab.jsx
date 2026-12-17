@@ -31,20 +31,31 @@ export default function RolesCreditsTab({ notify }) {
   const [assignForm, setAssignForm] = useState({ username: "", role: "SPOC", spocId: "" });
   const [creditForm, setCreditForm] = useState({ username: "", amount: 50, reason: "" });
   const [referralAmount, setReferralAmount] = useState(50);
+  const [blackboxSettings, setBlackboxSettings] = useState({ price_inr: 10 });
+  const [blackboxPrice, setBlackboxPrice] = useState("10");
+  const [blackboxReferralCodes, setBlackboxReferralCodes] = useState([]);
+  const [blackboxReferralPercent, setBlackboxReferralPercent] = useState("10");
 
   const [creatingStaff, setCreatingStaff] = useState(false);
   const [assigningRole, setAssigningRole] = useState(false);
   const [grantingCredits, setGrantingCredits] = useState(false);
   const [generatingCode, setGeneratingCode] = useState(false);
+  const [savingBlackboxPrice, setSavingBlackboxPrice] = useState(false);
+  const [generatingBlackboxCode, setGeneratingBlackboxCode] = useState(false);
 
   async function loadData() {
     try {
-      const [refRes, instRes] = await Promise.all([
+      const [refRes, instRes, blackboxSettingsRes, blackboxCodesRes] = await Promise.all([
         api("/admin/referral-codes"),
         api("/admin/institutions"),
+        api("/admin/blackbox/settings"),
+        api("/admin/blackbox/referral-codes"),
       ]);
       setReferrals(refRes.codes || []);
       setInstitutions(instRes.institutions || []);
+      setBlackboxSettings(blackboxSettingsRes.settings || { price_inr: 10 });
+      setBlackboxPrice(String(blackboxSettingsRes.settings?.price_inr ?? 10));
+      setBlackboxReferralCodes(blackboxCodesRes.codes || []);
     } catch (err) {
       if (notify) notify(err.message);
     }
@@ -119,6 +130,52 @@ export default function RolesCreditsTab({ notify }) {
       if (notify) notify(err.message);
     } finally {
       setGeneratingCode(false);
+    }
+  }
+
+  async function handleSaveBlackboxPrice(e) {
+    e.preventDefault();
+    const price = Number(blackboxPrice);
+    if (!Number.isFinite(price) || price < 0) {
+      if (notify) notify("Please enter a valid BlackBox price in INR.");
+      return;
+    }
+
+    setSavingBlackboxPrice(true);
+    try {
+      const res = await api("/admin/blackbox/settings", {
+        method: "PATCH",
+        body: JSON.stringify({ price_inr: price }),
+      });
+      setBlackboxSettings(res.settings || { price_inr: price });
+      if (notify) notify(res.message || "BlackBox price updated.");
+    } catch (err) {
+      if (notify) notify(err.message);
+    } finally {
+      setSavingBlackboxPrice(false);
+    }
+  }
+
+  async function handleGenerateBlackboxCode(e) {
+    e.preventDefault();
+    const discountPercent = Number(blackboxReferralPercent);
+    if (!Number.isFinite(discountPercent) || discountPercent <= 0 || discountPercent > 100) {
+      if (notify) notify("Enter a discount greater than 0% and no more than 100%.");
+      return;
+    }
+
+    setGeneratingBlackboxCode(true);
+    try {
+      const res = await api("/admin/blackbox/referral-codes", {
+        method: "POST",
+        body: JSON.stringify({ discount_percent: discountPercent }),
+      });
+      await loadData();
+      if (notify) notify(res.message || "BlackBox referral code created.");
+    } catch (err) {
+      if (notify) notify(err.message);
+    } finally {
+      setGeneratingBlackboxCode(false);
     }
   }
 
@@ -677,6 +734,91 @@ export default function RolesCreditsTab({ notify }) {
               {grantingCredits ? "Granting..." : "Grant credits"}
             </button>
           </form>
+
+          <div className="rc-card">
+            <h3 className="rc-card-title">BlackBox payments</h3>
+            <p className="rc-card-desc">
+              Set the per-session price charged through Razorpay. BlackBox checkout no longer uses Eternian Money.
+            </p>
+
+            <form className="rc-ref-form" onSubmit={handleSaveBlackboxPrice}>
+              <div className="rc-field" style={{ flex: 1, marginBottom: 0 }}>
+                <label className="rc-label" htmlFor="blackbox-price">Session price (INR)</label>
+                <input
+                  id="blackbox-price"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  className="rc-input"
+                  value={blackboxPrice}
+                  onChange={(e) => setBlackboxPrice(e.target.value)}
+                  required
+                />
+              </div>
+              <button type="submit" className="rc-gen-pill-btn" disabled={savingBlackboxPrice}>
+                {savingBlackboxPrice ? "Saving..." : "Save price"}
+              </button>
+            </form>
+            <p style={{ fontSize: "0.78rem", color: "#6b5e82", margin: "10px 0 0" }}>
+              Current price: ₹{Number(blackboxSettings.price_inr || 0).toFixed(2)}
+            </p>
+
+            <hr style={{ border: 0, borderTop: "1px solid #eee6f8", margin: "18px 0" }} />
+            <h4 className="rc-card-title">BlackBox referral discounts</h4>
+            <p className="rc-card-desc">
+              Generate single-use codes and choose the percentage discount each code gives.
+            </p>
+            <form className="rc-ref-form" onSubmit={handleGenerateBlackboxCode}>
+              <div className="rc-field" style={{ flex: 1, marginBottom: 0 }}>
+                <label className="rc-label" htmlFor="blackbox-discount">Discount (%)</label>
+                <input
+                  id="blackbox-discount"
+                  type="number"
+                  min="0.01"
+                  max="100"
+                  step="0.01"
+                  className="rc-input"
+                  value={blackboxReferralPercent}
+                  onChange={(e) => setBlackboxReferralPercent(e.target.value)}
+                  required
+                />
+              </div>
+              <button type="submit" className="rc-gen-pill-btn" disabled={generatingBlackboxCode}>
+                {generatingBlackboxCode ? "Generating..." : "Generate code"}
+              </button>
+            </form>
+
+            {blackboxReferralCodes.length === 0 ? (
+              <p style={{ fontSize: "0.8rem", color: "#8b7ca6", margin: "12px 0 0" }}>
+                No BlackBox referral codes generated yet.
+              </p>
+            ) : (
+              <div style={{ marginTop: "12px" }}>
+                {blackboxReferralCodes.map((r) => (
+                  <div key={r.id} className="rc-code-row">
+                    <code
+                      className="rc-code-text"
+                      title="Click to copy referral code"
+                      onClick={() => handleCopyCode(r.code)}
+                    >
+                      {r.code}
+                    </code>
+                    <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                      <span className="rc-amt-pill">{r.discount_percent}% off</span>
+                      <span
+                        className="rc-code-pill"
+                        style={r.is_used
+                          ? { background: "#d1fae5", color: "#047857" }
+                          : { background: "#ede9fe", color: "#5b21b6" }}
+                      >
+                        {r.is_used ? "Used" : r.reserved_order_id ? "Pending payment" : "Unused"}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
 
           {/* Referral Codes Card */}
           <div className="rc-card">

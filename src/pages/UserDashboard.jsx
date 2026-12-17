@@ -1382,8 +1382,6 @@ export default function UserDashboard() {
           <BlackboxTab
             user={activeUser}
             sessions={dash.sessions || []}
-            balance={balance}
-            pricing={dash.pricing?.BLACKBOX_VOICE}
             onRefresh={loadDashboard}
             notify={notify}
           />

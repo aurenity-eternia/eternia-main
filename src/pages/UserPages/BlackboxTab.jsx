@@ -1,10 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../api";
 import { createWebRTCSession } from "../../utils/webrtcRoom";
+import loadRazorpayScript from "../../utils/loadRazorpayScript";
 
 export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) {
   const [requestingCall, setRequestingCall] = useState(false);
   const [connecting, setConnecting] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [quote, setQuote] = useState(null);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [referralCode, setReferralCode] = useState("");
+  const [appliedCode, setAppliedCode] = useState("");
+  const [quoteError, setQuoteError] = useState("");
+  const [paymentMessage, setPaymentMessage] = useState("");
+  const [pendingCheckout, setPendingCheckout] = useState(null);
+  const [pendingPaymentResponse, setPendingPaymentResponse] = useState(null);
+  const [verifyingPayment, setVerifyingPayment] = useState(false);
+  const [checkoutModalOpen, setCheckoutModalOpen] = useState(false);
   const [requestSessionId, setRequestSessionId] = useState(null);
   const [inCall, setInCall] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -39,6 +51,25 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
   useEffect(() => {
     onRefreshRef.current = onRefresh;
   }, [onRefresh]);
+
+  const loadQuote = useCallback(async (code = "") => {
+    setQuoteLoading(true);
+    setQuoteError("");
+    try {
+      const res = await api("/user/blackbox/quote", {
+        method: "POST",
+        body: JSON.stringify({ code }),
+      });
+      setQuote(res.quote);
+      setAppliedCode(res.code || "");
+    } catch (err) {
+      setQuote(null);
+      setAppliedCode("");
+      setQuoteError(err.message || "Could not load the BlackBox price.");
+    } finally {
+      setQuoteLoading(false);
+    }
+  }, []);
 
   const connectAudioRoom = useCallback(async (roomId) => {
     setConnecting(true);
@@ -127,17 +158,102 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
     }
   }, [remoteStream]);
 
-  async function startCallRequest() {
-    setRequestingCall(true);
+  async function verifyRazorpayPayment(response) {
+    setVerifyingPayment(true);
+    setPaymentMessage("Verifying your Razorpay payment...");
     try {
-      const res = await api("/user/blackbox/voice", { method: "POST" });
-      setRequestSessionId(res.session?.id || null);
-      if (onRefreshRef.current) await onRefreshRef.current();
-      if (notify) notify(res.message || "Your call request has been sent to BlackBox mentors.");
+      const res = await api("/user/blackbox/payment/verify", {
+        method: "POST",
+        body: JSON.stringify(response),
+      });
+      if (res.session) {
+        setRequestSessionId(res.session.id);
+        setPendingPaymentResponse(null);
+        setPendingCheckout(null);
+        setCheckoutModalOpen(false);
+        setCheckoutOpen(false);
+        setPaymentMessage("Payment confirmed. Your mentor request is being sent.");
+        if (onRefreshRef.current) await onRefreshRef.current();
+        if (notify) notify("Payment confirmed. Your BlackBox mentor request is ready.");
+      } else {
+        setPaymentMessage("Payment received. The mentor request is still being confirmed.");
+      }
+    } catch (err) {
+      setPaymentMessage(err.message || "Could not verify your Razorpay payment. Retry verification.");
+    } finally {
+      setVerifyingPayment(false);
+    }
+  }
+
+  async function startRazorpayPayment() {
+    const cleanCode = referralCode.trim().toUpperCase();
+    if (cleanCode !== appliedCode) {
+      setQuoteError("Apply your referral code before continuing.");
+      return;
+    }
+
+    setRequestingCall(true);
+    setPaymentMessage("");
+    try {
+      const sdkLoaded = await loadRazorpayScript();
+      if (!sdkLoaded || !window.Razorpay) {
+        throw new Error("Could not load Razorpay Checkout. Check your internet connection or ad-blocker.");
+      }
+
+      let checkout = pendingCheckout;
+      if (!checkout) {
+        checkout = await api("/user/blackbox/payment/order", {
+          method: "POST",
+          body: JSON.stringify({ code: cleanCode || null }),
+        });
+        if (checkout.session) {
+          setRequestSessionId(checkout.session.id);
+          setCheckoutOpen(false);
+          if (onRefreshRef.current) await onRefreshRef.current();
+          if (notify) notify("Your BlackBox mentor request is ready.");
+          return;
+        }
+        setPendingCheckout(checkout);
+      }
+
+      const options = {
+        key: checkout.keyId,
+        amount: checkout.order.amount,
+        currency: checkout.order.currency || "INR",
+        name: "Eternia Wellbeing",
+        description: "BlackBox mentor session",
+        order_id: checkout.order.id,
+        handler: (response) => {
+          setPendingPaymentResponse(response);
+          setCheckoutModalOpen(false);
+          void verifyRazorpayPayment(response);
+        },
+        modal: {
+          ondismiss: () => {
+            setCheckoutModalOpen(false);
+            setPaymentMessage("Checkout closed. Reopen it to retry this payment.");
+          },
+        },
+        theme: { color: "#24074d" },
+      };
+
+      const razorpay = new window.Razorpay(options);
+      razorpay.on("payment.failed", (response) => {
+        setCheckoutModalOpen(false);
+        setPaymentMessage(response.error?.description || "Razorpay payment failed. You can try again.");
+      });
+      setCheckoutModalOpen(true);
+      razorpay.open();
     } catch (err) {
       if (notify) notify(err.message);
     } finally {
       setRequestingCall(false);
+    }
+  }
+
+  function retryPaymentVerification() {
+    if (pendingPaymentResponse) {
+      void verifyRazorpayPayment(pendingPaymentResponse);
     }
   }
 
@@ -164,7 +280,9 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
       return;
     }
 
-    void startCallRequest();
+    setCheckoutOpen(true);
+    setPaymentMessage("");
+    if (!quote) void loadQuote();
   }
 
   const mins = String(Math.floor(seconds / 60)).padStart(2, "0");
@@ -366,10 +484,50 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
           color: #6b5e82;
           font-size: 0.82rem;
         }
+        .bb-checkout-card {
+          max-width: 620px;
+          margin: 0 auto;
+          padding: 28px;
+          border: 1px solid #e3d6f7;
+          border-radius: 24px;
+          background: #ffffff;
+          box-shadow: 0 20px 50px rgba(36, 7, 77, 0.08);
+        }
+        .bb-checkout-card h2 { margin: 0 0 8px; color: #160c28; }
+        .bb-checkout-desc { margin: 0 0 20px; color: #6b5e82; line-height: 1.5; }
+        .bb-checkout-total {
+          display: flex;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 12px 0;
+          border-bottom: 1px solid #eee8f8;
+          color: #55486c;
+        }
+        .bb-checkout-total.final { color: #24074d; font-size: 1.12rem; font-weight: 800; }
+        .bb-checkout-input {
+          width: 100%;
+          box-sizing: border-box;
+          margin: 8px 0 10px;
+          padding: 13px 15px;
+          border: 1px solid #dfd3f5;
+          border-radius: 12px;
+          font: inherit;
+        }
+        .bb-checkout-secondary {
+          padding: 11px 18px;
+          border: 1px solid #dfd3f5;
+          border-radius: 999px;
+          background: #ffffff;
+          color: #24074d;
+          font-weight: 700;
+          cursor: pointer;
+        }
+        .bb-checkout-error { color: #b91c1c; font-size: 0.84rem; }
         @media (max-width: 600px) {
           .bb-call-stage { min-height: 460px; padding: 22px 16px; border-radius: 20px; }
           .bb-call-stage h2 { font-size: 1.45rem !important; }
           .bb-call-stage button { width: 100%; max-width: 280px; }
+          .bb-checkout-card { padding: 22px 18px; border-radius: 20px; }
         }
       `}</style>
 
@@ -382,6 +540,98 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
         </div>
       </header>
 
+      {checkoutOpen && !inCall ? (
+        <section className="bb-checkout-card" aria-live="polite">
+          <div className="usr-kicker">SECURE RAZORPAY CHECKOUT</div>
+          <h2>Speak to a mentor</h2>
+          <p className="bb-checkout-desc">
+            Pay directly with Razorpay. BlackBox sessions do not use your Eternian Money wallet.
+          </p>
+
+          <div className="bb-checkout-total">
+            <span>Session price</span>
+            <strong>{quoteLoading ? "Loading..." : `₹${Number(quote?.priceInr || 0).toFixed(2)}`}</strong>
+          </div>
+          {Number(quote?.discountPercent || 0) > 0 && (
+            <div className="bb-checkout-total">
+              <span>Referral discount ({quote.discountPercent}%)</span>
+              <strong>-₹{Number(quote.discountInr || 0).toFixed(2)}</strong>
+            </div>
+          )}
+          <div className="bb-checkout-total final">
+            <span>Total to pay</span>
+            <strong>{quoteLoading ? "Loading..." : `₹${Number(quote?.payableInr || 0).toFixed(2)}`}</strong>
+          </div>
+
+          <label htmlFor="blackbox-referral" style={{ display: "block", marginTop: 20, color: "#3f2d5c", fontWeight: 700 }}>
+            Referral code
+          </label>
+          <input
+            id="blackbox-referral"
+            className="bb-checkout-input"
+            type="text"
+            placeholder="Enter your referral code"
+            value={referralCode}
+            disabled={Boolean(pendingCheckout)}
+            onChange={(event) => {
+              setReferralCode(event.target.value.toUpperCase());
+              setAppliedCode("");
+              setQuote(null);
+              setQuoteError("");
+            }}
+          />
+          <div className="bb-call-actions" style={{ justifyContent: "flex-start" }}>
+            <button
+              type="button"
+              className="bb-checkout-secondary"
+              disabled={quoteLoading || Boolean(pendingCheckout)}
+              onClick={() => void loadQuote(referralCode)}
+            >
+              {quoteLoading ? "Checking..." : "Apply code"}
+            </button>
+            <span style={{ color: "#6b5e82", fontSize: "0.82rem" }}>
+              Enter an admin-issued code to get its discount.
+            </span>
+          </div>
+          {quoteError && <p className="bb-checkout-error">{quoteError}</p>}
+          {paymentMessage && <p className="bb-checkout-desc" role="status">{paymentMessage}</p>}
+          {pendingPaymentResponse && (
+            <button
+              type="button"
+              className="bb-checkout-secondary"
+              disabled={verifyingPayment}
+              onClick={retryPaymentVerification}
+            >
+              {verifyingPayment ? "Verifying..." : "Retry payment verification"}
+            </button>
+          )}
+
+          <div className="bb-call-actions" style={{ marginTop: 22 }}>
+            <button
+              type="button"
+              className="bb-call-action"
+              disabled={requestingCall || checkoutModalOpen || verifyingPayment || Boolean(pendingPaymentResponse) || quoteLoading || !quote}
+              onClick={() => void startRazorpayPayment()}
+            >
+              {requestingCall
+                ? "Opening Razorpay..."
+                : checkoutModalOpen
+                ? "Complete payment in Razorpay..."
+                : Number(quote?.payableInr || 0) === 0
+                ? "Start free session"
+                : `Pay ₹${Number(quote?.payableInr || 0).toFixed(2)} with Razorpay`}
+            </button>
+            <button
+              type="button"
+              className="bb-checkout-secondary"
+              onClick={() => setCheckoutOpen(false)}
+            >
+              Back
+            </button>
+          </div>
+          <p className="bb-call-note">Your call is audio-only and may last up to 30 minutes.</p>
+        </section>
+      ) : (
       <section className="bb-call-stage" aria-live="polite">
         <div className={`bb-call-visual ${voiceState}`} aria-hidden="true">
           <div className="bb-call-ripple" />
@@ -435,6 +685,7 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
 
           {!inCall && <p className="bb-call-note">Your call is audio-only and may last up to 30 minutes.</p>}
       </section>
+      )}
     </div>
   );
 }
