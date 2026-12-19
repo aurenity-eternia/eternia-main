@@ -23,8 +23,165 @@ function getSupportedAudioType() {
   return AUDIO_TYPES.find((type) => MediaRecorder.isTypeSupported(type)) ?? "";
 }
 
+function MizuLiveAvatar({ state, mouthOpen, blinking }) {
+  const isSpeaking = state === "speaking";
+  const isThinking = state === "thinking";
+  const isListening = state === "listening";
+
+  const clampedOpen = isSpeaking ? Math.max(0.12, Math.min(1, mouthOpen)) : 0;
+  const mouthRx = 5.5 + clampedOpen * 3.5;
+  const mouthRy = 1.2 + clampedOpen * 6.8;
+  const jawOffset = clampedOpen * 2.2;
+
+  return (
+    <div className={`mizu-svg-wrap ${state}`} aria-hidden="true">
+      <svg viewBox="0 0 200 200" className="mizu-svg-avatar">
+        <defs>
+          <radialGradient id="mizuBgGrad" cx="50%" cy="35%" r="65%">
+            <stop offset="0%" stopColor="#fff5fa" />
+            <stop offset="65%" stopColor="#f5ebff" />
+            <stop offset="100%" stopColor="#e8d8ff" />
+          </radialGradient>
+          <linearGradient id="mizuHairGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#3b1d5e" />
+            <stop offset="100%" stopColor="#1c0d36" />
+          </linearGradient>
+          <linearGradient id="mizuTopGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#f472b6" />
+            <stop offset="100%" stopColor="#8b5cf6" />
+          </linearGradient>
+        </defs>
+
+        {/* Soft circular backdrop */}
+        <circle cx="100" cy="100" r="94" fill="url(#mizuBgGrad)" />
+
+        {/* Back hair */}
+        <path
+          d="M46 112 C44 58, 66 30, 100 30 C134 30, 156 58, 154 112 C156 142, 146 164, 134 174 L66 174 C54 164, 44 142, 46 112 Z"
+          fill="url(#mizuHairGrad)"
+        />
+
+        {/* Shoulders / minimal top */}
+        <path
+          d="M44 192 C48 160, 70 148, 100 148 C130 148, 152 160, 156 192 Z"
+          fill="url(#mizuTopGrad)"
+        />
+
+        {/* Neck */}
+        <rect x="88" y="130" width="24" height="28" rx="11" fill="#fde2d8" />
+
+        {/* Head group (subtle lip-sync jaw bob) */}
+        <g transform={`translate(0, ${jawOffset * 0.45})`}>
+          {/* Ears */}
+          <ellipse cx="58" cy="102" rx="6.5" ry="10.5" fill="#fbd7cb" />
+          <ellipse cx="142" cy="102" rx="6.5" ry="10.5" fill="#fbd7cb" />
+
+          {/* Face */}
+          <path
+            d="M62 84 C62 55, 78 44, 100 44 C122 44, 138 55, 138 84 C138 118, 121 139, 100 139 C79 139, 62 118, 62 84 Z"
+            fill="#ffe7df"
+          />
+
+          {/* Blush */}
+          <ellipse cx="75" cy="109" rx="8.5" ry="4.5" fill="#fb7185" opacity="0.28" />
+          <ellipse cx="125" cy="109" rx="8.5" ry="4.5" fill="#fb7185" opacity="0.28" />
+
+          {/* Brows */}
+          <path
+            d={isThinking ? "M72 82 Q82 76 91 81" : "M72 81 Q82 77 91 81"}
+            fill="none"
+            stroke="#2a1444"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+          />
+          <path
+            d={isThinking ? "M109 80 Q119 73 128 80" : "M109 81 Q118 77 128 81"}
+            fill="none"
+            stroke="#2a1444"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+          />
+
+          {/* Eyes */}
+          {blinking ? (
+            <>
+              <path
+                d="M73 95 Q82 99 91 95"
+                fill="none"
+                stroke="#24103a"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+              />
+              <path
+                d="M109 95 Q118 99 127 95"
+                fill="none"
+                stroke="#24103a"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+              />
+            </>
+          ) : (
+            <>
+              <ellipse cx="82" cy="95" rx="6.5" ry="7.8" fill="#24103a" />
+              <circle cx="84.3" cy="92.2" r="2.5" fill="#ffffff" />
+              <ellipse cx="118" cy="95" rx="6.5" ry="7.8" fill="#24103a" />
+              <circle cx="120.3" cy="92.2" r="2.5" fill="#ffffff" />
+            </>
+          )}
+
+          {/* Nose */}
+          <path
+            d="M100 102 L98.5 109 L102 110.5"
+            fill="none"
+            stroke="#d89d92"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+
+          {/* Live Lip-Sync Mouth */}
+          {clampedOpen > 0.16 ? (
+            <g transform="translate(100, 121)">
+              <ellipse cx="0" cy="0" rx={mouthRx} ry={mouthRy} fill="#be185d" />
+              <ellipse
+                cx="0"
+                cy={mouthRy * 0.35}
+                rx={Math.max(2, mouthRx * 0.62)}
+                ry={Math.max(0.8, mouthRy * 0.42)}
+                fill="#fda4af"
+              />
+            </g>
+          ) : (
+            <path
+              d={
+                isListening
+                  ? "M92 121 Q100 126 108 121"
+                  : "M93 121 Q100 125 107 121"
+              }
+              fill="none"
+              stroke="#be185d"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+            />
+          )}
+
+          {/* Front bangs & hair ribbon */}
+          <path
+            d="M58 92 C60 54, 80 38, 102 38 C126 38, 142 56, 142 92 C134 73, 123 65, 112 64 L104 84 L96 64 C82 66, 70 76, 58 92 Z"
+            fill="url(#mizuHairGrad)"
+          />
+          <circle cx="128" cy="54" r="6" fill="#f472b6" />
+          <path d="M128 54 L139 48 L137 60 Z" fill="#ec4899" />
+        </g>
+      </svg>
+    </div>
+  );
+}
+
 export default function MizuTab({ user }) {
   const [saaraState, setSaaraState] = useState("idle"); // idle | listening | thinking | speaking
+  const [mouthOpen, setMouthOpen] = useState(0); // 0..1 live lip-sync level
+  const [blinking, setBlinking] = useState(false);
   const [conversationId, setConversationId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [showTranscript, setShowTranscript] = useState(false);
@@ -56,8 +213,10 @@ export default function MizuTab({ user }) {
   const bargeInCandidateRef = useRef(false);
   const discardRecordingRef = useRef(false);
 
-  // Progressive Web Audio playback refs
+  // Progressive Web Audio playback & lip-sync refs
   const playbackContextRef = useRef(null);
+  const playbackAnalyserRef = useRef(null);
+  const lipSyncFrameRef = useRef(null);
   const playbackSourcesRef = useRef(new Set());
   const playbackNextTimeRef = useRef(0);
   const playbackPendingRef = useRef(0);
@@ -67,13 +226,83 @@ export default function MizuTab({ user }) {
   const interruptingRef = useRef(false);
   const playbackGenerationRef = useRef(0);
 
-  // WebSocket ref
+  // WebSocket & single-flight guards
   const socketRef = useRef(null);
+  const socketPromiseRef = useRef(null);
+  const initPromiseRef = useRef(null);
   const bottomRef = useRef(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, showTranscript]);
+
+  // Natural periodic blink
+  useEffect(() => {
+    let blinkTimeout;
+    let resetTimeout;
+
+    const scheduleBlink = () => {
+      const delay = 2600 + Math.random() * 2400;
+      blinkTimeout = setTimeout(() => {
+        if (!mountedRef.current) return;
+        setBlinking(true);
+        resetTimeout = setTimeout(() => {
+          if (mountedRef.current) setBlinking(false);
+          scheduleBlink();
+        }, 140);
+      }, delay);
+    };
+
+    scheduleBlink();
+    return () => {
+      clearTimeout(blinkTimeout);
+      clearTimeout(resetTimeout);
+    };
+  }, []);
+
+  // Audio-driven live lip sync while speaking
+  useEffect(() => {
+    if (saaraState !== "speaking") {
+      if (lipSyncFrameRef.current !== null) {
+        cancelAnimationFrame(lipSyncFrameRef.current);
+        lipSyncFrameRef.current = null;
+      }
+      setMouthOpen(0);
+      return;
+    }
+
+    const analyser = playbackAnalyserRef.current;
+    const data = analyser ? new Uint8Array(analyser.frequencyBinCount) : null;
+    let smoothed = 0;
+
+    const tick = (now) => {
+      if (!mountedRef.current || saaraState !== "speaking") return;
+
+      let target = 0;
+      if (analyser && data) {
+        analyser.getByteFrequencyData(data);
+        const limit = Math.min(data.length, 28);
+        let sum = 0;
+        for (let i = 2; i < limit; i++) sum += data[i];
+        const avg = sum / Math.max(1, limit - 2) / 255;
+        target = Math.min(1, Math.max(0, (avg - 0.08) * 2.4));
+      } else {
+        target = 0.35 + 0.35 * Math.abs(Math.sin(now * 0.014));
+      }
+
+      smoothed += (target - smoothed) * 0.35;
+      setMouthOpen(smoothed);
+      lipSyncFrameRef.current = requestAnimationFrame(tick);
+    };
+
+    lipSyncFrameRef.current = requestAnimationFrame(tick);
+    return () => {
+      if (lipSyncFrameRef.current !== null) {
+        cancelAnimationFrame(lipSyncFrameRef.current);
+        lipSyncFrameRef.current = null;
+      }
+    };
+  }, [saaraState]);
 
   const releaseMicrophone = useCallback(() => {
     if (monitorFrameRef.current !== null) {
@@ -106,114 +335,146 @@ export default function MizuTab({ user }) {
     setIsSessionActive(false);
   }, []);
 
-  const stopVoiceSession = useCallback((message = "") => {
-    sessionActiveRef.current = false;
-    busyRef.current = false;
-    playbackActiveRef.current = false;
-    interruptingRef.current = false;
-    playbackGenerationRef.current += 1;
+  const stopVoiceSession = useCallback(
+    (message = "") => {
+      sessionActiveRef.current = false;
+      busyRef.current = false;
+      playbackActiveRef.current = false;
+      interruptingRef.current = false;
+      playbackGenerationRef.current += 1;
+      socketPromiseRef.current = null;
 
-    releaseMicrophone();
+      if (lipSyncFrameRef.current !== null) {
+        cancelAnimationFrame(lipSyncFrameRef.current);
+        lipSyncFrameRef.current = null;
+      }
 
-    if (socketRef.current) {
-      try {
-        if (socketRef.current.readyState === WebSocket.OPEN) {
-          socketRef.current.send(JSON.stringify({ type: "close" }));
+      releaseMicrophone();
+
+      if (socketRef.current) {
+        const socket = socketRef.current;
+        socketRef.current = null;
+        socket.onopen = null;
+        socket.onerror = null;
+        socket.onmessage = null;
+        socket.onclose = null;
+        try {
+          if (socket.readyState === WebSocket.OPEN) {
+            socket.send(JSON.stringify({ type: "close" }));
+          }
+        } catch {
+          // The socket may have disconnected during cleanup.
         }
-      } catch {
-        // The socket may have disconnected during cleanup.
+        try {
+          socket.close();
+        } catch {
+          // Ignore close errors.
+        }
       }
-      socketRef.current.close();
-      socketRef.current = null;
-    }
 
-    playbackSourcesRef.current.forEach((source) => {
-      try {
-        source.stop();
-      } catch {
-        // The source may already have stopped.
+      playbackSourcesRef.current.forEach((source) => {
+        try {
+          source.stop();
+        } catch {
+          // The source may already have stopped.
+        }
+      });
+      playbackSourcesRef.current.clear();
+      playbackPendingRef.current = 0;
+      playbackDecodingRef.current = 0;
+      playbackStreamCompleteRef.current = false;
+      playbackNextTimeRef.current = 0;
+      playbackAnalyserRef.current = null;
+
+      if (playbackContextRef.current) {
+        void playbackContextRef.current.close().catch(() => {});
+        playbackContextRef.current = null;
       }
-    });
-    playbackSourcesRef.current.clear();
-    playbackPendingRef.current = 0;
-    playbackDecodingRef.current = 0;
-    playbackStreamCompleteRef.current = false;
-    playbackNextTimeRef.current = 0;
 
-    if (playbackContextRef.current) {
-      void playbackContextRef.current.close().catch(() => {});
-      playbackContextRef.current = null;
-    }
+      setMouthOpen(0);
+      setSaaraState("idle");
+      if (message) setError(message);
+    },
+    [releaseMicrophone]
+  );
 
-    setSaaraState("idle");
-    if (message) setError(message);
-  }, [releaseMicrophone]);
-
-  // Initialize the user's Saara conversation, quota, history, and consent.
+  // Initialize the user's Saara conversation, quota, history, and consent (deduped for StrictMode).
   useEffect(() => {
     mountedRef.current = true;
 
     async function initSaara() {
-      try {
-        setIsInitializing(true);
-        setError("");
-
-        const convRes = await api("/user/saara/conversation", { method: "POST" });
-        const [usageRes, historyRes, consentRes] = await Promise.all([
-          api("/user/saara/daily-usage").catch((err) => {
-            if (mountedRef.current) {
-              setError(err.message || "Unable to load Mizu daily usage.");
-            }
-            return null;
-          }),
-          api("/user/saara/history").catch((err) => {
-            if (mountedRef.current) {
-              setError(err.message || "Unable to load Mizu conversation history.");
-            }
-            return { messages: [] };
-          }),
-          api("/user/saara/memory-consent").catch((err) => {
-            if (mountedRef.current) {
-              setError(err.message || "Unable to load Mizu memory preferences.");
-            }
-            return null;
-          }),
-        ]);
-
-        if (!mountedRef.current) return;
-
-        if (convRes?.id) {
-          setConversationId(convRes.id);
-          conversationIdRef.current = convRes.id;
-        }
-
-        if (usageRes) {
-          setRemainingSeconds(usageRes.remaining_seconds ?? null);
-          if (usageRes.is_limit_reached || usageRes.remaining_seconds === 0) {
-            setIsSessionExpired(true);
-          }
-        }
-
-        if (Array.isArray(historyRes?.messages) && historyRes.messages.length > 0) {
-          setMessages(
-            historyRes.messages.map((m) => ({
-              id: m.id,
-              role: m.role,
-              text: m.content,
-            }))
-          );
-        }
-
-        if (consentRes && consentRes.decided === false) {
-          setShowMemoryConsent(true);
-        }
-      } catch (err) {
-        if (mountedRef.current) {
-          setError(err.message || "Unable to initialize Mizu.");
-        }
-      } finally {
-        if (mountedRef.current) setIsInitializing(false);
+      if (initPromiseRef.current) {
+        return initPromiseRef.current;
       }
+
+      const task = (async () => {
+        try {
+          if (mountedRef.current) {
+            setIsInitializing(true);
+            setError("");
+          }
+
+          const convRes = await api("/user/saara/conversation", { method: "POST" });
+          const [usageRes, historyRes, consentRes] = await Promise.all([
+            api("/user/saara/daily-usage").catch((err) => {
+              if (mountedRef.current) {
+                setError(err.message || "Unable to load Mizu daily usage.");
+              }
+              return null;
+            }),
+            api("/user/saara/history").catch((err) => {
+              if (mountedRef.current) {
+                setError(err.message || "Unable to load Mizu conversation history.");
+              }
+              return { messages: [] };
+            }),
+            api("/user/saara/memory-consent").catch((err) => {
+              if (mountedRef.current) {
+                setError(err.message || "Unable to load Mizu memory preferences.");
+              }
+              return null;
+            }),
+          ]);
+
+          if (!mountedRef.current) return;
+
+          if (convRes?.id) {
+            setConversationId(convRes.id);
+            conversationIdRef.current = convRes.id;
+          }
+
+          if (usageRes) {
+            setRemainingSeconds(usageRes.remaining_seconds ?? null);
+            if (usageRes.is_limit_reached || usageRes.remaining_seconds === 0) {
+              setIsSessionExpired(true);
+            }
+          }
+
+          if (Array.isArray(historyRes?.messages) && historyRes.messages.length > 0) {
+            setMessages(
+              historyRes.messages.map((m) => ({
+                id: m.id,
+                role: m.role,
+                text: m.content,
+              }))
+            );
+          }
+
+          if (consentRes && consentRes.decided === false) {
+            setShowMemoryConsent(true);
+          }
+        } catch (err) {
+          if (mountedRef.current) {
+            setError(err.message || "Unable to initialize Mizu.");
+          }
+        } finally {
+          initPromiseRef.current = null;
+          if (mountedRef.current) setIsInitializing(false);
+        }
+      })();
+
+      initPromiseRef.current = task;
+      return task;
     }
 
     void initSaara();
@@ -253,6 +514,7 @@ export default function MizuTab({ user }) {
     }
 
     busyRef.current = false;
+    setMouthOpen(0);
     setSaaraState("listening");
   }
 
@@ -268,6 +530,7 @@ export default function MizuTab({ user }) {
 
     busyRef.current = false;
     playbackActiveRef.current = false;
+    setMouthOpen(0);
     setSaaraState("listening");
   }
 
@@ -290,6 +553,14 @@ export default function MizuTab({ user }) {
         await context.resume();
       }
 
+      if (!playbackAnalyserRef.current) {
+        const analyser = context.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.65;
+        analyser.connect(context.destination);
+        playbackAnalyserRef.current = analyser;
+      }
+
       const decoded = await context.decodeAudioData(audioBufferData.slice(0));
 
       if (
@@ -303,7 +574,7 @@ export default function MizuTab({ user }) {
 
       const source = context.createBufferSource();
       source.buffer = decoded;
-      source.connect(context.destination);
+      source.connect(playbackAnalyserRef.current);
 
       const startAt = Math.max(context.currentTime + 0.01, playbackNextTimeRef.current);
       playbackNextTimeRef.current = startAt + decoded.duration;
@@ -329,116 +600,135 @@ export default function MizuTab({ user }) {
     }
   }
 
-  // Open & authenticate single-use WebSocket with Saara Python server
+  // Open & authenticate single-use WebSocket with single-flight guard
   async function ensureLiveSocket() {
     if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
       return socketRef.current;
     }
+    if (socketPromiseRef.current) {
+      return socketPromiseRef.current;
+    }
 
-    const { ticket, wsUrl } = await api("/user/saara/ticket", {
-      method: "POST",
-      body: JSON.stringify({ conversationId: conversationIdRef.current }),
-    });
+    const connectTask = (async () => {
+      const { ticket, wsUrl } = await api("/user/saara/ticket", {
+        method: "POST",
+        body: JSON.stringify({ conversationId: conversationIdRef.current }),
+      });
 
-    const socket = new WebSocket(wsUrl);
-    socket.binaryType = "arraybuffer";
-    socketRef.current = socket;
+      const socket = new WebSocket(wsUrl);
+      socket.binaryType = "arraybuffer";
 
-    await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("Mizu connection timed out.")), 10000);
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(
+          () => reject(new Error("Mizu connection timed out.")),
+          10000
+        );
 
-      socket.onopen = () => {
-        socket.send(JSON.stringify({ type: "authenticate", ticket }));
-      };
+        socket.onopen = () => {
+          socket.send(JSON.stringify({ type: "authenticate", ticket }));
+        };
 
-      socket.onerror = () => {
-        clearTimeout(timer);
-        reject(new Error("WebSocket connection to Mizu failed."));
-      };
-
-      socket.onmessage = (event) => {
-        if (event.data instanceof ArrayBuffer) {
-          void playWebSocketAudio(event.data);
-          return;
-        }
-
-        let msg;
-        try {
-          msg = JSON.parse(event.data);
-        } catch {
-          return;
-        }
-
-        if (msg.type === "session_ready") {
+        socket.onerror = () => {
           clearTimeout(timer);
-          if (typeof msg.remaining_seconds === "number") {
-            setRemainingSeconds(msg.remaining_seconds);
-            setIsSessionExpired(msg.remaining_seconds <= 0);
+          reject(new Error("WebSocket connection to Mizu failed."));
+        };
+
+        socket.onmessage = (event) => {
+          if (event.data instanceof ArrayBuffer) {
+            void playWebSocketAudio(event.data);
+            return;
           }
-          resolve();
-          return;
-        }
 
-        if (msg.type === "interrupted" || msg.type === "interrupt_acknowledged") {
-          interruptingRef.current = false;
-          return;
-        }
+          let msg;
+          try {
+            msg = JSON.parse(event.data);
+          } catch {
+            return;
+          }
 
-        if (msg.type === "transcript" && msg.text) {
-          setMessages((prev) => [
-            ...prev,
-            { id: `u-${Date.now()}`, role: "user", text: msg.text },
-          ]);
-          return;
-        }
-
-        if (msg.type === "response" && msg.text) {
-          setMessages((prev) => [
-            ...prev,
-            { id: `a-${Date.now()}`, role: "assistant", text: msg.text },
-          ]);
-          return;
-        }
-
-        if (msg.type === "turn_complete") {
-          if (typeof msg.remaining_seconds === "number") {
-            setRemainingSeconds(msg.remaining_seconds);
-            if (msg.remaining_seconds === 0) {
-              setIsSessionExpired(true);
-              stopVoiceSession(DAILY_LIMIT_MSG);
-              return;
+          if (msg.type === "session_ready") {
+            clearTimeout(timer);
+            socketRef.current = socket;
+            if (typeof msg.remaining_seconds === "number") {
+              setRemainingSeconds(msg.remaining_seconds);
+              setIsSessionExpired(msg.remaining_seconds <= 0);
             }
+            resolve();
+            return;
           }
-          playbackStreamCompleteRef.current = true;
-          finishProgressivePlayback();
-          return;
-        }
 
-        if (msg.type === "session_expired") {
-          setIsSessionExpired(true);
-          stopVoiceSession(msg.detail || DAILY_LIMIT_MSG);
-          return;
-        }
+          if (msg.type === "interrupted" || msg.type === "interrupt_acknowledged") {
+            interruptingRef.current = false;
+            return;
+          }
 
-        if (msg.type === "error") {
-          playbackStreamCompleteRef.current = true;
-          setError(msg.detail || "Mizu could not process your voice.");
-          finishProgressivePlayback();
-        }
-      };
+          if (msg.type === "transcript" && msg.text) {
+            setMessages((prev) => [
+              ...prev,
+              { id: `u-${Date.now()}-${prev.length}`, role: "user", text: msg.text },
+            ]);
+            return;
+          }
 
-      socket.onclose = () => {
-        socketRef.current = null;
-        interruptingRef.current = false;
-        if (mountedRef.current && sessionActiveRef.current && busyRef.current) {
-          playbackStreamCompleteRef.current = true;
-          setError("Mizu's live connection closed. Please speak again.");
-          finishProgressivePlayback();
-        }
-      };
-    });
+          if (msg.type === "response" && msg.text) {
+            setMessages((prev) => [
+              ...prev,
+              { id: `a-${Date.now()}-${prev.length}`, role: "assistant", text: msg.text },
+            ]);
+            return;
+          }
 
-    return socket;
+          if (msg.type === "turn_complete") {
+            if (typeof msg.remaining_seconds === "number") {
+              setRemainingSeconds(msg.remaining_seconds);
+              if (msg.remaining_seconds === 0) {
+                setIsSessionExpired(true);
+                stopVoiceSession(DAILY_LIMIT_MSG);
+                return;
+              }
+            }
+            playbackStreamCompleteRef.current = true;
+            finishProgressivePlayback();
+            return;
+          }
+
+          if (msg.type === "session_expired") {
+            setIsSessionExpired(true);
+            stopVoiceSession(msg.detail || DAILY_LIMIT_MSG);
+            return;
+          }
+
+          if (msg.type === "error") {
+            playbackStreamCompleteRef.current = true;
+            setError(msg.detail || "Mizu could not process your voice.");
+            finishProgressivePlayback();
+          }
+        };
+
+        socket.onclose = () => {
+          if (socketRef.current === socket) {
+            socketRef.current = null;
+          }
+          interruptingRef.current = false;
+          if (mountedRef.current && sessionActiveRef.current && busyRef.current) {
+            playbackStreamCompleteRef.current = true;
+            setError("Mizu's live connection closed. Please speak again.");
+            finishProgressivePlayback();
+          }
+        };
+      });
+
+      return socket;
+    })();
+
+    socketPromiseRef.current = connectTask;
+    try {
+      return await connectTask;
+    } finally {
+      if (socketPromiseRef.current === connectTask) {
+        socketPromiseRef.current = null;
+      }
+    }
   }
 
   async function submitVoiceTurn(audioBlob, mimeType) {
@@ -701,7 +991,6 @@ export default function MizuTab({ user }) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       const audioContext = new AudioCtx();
       audioContextRef.current = audioContext;
-      playbackContextRef.current = audioContext;
 
       if (audioContext.state === "suspended") await audioContext.resume();
 
@@ -750,160 +1039,196 @@ export default function MizuTab({ user }) {
   const remainingMins =
     remainingSeconds !== null ? Math.floor(remainingSeconds / 60) : null;
 
+  const waveLevels =
+    saaraState === "speaking"
+      ? [0.45, 0.85, 1, 0.7, 0.95, 0.6, 0.4]
+      : saaraState === "listening"
+      ? [0.3, 0.55, 0.4, 0.7, 0.45, 0.6, 0.3]
+      : saaraState === "thinking"
+      ? [0.25, 0.45, 0.65, 0.45, 0.65, 0.45, 0.25]
+      : [0.2, 0.3, 0.25, 0.35, 0.25, 0.3, 0.2];
+
   return (
-    <div className="usr-section">
+    <div className="usr-section mizu-compact-wrap">
       <style>{`
-        .saara-etn-stage {
-          background: radial-gradient(circle at 50% 35%, #ffffff 0%, #f6f1ff 68%, #ede3ff 100%);
+        .mizu-compact-wrap {
+          max-width: 680px;
+          margin: 0 auto;
+        }
+        .mizu-box {
+          background: radial-gradient(circle at 50% 0%, #ffffff 0%, #f6f1ff 68%, #ede3ff 100%);
           border: 1px solid #e3d6f7;
-          border-radius: 28px;
-          padding: 32px 24px 28px;
+          border-radius: 24px;
+          padding: 18px 22px 22px;
           display: flex;
           flex-direction: column;
           align-items: center;
           text-align: center;
-          box-shadow: 0 20px 50px rgba(36, 7, 77, 0.08);
-          position: relative;
+          box-shadow: 0 14px 36px rgba(36, 7, 77, 0.08);
         }
-        .saara-voice-visual {
-          width: min(62vw, 260px);
+        .mizu-box-top {
+          width: 100%;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 12px;
+          padding-bottom: 12px;
+          margin-bottom: 12px;
+          border-bottom: 1px solid rgba(139, 92, 246, 0.14);
+          text-align: left;
+        }
+        .mizu-box-meta {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+        .mizu-svg-wrap {
+          width: 132px;
           aspect-ratio: 1;
-          display: grid;
-          place-items: center;
-          position: relative;
-          margin: 0.5rem auto 1.4rem;
-          isolation: isolate;
-        }
-        .saara-voice-orb {
-          width: 56%;
-          aspect-ratio: 1;
           border-radius: 50%;
-          position: relative;
-          background: radial-gradient(circle at 34% 28%, #ffffff 0%, #f3edff 9%, #c4b5fd 30%, #8b5cf6 54%, #5b21b6 78%, #2e1065 100%);
-          box-shadow: 0 0 32px rgba(124, 58, 237, .28), 0 0 72px rgba(91, 33, 182, .16), inset -15px -18px 30px rgba(46, 16, 101, .24), inset 10px 12px 24px rgba(255,255,255,.72);
-          transition: transform .35s ease, filter .35s ease;
-          animation: saara-orb-float 5s ease-in-out infinite;
+          padding: 4px;
+          margin: 2px auto 10px;
+          background: linear-gradient(145deg, rgba(244, 114, 182, 0.55), rgba(139, 92, 246, 0.45));
+          box-shadow: 0 10px 24px rgba(91, 33, 182, 0.14);
+          transition: transform 0.2s ease, box-shadow 0.2s ease;
+          animation: mizu-float 3.8s ease-in-out infinite;
         }
-        .saara-voice-orb::before, .saara-voice-orb::after {
-          content: "";
-          position: absolute;
-          inset: -17%;
+        .mizu-svg-wrap.listening {
+          box-shadow: 0 10px 26px rgba(139, 92, 246, 0.26);
+        }
+        .mizu-svg-wrap.thinking {
+          animation: mizu-think 1.5s ease-in-out infinite;
+        }
+        .mizu-svg-wrap.speaking {
+          transform: scale(1.03);
+          box-shadow: 0 12px 28px rgba(236, 72, 153, 0.3);
+          animation: none;
+        }
+        .mizu-svg-avatar {
+          width: 100%;
+          height: 100%;
           border-radius: 50%;
-          border: 1.5px solid rgba(124, 58, 237, .28);
-          transform: rotateX(68deg) rotateZ(-22deg);
-          animation: saara-orb-ring 9s linear infinite;
+          display: block;
+          overflow: hidden;
         }
-        .saara-voice-orb::after {
-          inset: -29%;
-          border-color: rgba(91, 33, 182, .18);
-          transform: rotateX(68deg) rotateZ(38deg);
-          animation-duration: 13s;
-          animation-direction: reverse;
+        .mizu-wave-box {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 4px;
+          height: 28px;
+          padding: 0 14px;
+          border-radius: 999px;
+          background: rgba(255, 255, 255, 0.72);
+          border: 1px solid #e3d6f7;
+          margin: 6px 0 14px;
         }
-        .saara-voice-visual.listening .saara-voice-orb { transform: scale(1.06); filter: saturate(1.14); }
-        .saara-voice-visual.thinking .saara-voice-orb { animation-duration: 1.8s; filter: brightness(1.05) saturate(1.18); }
-        .saara-voice-visual.speaking .saara-voice-orb { animation-duration: 1.1s; transform: scale(1.11); filter: brightness(1.1) saturate(1.24); }
-        .saara-voice-orb-core {
-          position: absolute;
-          inset: 19%;
-          border-radius: 50%;
-          background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.92), rgba(221,214,254,.34) 38%, rgba(124,58,237,.08) 72%);
-          filter: blur(2px);
+        .mizu-wave-bar {
+          width: 3.5px;
+          height: 18px;
+          border-radius: 999px;
+          background: linear-gradient(180deg, #ec4899 0%, #6d28d9 100%);
+          transform-origin: center;
+          transition: transform 90ms ease, opacity 200ms ease;
+          animation: mizu-wave-idle 2.4s ease-in-out infinite;
         }
-        .saara-voice-ripple {
-          position: absolute;
-          inset: 5%;
-          border-radius: 50%;
-          border: 1.5px solid rgba(124, 58, 237, .2);
-          animation: saara-ripple 3.2s ease-out infinite;
+        .mizu-wave-box.listening .mizu-wave-bar {
+          animation: mizu-wave-listen 1.1s ease-in-out infinite;
         }
-        .saara-voice-visual.speaking .saara-voice-ripple,
-        .saara-voice-visual.listening .saara-voice-ripple { animation-duration: 1.5s; }
-        .saara-voice-ripple:nth-child(2) { animation-delay: 1.6s; }
-        @keyframes saara-orb-float { 0%,100% { translate: 0 0; } 50% { translate: 0 -9px; } }
-        @keyframes saara-orb-ring { to { rotate: 360deg; } }
-        @keyframes saara-ripple { 0% { transform: scale(.72); opacity: .68; } 100% { transform: scale(1.45); opacity: 0; } }
-
+        .mizu-wave-box.thinking .mizu-wave-bar {
+          animation: mizu-wave-think 0.9s ease-in-out infinite;
+        }
+        .mizu-wave-box.speaking .mizu-wave-bar {
+          animation: none;
+        }
+        @keyframes mizu-float {
+          0%, 100% { transform: translateY(0px); }
+          50% { transform: translateY(-3px); }
+        }
+        @keyframes mizu-think {
+          0%, 100% { transform: scale(1); }
+          50% { transform: scale(1.025); }
+        }
+        @keyframes mizu-wave-idle {
+          0%, 100% { transform: scaleY(0.28); opacity: 0.45; }
+          50% { transform: scaleY(0.5); opacity: 0.7; }
+        }
+        @keyframes mizu-wave-listen {
+          0%, 100% { transform: scaleY(0.32); opacity: 0.7; }
+          50% { transform: scaleY(0.88); opacity: 1; }
+        }
+        @keyframes mizu-wave-think {
+          0%, 100% { transform: scaleY(0.3); opacity: 0.55; }
+          50% { transform: scaleY(0.75); opacity: 0.95; }
+        }
         @media (max-width: 600px) {
-          .saara-etn-stage {
-            padding: 22px 16px;
+          .mizu-box {
+            padding: 14px 14px 18px;
             border-radius: 20px;
           }
-          .saara-etn-stage h2 {
-            font-size: 1.45rem !important;
+          .mizu-box-top {
+            flex-direction: column;
+            align-items: flex-start;
           }
-          .saara-etn-stage button {
-            width: 100%;
-            max-width: 280px;
+          .mizu-svg-wrap {
+            width: 116px;
           }
         }
       `}</style>
 
-      {/* Top Bar */}
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginBottom: "1rem",
-          flexWrap: "wrap",
-          gap: "12px",
-        }}
-      >
-        <div>
-          <div className="usr-kicker">YOUR AI COMPANION</div>
-          <h1 style={{ margin: "2px 0", fontSize: "clamp(1.55rem, 4.2vw, 1.9rem)", color: "#160c28" }}>
-            Mizu
-          </h1>
-        </div>
+      <div className="mizu-box">
+        <div className="mizu-box-top">
+          <div>
+            <div className="usr-kicker">YOUR AI COMPANION</div>
+            <h1 style={{ margin: 0, fontSize: "1.45rem", color: "#160c28", lineHeight: 1.15 }}>
+              Mizu
+            </h1>
+          </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-          <button
-            type="button"
-            onClick={() => setShowTranscript((prev) => !prev)}
-            style={{
-              padding: "7px 14px",
-              borderRadius: "999px",
-              background: showTranscript ? "#24074d" : "#ffffff",
-              color: showTranscript ? "#ffffff" : "#24074d",
-              border: "1px solid #dfd3f5",
-              fontSize: "0.8rem",
-              fontWeight: 700,
-              cursor: "pointer",
-            }}
-          >
-            {showTranscript ? "Hide History" : `History (${messages.length})`}
-          </button>
-
-          {remainingMins !== null && (
-            <span
+          <div className="mizu-box-meta">
+            <button
+              type="button"
+              onClick={() => setShowTranscript((prev) => !prev)}
               style={{
-                padding: "7px 14px",
+                padding: "6px 12px",
                 borderRadius: "999px",
-                background: "#ffffff",
-                border: "1px solid #e3d6f7",
-                fontSize: "0.8rem",
+                background: showTranscript ? "#24074d" : "#ffffff",
+                color: showTranscript ? "#ffffff" : "#24074d",
+                border: "1px solid #dfd3f5",
+                fontSize: "0.78rem",
                 fontWeight: 700,
-                color: "#24074d",
+                cursor: "pointer",
               }}
             >
-              {remainingMins} mins left today
-            </span>
-          )}
-        </div>
-      </div>
+              {showTranscript ? "Hide History" : `History (${messages.length})`}
+            </button>
 
-      {/* Main Orb Stage */}
-      <div className="saara-etn-stage">
-        <div className={`saara-voice-visual ${saaraState}`} aria-hidden="true">
-          <div className="saara-voice-ripple" />
-          <div className="saara-voice-ripple" />
-          <div className="saara-voice-orb">
-            <div className="saara-voice-orb-core" />
+            {remainingMins !== null && (
+              <span
+                style={{
+                  padding: "6px 12px",
+                  borderRadius: "999px",
+                  background: "#ffffff",
+                  border: "1px solid #e3d6f7",
+                  fontSize: "0.78rem",
+                  fontWeight: 700,
+                  color: "#24074d",
+                }}
+              >
+                {remainingMins} mins left
+              </span>
+            )}
           </div>
         </div>
 
-        <h2 style={{ margin: "0 0 6px", fontSize: "1.75rem", color: "#160c28" }}>
+        <MizuLiveAvatar
+          state={saaraState}
+          mouthOpen={mouthOpen}
+          blinking={blinking}
+        />
+
+        <h2 style={{ margin: "0 0 6px", fontSize: "1.45rem", color: "#160c28" }}>
           I’m Mizu.
         </h2>
 
@@ -911,22 +1236,22 @@ export default function MizuTab({ user }) {
           style={{
             display: "inline-flex",
             alignItems: "center",
-            gap: "8px",
-            padding: "5px 14px",
+            gap: "7px",
+            padding: "4px 12px",
             borderRadius: "999px",
             background: isSessionActive ? "#ede9fe" : "#f3f4f6",
             color: isSessionActive ? "#5b21b6" : "#4b5563",
-            fontSize: "0.82rem",
+            fontSize: "0.8rem",
             fontWeight: 700,
-            marginBottom: "10px",
+            marginBottom: "6px",
           }}
         >
           <span
             style={{
-              width: "8px",
-              height: "8px",
+              width: "7px",
+              height: "7px",
               borderRadius: "50%",
-              background: isSessionActive ? "#7c3aed" : "#9ca3af",
+              background: isSessionActive ? "#ec4899" : "#9ca3af",
             }}
           />
           <span>
@@ -938,13 +1263,34 @@ export default function MizuTab({ user }) {
           </span>
         </div>
 
+        <div className={`mizu-wave-box ${saaraState}`} aria-hidden="true">
+          {waveLevels.map((baseScale, idx) => {
+            const dynamicScale =
+              saaraState === "speaking"
+                ? Math.max(0.22, Math.min(1, baseScale * (0.35 + mouthOpen * 0.95)))
+                : undefined;
+            return (
+              <span
+                key={idx}
+                className="mizu-wave-bar"
+                style={{
+                  animationDelay: `${idx * 0.11}s`,
+                  ...(dynamicScale !== undefined
+                    ? { transform: `scaleY(${dynamicScale})`, opacity: 0.95 }
+                    : {}),
+                }}
+              />
+            );
+          })}
+        </div>
+
         <p
           style={{
-            maxWidth: "430px",
-            margin: "0 auto 22px",
+            maxWidth: "400px",
+            margin: "0 auto 14px",
             color: "#5b4d75",
-            fontSize: "0.94rem",
-            lineHeight: 1.5,
+            fontSize: "0.88rem",
+            lineHeight: 1.45,
           }}
         >
           {descriptionText}
@@ -955,7 +1301,9 @@ export default function MizuTab({ user }) {
           onClick={() => (isSessionActive ? stopVoiceSession() : void startVoiceSession())}
           disabled={isInitializing || !conversationId || isSessionExpired}
           style={{
-            padding: "14px 34px",
+            width: "100%",
+            maxWidth: "240px",
+            padding: "11px 24px",
             borderRadius: "999px",
             border: "none",
             background: isSessionActive
@@ -963,19 +1311,19 @@ export default function MizuTab({ user }) {
               : "linear-gradient(135deg, #24074d 0%, #5b21b6 100%)",
             color: "#ffffff",
             fontWeight: 700,
-            fontSize: "0.95rem",
+            fontSize: "0.92rem",
             cursor: isInitializing || !conversationId || isSessionExpired ? "not-allowed" : "pointer",
             opacity: isInitializing || !conversationId || isSessionExpired ? 0.6 : 1,
             boxShadow: isSessionActive
-              ? "0 10px 24px rgba(220, 38, 38, 0.25)"
-              : "0 12px 28px rgba(91, 33, 182, 0.28)",
+              ? "0 8px 20px rgba(220, 38, 38, 0.24)"
+              : "0 10px 24px rgba(91, 33, 182, 0.25)",
           }}
         >
           {isSessionActive ? "⏹ Stop Session" : "🎙️ Speak"}
         </button>
 
         {error && (
-          <p style={{ color: "#b91c1c", fontSize: "0.85rem", fontWeight: 600, marginTop: "14px" }}>
+          <p style={{ color: "#b91c1c", fontSize: "0.84rem", fontWeight: 600, marginTop: "10px" }}>
             {error}
           </p>
         )}
@@ -985,20 +1333,20 @@ export default function MizuTab({ user }) {
       {showTranscript && (
         <div
           style={{
-            marginTop: "16px",
+            marginTop: "12px",
             background: "#ffffff",
             border: "1px solid #e3d6f7",
-            borderRadius: "22px",
-            maxHeight: "280px",
+            borderRadius: "20px",
+            maxHeight: "260px",
             overflowY: "auto",
-            padding: "16px 20px",
+            padding: "14px 18px",
             display: "flex",
             flexDirection: "column",
             gap: "10px",
           }}
         >
           {messages.length === 0 ? (
-            <div style={{ textAlign: "center", color: "#6b5e82", fontSize: "0.86rem" }}>
+            <div style={{ textAlign: "center", color: "#6b5e82", fontSize: "0.85rem" }}>
               No messages yet. Click Speak and start talking naturally.
             </div>
           ) : (
@@ -1008,11 +1356,11 @@ export default function MizuTab({ user }) {
                 style={{
                   alignSelf: m.role === "user" ? "flex-end" : "flex-start",
                   maxWidth: "84%",
-                  padding: "10px 14px",
+                  padding: "9px 13px",
                   borderRadius: "14px",
                   background: m.role === "user" ? "#24074d" : "#f5effd",
                   color: m.role === "user" ? "#ffffff" : "#160c28",
-                  fontSize: "0.88rem",
+                  fontSize: "0.86rem",
                   lineHeight: 1.45,
                   wordBreak: "break-word",
                 }}
