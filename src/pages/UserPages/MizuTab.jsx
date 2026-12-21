@@ -10,6 +10,7 @@ const AUDIO_TYPES = [
 ];
 
 const MAX_AUDIO_SIZE_BYTES = 15 * 1024 * 1024;
+const LIVE_CONNECTION_TIMEOUT_MS = 30_000;
 const SPEECH_THRESHOLD = 0.025;
 const BARGE_IN_RMS_THRESHOLD = 0.04;
 const SPEECH_END_SILENCE_MS = 850;
@@ -21,6 +22,40 @@ const DAILY_LIMIT_MSG =
 function getSupportedAudioType() {
   if (typeof MediaRecorder === "undefined") return "";
   return AUDIO_TYPES.find((type) => MediaRecorder.isTypeSupported(type)) ?? "";
+}
+
+function collapseRepeatedWords(text) {
+  if (typeof text !== "string") return "";
+  const matches = [...text.matchAll(/[\w\u0900-\u0963\u0966-\u097F]+/gu)];
+  if (matches.length < 2) return text;
+
+  let output = "";
+  let cursor = 0;
+  let previousWord = null;
+  for (const match of matches) {
+    const word = match[0];
+    const separator = text.slice(cursor, match.index);
+    if (
+      previousWord === word.toLocaleLowerCase() &&
+      !/[^\s,;:!?]/u.test(separator)
+    ) {
+      cursor = match.index + word.length;
+      continue;
+    }
+    output += separator + word;
+    cursor = match.index + word.length;
+    previousWord = word.toLocaleLowerCase();
+  }
+  return output + text.slice(cursor);
+}
+
+function decodeBase64Audio(encodedAudio) {
+  const decoded = atob(encodedAudio);
+  const bytes = new Uint8Array(decoded.length);
+  for (let index = 0; index < decoded.length; index += 1) {
+    bytes[index] = decoded.charCodeAt(index);
+  }
+  return bytes.buffer;
 }
 
 function MizuLiveAvatar({ state, mouthOpen, blinking }) {
@@ -196,6 +231,7 @@ export default function MizuTab({ user }) {
   const sessionActiveRef = useRef(false);
   const busyRef = useRef(false);
   const conversationIdRef = useRef(null);
+  const activeTurnIdRef = useRef(0);
 
   // Mic & VAD refs
   const streamRef = useRef(null);
@@ -337,6 +373,7 @@ export default function MizuTab({ user }) {
 
   const stopVoiceSession = useCallback(
     (message = "") => {
+      activeTurnIdRef.current += 1;
       sessionActiveRef.current = false;
       busyRef.current = false;
       playbackActiveRef.current = false;
@@ -455,7 +492,7 @@ export default function MizuTab({ user }) {
               historyRes.messages.map((m) => ({
                 id: m.id,
                 role: m.role,
-                text: m.content,
+                text: collapseRepeatedWords(m.content),
               }))
             );
           }
@@ -486,6 +523,7 @@ export default function MizuTab({ user }) {
   }, [user?.id, stopVoiceSession]);
 
   function interruptAssistantPlayback() {
+    activeTurnIdRef.current += 1;
     if (!busyRef.current || !playbackActiveRef.current || interruptingRef.current) {
       return;
     }
@@ -508,7 +546,10 @@ export default function MizuTab({ user }) {
     playbackSourcesRef.current.clear();
 
     if (socketRef.current?.readyState === WebSocket.OPEN) {
-      socketRef.current.send(JSON.stringify({ type: "interrupt" }));
+      socketRef.current.send(JSON.stringify({
+        type: "interrupt",
+        turn_id: activeTurnIdRef.current,
+      }));
     } else {
       interruptingRef.current = false;
     }
@@ -534,8 +575,13 @@ export default function MizuTab({ user }) {
     setSaaraState("listening");
   }
 
-  async function playWebSocketAudio(audioBufferData) {
-    if (!mountedRef.current || !sessionActiveRef.current || interruptingRef.current) {
+  async function playWebSocketAudio(audioBufferData, turnId) {
+    if (
+      !mountedRef.current ||
+      !sessionActiveRef.current ||
+      interruptingRef.current ||
+      (turnId !== undefined && turnId !== activeTurnIdRef.current)
+    ) {
       return;
     }
 
@@ -567,7 +613,8 @@ export default function MizuTab({ user }) {
         !mountedRef.current ||
         !sessionActiveRef.current ||
         playbackGeneration !== playbackGenerationRef.current ||
-        interruptingRef.current
+        interruptingRef.current ||
+        (turnId !== undefined && turnId !== activeTurnIdRef.current)
       ) {
         return;
       }
@@ -619,23 +666,51 @@ export default function MizuTab({ user }) {
       socket.binaryType = "arraybuffer";
 
       await new Promise((resolve, reject) => {
-        const timer = setTimeout(
-          () => reject(new Error("Mizu connection timed out.")),
-          10000
-        );
+        let settled = false;
+        let connected = false;
+        const timer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          socket.close();
+          reject(new Error("Mizu connection timed out."));
+        }, LIVE_CONNECTION_TIMEOUT_MS);
+
+        const finishConnection = (error) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+
+          if (error) {
+            if (
+              socket.readyState === WebSocket.CONNECTING ||
+              socket.readyState === WebSocket.OPEN
+            ) {
+              socket.close();
+            }
+            reject(error);
+            return;
+          }
+
+          resolve();
+        };
 
         socket.onopen = () => {
-          socket.send(JSON.stringify({ type: "authenticate", ticket }));
+          try {
+            socket.send(JSON.stringify({ type: "authenticate", ticket }));
+          } catch {
+            finishConnection(new Error("WebSocket connection to Mizu failed."));
+          }
         };
 
         socket.onerror = () => {
-          clearTimeout(timer);
-          reject(new Error("WebSocket connection to Mizu failed."));
+          finishConnection(new Error("WebSocket connection to Mizu failed."));
         };
 
         socket.onmessage = (event) => {
+          if (settled && !connected) return;
+
           if (event.data instanceof ArrayBuffer) {
-            void playWebSocketAudio(event.data);
+            // Audio from the current backend carries its turn ID in JSON.
             return;
           }
 
@@ -646,15 +721,41 @@ export default function MizuTab({ user }) {
             return;
           }
 
+          if (
+            msg.turn_id !== undefined &&
+            msg.turn_id !== activeTurnIdRef.current
+          ) {
+            return;
+          }
+
           if (msg.type === "session_ready") {
-            clearTimeout(timer);
+            connected = true;
             socketRef.current = socket;
             if (typeof msg.remaining_seconds === "number") {
               setRemainingSeconds(msg.remaining_seconds);
               setIsSessionExpired(msg.remaining_seconds <= 0);
             }
-            resolve();
+            finishConnection();
             return;
+          }
+
+          if (msg.type === "session_expired") {
+            setIsSessionExpired(true);
+            if (!connected) {
+              const detail = msg.detail || DAILY_LIMIT_MSG;
+              finishConnection(new Error(detail));
+              stopVoiceSession(detail);
+              return;
+            }
+          }
+
+          if (msg.type === "error") {
+            if (!connected) {
+              finishConnection(
+                new Error(msg.detail || "Mizu could not connect."),
+              );
+              return;
+            }
           }
 
           if (msg.type === "interrupted" || msg.type === "interrupt_acknowledged") {
@@ -663,18 +764,28 @@ export default function MizuTab({ user }) {
           }
 
           if (msg.type === "transcript" && msg.text) {
+            const transcript = collapseRepeatedWords(msg.text);
             setMessages((prev) => [
               ...prev,
-              { id: `u-${Date.now()}-${prev.length}`, role: "user", text: msg.text },
+              { id: `u-${Date.now()}-${prev.length}`, role: "user", text: transcript },
             ]);
             return;
           }
 
           if (msg.type === "response" && msg.text) {
+            const response = collapseRepeatedWords(msg.text);
             setMessages((prev) => [
               ...prev,
-              { id: `a-${Date.now()}-${prev.length}`, role: "assistant", text: msg.text },
+              { id: `a-${Date.now()}-${prev.length}`, role: "assistant", text: response },
             ]);
+            return;
+          }
+
+          if (msg.type === "audio" && typeof msg.audio === "string") {
+            void playWebSocketAudio(
+              decodeBase64Audio(msg.audio),
+              msg.turn_id,
+            );
             return;
           }
 
@@ -705,7 +816,21 @@ export default function MizuTab({ user }) {
           }
         };
 
-        socket.onclose = () => {
+        socket.onclose = (event) => {
+          if (!connected && !settled) {
+            const reason = event.reason ? `: ${event.reason}` : "";
+            console.warn("Mizu WebSocket closed before session readiness.", {
+              code: event.code,
+              reason: event.reason,
+            });
+            finishConnection(
+              new Error(
+                `Mizu connection closed before the session was ready ` +
+                  `(WebSocket code ${event.code}${reason}).`,
+              ),
+            );
+          }
+
           if (socketRef.current === socket) {
             socketRef.current = null;
           }
@@ -732,6 +857,7 @@ export default function MizuTab({ user }) {
   }
 
   async function submitVoiceTurn(audioBlob, mimeType) {
+    const turnId = ++activeTurnIdRef.current;
     if (!conversationIdRef.current || !sessionActiveRef.current) return;
 
     busyRef.current = true;
@@ -748,6 +874,7 @@ export default function MizuTab({ user }) {
       setError("");
 
       const socket = await ensureLiveSocket();
+      if (turnId !== activeTurnIdRef.current) return;
 
       const ackPromise = new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
@@ -759,7 +886,10 @@ export default function MizuTab({ user }) {
           if (typeof ev.data !== "string") return;
           try {
             const parsed = JSON.parse(ev.data);
-            if (parsed.type === "audio_started") {
+            if (
+              parsed.type === "audio_started" &&
+              parsed.turn_id === turnId
+            ) {
               clearTimeout(timer);
               socket.removeEventListener("message", onAck);
               resolve();
@@ -778,6 +908,7 @@ export default function MizuTab({ user }) {
       socket.send(
         JSON.stringify({
           type: "start_audio",
+          turn_id: turnId,
           filename,
           content_type: mimeType || "audio/webm",
           page_context: {
@@ -791,10 +922,17 @@ export default function MizuTab({ user }) {
       );
 
       await ackPromise;
-      socket.send(await audioBlob.arrayBuffer());
-      socket.send(JSON.stringify({ type: "end_audio" }));
+      if (turnId !== activeTurnIdRef.current) return;
+      const audioData = await audioBlob.arrayBuffer();
+      if (turnId !== activeTurnIdRef.current) return;
+      socket.send(audioData);
+      socket.send(JSON.stringify({ type: "end_audio", turn_id: turnId }));
     } catch (err) {
-      if (!mountedRef.current || !sessionActiveRef.current) return;
+      if (
+        !mountedRef.current ||
+        !sessionActiveRef.current ||
+        turnId !== activeTurnIdRef.current
+      ) return;
       setError(err.message || "Mizu could not process your voice.");
       playbackStreamCompleteRef.current = true;
       busyRef.current = false;
