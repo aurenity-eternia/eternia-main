@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../api";
 import MemoryConsentModal from "../../features/companion/MemoryConsentModal";
-
+import image from "../../assets/mizu-character.webp";
 const AUDIO_TYPES = [
   "audio/webm;codecs=opus",
   "audio/webm",
@@ -63,152 +63,27 @@ function MizuLiveAvatar({ state, mouthOpen, blinking }) {
   const isThinking = state === "thinking";
   const isListening = state === "listening";
 
-  const clampedOpen = isSpeaking ? Math.max(0.12, Math.min(1, mouthOpen)) : 0;
-  const mouthRx = 5.5 + clampedOpen * 3.5;
-  const mouthRy = 1.2 + clampedOpen * 6.8;
-  const jawOffset = clampedOpen * 2.2;
-
   return (
-    <div className={`mizu-svg-wrap ${state}`} aria-hidden="true">
-      <svg viewBox="0 0 200 200" className="mizu-svg-avatar">
-        <defs>
-          <radialGradient id="mizuBgGrad" cx="50%" cy="35%" r="65%">
-            <stop offset="0%" stopColor="#fff5fa" />
-            <stop offset="65%" stopColor="#f5ebff" />
-            <stop offset="100%" stopColor="#e8d8ff" />
-          </radialGradient>
-          <linearGradient id="mizuHairGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#3b1d5e" />
-            <stop offset="100%" stopColor="#1c0d36" />
-          </linearGradient>
-          <linearGradient id="mizuTopGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#f472b6" />
-            <stop offset="100%" stopColor="#8b5cf6" />
-          </linearGradient>
-        </defs>
-
-        {/* Soft circular backdrop */}
-        <circle cx="100" cy="100" r="94" fill="url(#mizuBgGrad)" />
-
-        {/* Back hair */}
-        <path
-          d="M46 112 C44 58, 66 30, 100 30 C134 30, 156 58, 154 112 C156 142, 146 164, 134 174 L66 174 C54 164, 44 142, 46 112 Z"
-          fill="url(#mizuHairGrad)"
-        />
-
-        {/* Shoulders / minimal top */}
-        <path
-          d="M44 192 C48 160, 70 148, 100 148 C130 148, 152 160, 156 192 Z"
-          fill="url(#mizuTopGrad)"
-        />
-
-        {/* Neck */}
-        <rect x="88" y="130" width="24" height="28" rx="11" fill="#fde2d8" />
-
-        {/* Head group (subtle lip-sync jaw bob) */}
-        <g transform={`translate(0, ${jawOffset * 0.45})`}>
-          {/* Ears */}
-          <ellipse cx="58" cy="102" rx="6.5" ry="10.5" fill="#fbd7cb" />
-          <ellipse cx="142" cy="102" rx="6.5" ry="10.5" fill="#fbd7cb" />
-
-          {/* Face */}
-          <path
-            d="M62 84 C62 55, 78 44, 100 44 C122 44, 138 55, 138 84 C138 118, 121 139, 100 139 C79 139, 62 118, 62 84 Z"
-            fill="#ffe7df"
-          />
-
-          {/* Blush */}
-          <ellipse cx="75" cy="109" rx="8.5" ry="4.5" fill="#fb7185" opacity="0.28" />
-          <ellipse cx="125" cy="109" rx="8.5" ry="4.5" fill="#fb7185" opacity="0.28" />
-
-          {/* Brows */}
-          <path
-            d={isThinking ? "M72 82 Q82 76 91 81" : "M72 81 Q82 77 91 81"}
-            fill="none"
-            stroke="#2a1444"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-          />
-          <path
-            d={isThinking ? "M109 80 Q119 73 128 80" : "M109 81 Q118 77 128 81"}
-            fill="none"
-            stroke="#2a1444"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-          />
-
-          {/* Eyes */}
-          {blinking ? (
-            <>
-              <path
-                d="M73 95 Q82 99 91 95"
-                fill="none"
-                stroke="#24103a"
-                strokeWidth="2.6"
-                strokeLinecap="round"
-              />
-              <path
-                d="M109 95 Q118 99 127 95"
-                fill="none"
-                stroke="#24103a"
-                strokeWidth="2.6"
-                strokeLinecap="round"
-              />
-            </>
-          ) : (
-            <>
-              <ellipse cx="82" cy="95" rx="6.5" ry="7.8" fill="#24103a" />
-              <circle cx="84.3" cy="92.2" r="2.5" fill="#ffffff" />
-              <ellipse cx="118" cy="95" rx="6.5" ry="7.8" fill="#24103a" />
-              <circle cx="120.3" cy="92.2" r="2.5" fill="#ffffff" />
-            </>
-          )}
-
-          {/* Nose */}
-          <path
-            d="M100 102 L98.5 109 L102 110.5"
-            fill="none"
-            stroke="#d89d92"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-
-          {/* Live Lip-Sync Mouth */}
-          {clampedOpen > 0.16 ? (
-            <g transform="translate(100, 121)">
-              <ellipse cx="0" cy="0" rx={mouthRx} ry={mouthRy} fill="#be185d" />
-              <ellipse
-                cx="0"
-                cy={mouthRy * 0.35}
-                rx={Math.max(2, mouthRx * 0.62)}
-                ry={Math.max(0.8, mouthRy * 0.42)}
-                fill="#fda4af"
-              />
-            </g>
-          ) : (
-            <path
-              d={
-                isListening
-                  ? "M92 121 Q100 126 108 121"
-                  : "M93 121 Q100 125 107 121"
-              }
-              fill="none"
-              stroke="#be185d"
-              strokeWidth="2.6"
-              strokeLinecap="round"
-            />
-          )}
-
-          {/* Front bangs & hair ribbon */}
-          <path
-            d="M58 92 C60 54, 80 38, 102 38 C126 38, 142 56, 142 92 C134 73, 123 65, 112 64 L104 84 L96 64 C82 66, 70 76, 58 92 Z"
-            fill="url(#mizuHairGrad)"
-          />
-          <circle cx="128" cy="54" r="6" fill="#f472b6" />
-          <path d="M128 54 L139 48 L137 60 Z" fill="#ec4899" />
-        </g>
-      </svg>
+    <div
+      className={`mizu-svg-wrap mizu-character-wrap ${state} ${blinking ? "blinking" : ""}`}
+      style={{ "--mizu-mouth-motion": `${Math.max(0, Math.min(1, mouthOpen))}` }}
+      aria-label={`Mizu is ${state}`}
+      role="img"
+    >
+      <span className="mizu-character-aura" />
+      <span className="mizu-character-ring" />
+      <img
+        className="mizu-character-art"
+        src={image}
+        alt="Mizu, your AI companion"
+        draggable="false"
+      />
+      <span className="mizu-character-sparkle mizu-sparkle-one" />
+      <span className="mizu-character-sparkle mizu-sparkle-two" />
+      <span className="mizu-character-speech-pulse" />
+      {isSpeaking && <span className="mizu-speaking-label">Mizu is speaking</span>}
+      {isThinking && <span className="mizu-thinking-dots"><i /><i /><i /></span>}
+      {isListening && <span className="mizu-listening-dot" />}
     </div>
   );
 }
@@ -1232,6 +1107,140 @@ export default function MizuTab({ user }) {
           transition: transform 0.2s ease, box-shadow 0.2s ease;
           animation: mizu-float 3.8s ease-in-out infinite;
         }
+        /* Animated Mizu character: uses the supplied character artwork. */
+        .mizu-character-wrap {
+          position: relative;
+          isolation: isolate;
+          width: 230px;
+          padding: 5px;
+          margin: 8px auto 16px;
+          overflow: visible;
+          background: linear-gradient(135deg, #a855f7, #6d28d9 48%, #c084fc);
+          box-shadow: 0 14px 34px rgba(91, 33, 182, 0.28), 0 0 0 5px rgba(192, 132, 252, 0.13);
+          animation: mizu-character-float 4s ease-in-out infinite;
+        }
+        .mizu-character-art {
+          position: relative;
+          z-index: 2;
+          display: block;
+          width: 100%;
+          height: 100%;
+          aspect-ratio: 1;
+          object-fit: cover;
+          border-radius: 50%;
+          user-select: none;
+          filter: saturate(1.04);
+          transform-origin: 50% 68%;
+          animation: mizu-character-breathe 3.8s ease-in-out infinite;
+        }
+        .mizu-character-aura {
+          position: absolute;
+          z-index: -1;
+          inset: -13px;
+          border-radius: 50%;
+          background: radial-gradient(circle, rgba(168,85,247,.27), rgba(139,92,246,.08) 58%, transparent 72%);
+          animation: mizu-aura 3s ease-in-out infinite;
+        }
+        .mizu-character-ring {
+          position: absolute;
+          z-index: 1;
+          inset: -5px;
+          border: 2px solid rgba(192,132,252,.85);
+          border-radius: 50%;
+          pointer-events: none;
+          animation: mizu-ring-glow 2.8s ease-in-out infinite;
+        }
+        .mizu-character-sparkle {
+          position: absolute;
+          z-index: 4;
+          width: 9px;
+          height: 9px;
+          border-radius: 50%;
+          background: #fff;
+          box-shadow: 0 0 12px 4px rgba(216,180,254,.85);
+          pointer-events: none;
+          animation: mizu-sparkle 2.4s ease-in-out infinite;
+        }
+        .mizu-sparkle-one { top: 17%; right: 7%; }
+        .mizu-sparkle-two { bottom: 18%; left: 5%; width: 6px; height: 6px; animation-delay: 1.1s; }
+        .mizu-character-speech-pulse {
+          position: absolute;
+          z-index: 1;
+          right: -13px;
+          top: 42%;
+          width: 25px;
+          height: 25px;
+          border: 2px solid rgba(255,255,255,.95);
+          border-radius: 50%;
+          background: #a855f7;
+          opacity: .0;
+          transform: scale(.65);
+          pointer-events: none;
+        }
+        .mizu-speaking-label {
+          position: absolute;
+          z-index: 5;
+          left: 50%;
+          bottom: -17px;
+          transform: translateX(-50%);
+          padding: 5px 11px;
+          border-radius: 999px;
+          color: #fff;
+          background: #5b21b6;
+          font-size: 10px;
+          font-weight: 700;
+          white-space: nowrap;
+          box-shadow: 0 4px 12px rgba(91,33,182,.25);
+        }
+        .mizu-thinking-dots {
+          position: absolute;
+          z-index: 5;
+          right: 2px;
+          top: 8%;
+          display: flex;
+          gap: 4px;
+          padding: 8px 10px;
+          border-radius: 18px;
+          background: rgba(255,255,255,.94);
+          box-shadow: 0 4px 15px rgba(36,7,77,.15);
+        }
+        .mizu-thinking-dots i { width: 6px; height: 6px; border-radius: 50%; background: #7c3aed; animation: mizu-dot-bounce .75s ease-in-out infinite; }
+        .mizu-thinking-dots i:nth-child(2) { animation-delay: .12s; }
+        .mizu-thinking-dots i:nth-child(3) { animation-delay: .24s; }
+        .mizu-listening-dot {
+          position: absolute;
+          z-index: 5;
+          right: 9%;
+          bottom: 12%;
+          width: 13px;
+          height: 13px;
+          border: 3px solid #fff;
+          border-radius: 50%;
+          background: #a78bfa;
+          box-shadow: 0 0 0 0 rgba(167,139,250,.7);
+          animation: mizu-listen-ping 1.5s infinite;
+        }
+        .mizu-character-wrap.listening { box-shadow: 0 14px 34px rgba(91,33,182,.3), 0 0 0 7px rgba(167,139,250,.15); }
+        .mizu-character-wrap.thinking { animation: mizu-character-think 1.4s ease-in-out infinite; }
+        .mizu-character-wrap.thinking .mizu-character-art { animation: mizu-character-think-art 1.4s ease-in-out infinite; }
+        .mizu-character-wrap.speaking { animation: mizu-character-speak .48s ease-in-out infinite alternate; }
+        .mizu-character-wrap.speaking .mizu-character-art { animation: mizu-character-speak-art .34s ease-in-out infinite alternate; }
+        .mizu-character-wrap.speaking .mizu-character-speech-pulse { animation: mizu-speech-pulse .55s ease-out infinite; opacity: 1; }
+        .mizu-character-wrap.blinking .mizu-character-art { filter: brightness(.98) saturate(1.04); }
+        @keyframes mizu-character-float { 0%,100% { transform: translateY(0) rotate(-.5deg); } 50% { transform: translateY(-8px) rotate(.5deg); } }
+        @keyframes mizu-character-breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.012); } }
+        @keyframes mizu-aura { 0%,100% { opacity: .55; transform: scale(.96); } 50% { opacity: 1; transform: scale(1.06); } }
+        @keyframes mizu-ring-glow { 0%,100% { opacity: .65; box-shadow: 0 0 8px rgba(168,85,247,.35); } 50% { opacity: 1; box-shadow: 0 0 19px rgba(168,85,247,.7); } }
+        @keyframes mizu-sparkle { 0%,100% { opacity: .25; transform: scale(.55); } 50% { opacity: 1; transform: scale(1.25); } }
+        @keyframes mizu-dot-bounce { 0%,80%,100% { transform: translateY(0); opacity: .5; } 40% { transform: translateY(-5px); opacity: 1; } }
+        @keyframes mizu-listen-ping { 0% { box-shadow: 0 0 0 0 rgba(167,139,250,.7); } 70% { box-shadow: 0 0 0 10px rgba(167,139,250,0); } 100% { box-shadow: 0 0 0 0 rgba(167,139,250,0); } }
+        @keyframes mizu-character-think { 0%,100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-4px) rotate(1.5deg); } }
+        @keyframes mizu-character-think-art { 0%,100% { transform: scale(1); } 50% { transform: scale(1.025) rotate(1deg); } }
+        @keyframes mizu-character-speak { from { transform: translateY(0) scale(1); } to { transform: translateY(-3px) scale(1.018); } }
+        @keyframes mizu-character-speak-art { from { transform: scale(1) translateY(0); } to { transform: scale(calc(1 + var(--mizu-mouth-motion) * .012)) translateY(-2px); } }
+        @keyframes mizu-speech-pulse { 0% { transform: scale(.55); opacity: .9; } 100% { transform: scale(1.9); opacity: 0; } }
+        @media (max-width: 600px) { .mizu-character-wrap { width: 190px; } }
+
         .mizu-svg-wrap.listening {
           box-shadow: 0 10px 26px rgba(139, 92, 246, 0.26);
         }
