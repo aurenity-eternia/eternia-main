@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../api";
+import { payForService } from "../../utils/servicePayment";
 
 const CARD_GRADIENTS = [
   "linear-gradient(145deg, #0e221d 0%, #193b32 58%, #0b1a16 100%)",
@@ -13,6 +14,7 @@ export default function SoundTherapyTab({
   unlockedIds = [],
   balance = 0,
   globalFree = false,
+  profile = null,
   onRefresh,
   notify,
 }) {
@@ -23,6 +25,7 @@ export default function SoundTherapyTab({
   const [searchQuery, setSearchQuery] = useState("");
   const [unlockingId, setUnlockingId] = useState(null);
   const [liveBalance, setLiveBalance] = useState(balance);
+  const isIndividual = String(profile?.registration_type || "").toUpperCase() === "INDIVIDUAL";
 
   const [progressMap, setProgressMap] = useState({});
   const [claimedMap, setClaimedMap] = useState({});
@@ -115,7 +118,13 @@ export default function SoundTherapyTab({
   async function handleUnlockTrack(sound) {
     setUnlockingId(sound.id);
     try {
-      const res = await api(`/user/sounds/${sound.id}/unlock`, { method: "POST" });
+      const paymentOrderId = isIndividual
+        ? await payForService("SOUND_THERAPY", { soundId: sound.id })
+        : null;
+      const res = await api(`/user/sounds/${sound.id}/unlock`, {
+        method: "POST",
+        body: JSON.stringify({ paymentOrderId }),
+      });
       if (typeof res.newBalance === "number") {
         setLiveBalance(res.newBalance);
       }
@@ -529,13 +538,13 @@ export default function SoundTherapyTab({
               <span>✨ All Tracks Free Event</span>
             </div>
           )}
-          <div className="snd-wallet-pill">
+          {!isIndividual && <div className="snd-wallet-pill">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4c1d95" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="12" r="9" />
               <path d="M12 7v10M9 10h6M9 14h6" />
             </svg>
             <span>{liveBalance} ETN</span>
-          </div>
+          </div>}
         </div>
       </div>
 
@@ -670,7 +679,7 @@ export default function SoundTherapyTab({
                         : { background: "rgba(250, 204, 21, 0.2)", color: "#fde68a", border: "1px solid rgba(250, 204, 21, 0.4)" }
                     }
                   >
-                    {isFree ? "FREE" : canPlay ? "UNLOCKED" : `${s.price_eternian} ETN`}
+                    {isFree ? "FREE" : canPlay ? "UNLOCKED" : `${s.price_eternian} ${isIndividual ? "INR" : "ETN"}`}
                   </span>
                 </div>
 
@@ -750,7 +759,7 @@ export default function SoundTherapyTab({
                       >
                         {unlockingId === s.id
                           ? "Unlocking..."
-                          : `Unlock (${s.price_eternian} ETN)`}
+                          : `Unlock (${s.price_eternian} ${isIndividual ? "₹" : "ETN"})`}
                       </button>
                     </div>
                   )}

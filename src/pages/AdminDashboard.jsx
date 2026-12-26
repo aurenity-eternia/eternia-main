@@ -10,6 +10,7 @@ import InstitutionsTab from "./AdminPage/InstitutionsTab";
 import InquiriesTab from "./AdminPage/InquiriesTab";
 import { TrainingTab, SoundsTab, QuestCardsTab } from "./AdminPage/ContentTabs";
 import { EscalationsTab, AuditLogsTab } from "./AdminPage/SafetyTabs";
+import RefundsTab from "./AdminPage/RefundsTab";
 
 const NAV_GROUPS = [
   {
@@ -29,7 +30,10 @@ const NAV_GROUPS = [
   {
     key: "activity",
     label: "Activity",
-    items: [{ id: "sessions", label: "Sessions" }],
+    items: [
+      { id: "sessions", label: "Sessions" },
+      { id: "refunds", label: "Refunds" },
+    ],
   },
   {
     key: "institute",
@@ -405,6 +409,7 @@ export default function AdminDashboard() {
         {activeTab === "members" && <MembersTab onNavigate={setActiveTab} notify={notify} />}
         {activeTab === "roles-credits" && <RolesCreditsTab notify={notify} />}
         {activeTab === "sessions" && <SessionsTab notify={notify} />}
+        {activeTab === "refunds" && <RefundsTab notify={notify} />}
         {activeTab === "institutions" && <InstitutionsTab notify={notify} />}
         {activeTab === "inquiries" && <InquiriesTab notify={notify} />}
         {activeTab === "training" && <TrainingTab notify={notify} />}

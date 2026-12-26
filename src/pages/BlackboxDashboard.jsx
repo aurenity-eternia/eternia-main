@@ -117,6 +117,21 @@ export default function BlackboxDashboard() {
     }
   }
 
+  async function cancelBlackboxSession(sessionId) {
+    if (!window.confirm("Cancel this BlackBox session? A refund request will go to admin for review.")) return;
+    try {
+      const result = await api(`/blackbox/sessions/${sessionId}/cancel`, {
+        method: "POST",
+        body: JSON.stringify({ reason: "Cancelled by BlackBox mentor" }),
+      });
+      if (activeRoom === sessionId) hangUp();
+      await loadDashboard();
+      notify(result.message || "Session cancelled. Refund pending admin review.");
+    } catch (err) {
+      notify(err.message);
+    }
+  }
+
   async function joinVoiceRoom(session) {
     const roomId = session.id;
     try {
@@ -643,6 +658,13 @@ export default function BlackboxDashboard() {
                       onClick={() => markSessionComplete(session.id)}
                     >
                       Mark done
+                    </button>
+                    <button
+                      type="button"
+                      className="bbx-btn-soft"
+                      onClick={() => cancelBlackboxSession(session.id)}
+                    >
+                      Cancel &amp; refund
                     </button>
                   </div>
                 </article>

@@ -29,6 +29,22 @@ export default function PeerDashboard() {
     }
   }
 
+  async function cancelPeerSession(sessionId) {
+    if (!window.confirm("Cancel this peer session? A refund request will go to admin for review.")) return;
+    try {
+      const result = await api(`/peer/sessions/${sessionId}/cancel`, {
+        method: "POST",
+        body: JSON.stringify({ reason: "Cancelled by peer supporter" }),
+      });
+      setSelectedSession(null);
+      setFlagAlert(null);
+      await loadSessions();
+      notify(result.message || "Session cancelled. Refund pending admin review.");
+    } catch (err) {
+      notify(err.message);
+    }
+  }
+
   useEffect(() => {
     loadSessions();
     const s = io(SOCKET_BASE_URL);
@@ -570,6 +586,12 @@ export default function PeerDashboard() {
                       }}
                     >
                       Close Chat
+                    </button>
+                    <button
+                      className="peer-btn-danger"
+                      onClick={() => cancelPeerSession(selectedSession.id)}
+                    >
+                      Cancel &amp; refund
                     </button>
                   </div>
                 </div>

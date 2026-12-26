@@ -10,6 +10,8 @@ import BlackboxTab from "../pages/UserPages/BlackboxTab";
 import SoundTherapyTab from "../pages/UserPages/SoundTherapyTab";
 import SelfHelpTab from "../pages/UserPages/SelfHelpTab";
 import WalletTab from "../pages/UserPages/WalletTab";
+import ExpertConnectTab from "../pages/UserPages/ExpertConnectTabs";
+import PeerConnectTab from "../pages/UserPages/PeerConnectTab";
 
 import { MizuAuthProvider } from "../features/auth/AuthContext";
 import CompanionDashboard from "../features/companion/CompanionDashboard";
@@ -19,8 +21,8 @@ const ALLOWED_PEER_ROLES = new Set(["PEER_TO_PEER", "PEER"]);
 const TABS = [
   { id: "overview", label: "Overview" },
   { id: "sara", label: "Mizu" },
-  { id: "expert", label: "Expert Connect", comingSoon: true },
-  { id: "peer", label: "Peer Connect", comingSoon: true },
+  { id: "expert", label: "Expert Connect" },
+  { id: "peer", label: "Peer Connect" },
   { id: "blackbox", label: "BlackBox" },
   { id: "sounds", label: "Sound Therapy" },
   // { id: "wallet", label: "Eternian Wallet" },
@@ -268,6 +270,10 @@ export default function UserDashboard() {
   }
 
   const activeUser = dash.profile?.id ? { ...user, ...dash.profile } : user;
+  const isSpocAccount = String(activeUser?.registration_type || "").toUpperCase() === "SPOC";
+  const visibleTabs = isSpocAccount
+    ? [...TABS, { id: "wallet", label: "Eternian Wallet" }]
+    : TABS;
   const balance = dash.profile?.credits_balance ?? 0;
   const currentStreak = dash.profile?.current_streak ?? user?.current_streak ?? 0;
   const longestStreak = dash.profile?.longest_streak ?? user?.longest_streak ?? 0;
@@ -894,7 +900,7 @@ export default function UserDashboard() {
 
         {/* Desktop Inline Nav */}
         <nav className="usr-nav usr-nav-desktop" aria-label="Primary Navigation">
-          {TABS.map((t) => {
+          {visibleTabs.map((t) => {
             const isActive = activeTab === t.id;
             return (
               <button
@@ -911,14 +917,16 @@ export default function UserDashboard() {
         </nav>
 
         <div className="usr-topbar-right">
-          <button
-            type="button"
-            className="usr-credit-chip"
-            onClick={() => handleSelectTab("wallet")}
-            title="Open Eternian Wallet"
-          >
-            {balance} ETN
-          </button>
+          {String(activeUser?.registration_type || "").toUpperCase() === "SPOC" && (
+            <button
+              type="button"
+              className="usr-credit-chip"
+              onClick={() => handleSelectTab("wallet")}
+              title="Open Eternian Wallet"
+            >
+              {balance} ETN
+            </button>
+          )}
 
           <button
             type="button"
@@ -951,7 +959,7 @@ export default function UserDashboard() {
         {/* Mobile Hamburger Dropdown Menu */}
         {mobileMenuOpen && (
           <nav className="usr-mobile-drawer" aria-label="Mobile Navigation">
-            {TABS.map((t) => {
+            {visibleTabs.map((t) => {
               const isActive = activeTab === t.id;
               return (
                 <button
@@ -1034,7 +1042,7 @@ export default function UserDashboard() {
                     Quick Care Access
                   </h3>
                 </div>
-                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", width: "100%", maxWidth: "420px" }}>
+                {isSpocAccount && <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", width: "100%", maxWidth: "420px" }}>
                   <button
                     type="button"
                     className="usr-btn-soft"
@@ -1043,7 +1051,7 @@ export default function UserDashboard() {
                   >
                     + Add Eternian Money
                   </button>
-                </div>
+                </div>}
               </div>
 
               <div className="etn-bento-grid12">
@@ -1078,7 +1086,7 @@ export default function UserDashboard() {
                   </div>
                 </div>
 
-                {/* TOP ROW RIGHT (7 COLS): Expert Connect (Coming Soon) */}
+                {/* TOP ROW RIGHT (7 COLS): Expert Connect */}
                 <div
                   className="etn-bento-card etn-span-7"
                   onClick={() => handleSelectTab("expert")}
@@ -1096,10 +1104,7 @@ export default function UserDashboard() {
                           <circle cx="20" cy="10" r="2" />
                         </svg>
                       </span>
-                      <span className="etn-bento-soon-badge">
-                        <span className="etn-bento-soon-dot" />
-                        Coming Soon
-                      </span>
+                      <span className="etn-bento-tag">1-on-1 Video</span>
                     </div>
                     <div className="etn-bento-title">
                       <h4>Expert Connect</h4>
@@ -1114,8 +1119,8 @@ export default function UserDashboard() {
                     </div>
                   </div>
                   <div className="etn-bento-footer">
-                    <span className="etn-bento-hint">Launching soon</span>
-                    <span className="etn-bento-pill">Preview →</span>
+                    <span className="etn-bento-hint">Private & Confidential</span>
+                    <span className="etn-bento-pill">Connect Now →</span>
                   </div>
                 </div>
 
@@ -1150,7 +1155,7 @@ export default function UserDashboard() {
                   </div>
                 </div>
 
-                {/* BOTTOM ROW 2 (4 COLS): Peer Connect (Coming Soon) */}
+                {/* BOTTOM ROW 2 (4 COLS): Peer Connect */}
                 <div
                   className="etn-bento-card etn-span-4"
                   onClick={() => handleSelectTab("peer")}
@@ -1169,10 +1174,7 @@ export default function UserDashboard() {
                           <path d="M16 3.13a4 4 0 0 1 0 7.75" />
                         </svg>
                       </span>
-                      <span className="etn-bento-soon-badge">
-                        <span className="etn-bento-soon-dot" />
-                        Coming Soon
-                      </span>
+                      <span className="etn-bento-tag">Student Support</span>
                     </div>
                     <div className="etn-bento-title">
                       <h4>Peer Connect</h4>
@@ -1182,8 +1184,8 @@ export default function UserDashboard() {
                     </p>
                   </div>
                   <div className="etn-bento-footer">
-                    <span className="etn-bento-hint">Launching soon</span>
-                    <span className="etn-bento-circle">→</span>
+                    <span className="etn-bento-hint">Safe &amp; Anonymous</span>
+                    <span className="etn-bento-pill">Chat Now →</span>
                   </div>
                 </div>
 
@@ -1361,19 +1363,30 @@ export default function UserDashboard() {
         )}
 
         {activeTab === "expert" && (
-          <FeatureComingSoon
-            featureType="expert"
-            onExploreAlternative={handleSelectTab}
-            onBackOverview={() => handleSelectTab("overview")}
+          <ExpertConnectTab
+            user={activeUser}
+            sessions={dash.sessions || []}
+            balance={balance}
+            pricing={{
+              ...(dash.pricing?.EXPERT_VIDEO || {}),
+              price: dash.pricing?.EXPERT_VIDEO?.price_eternian ?? 10,
+            }}
+            onRefresh={loadDashboard}
             notify={notify}
           />
         )}
 
         {activeTab === "peer" && (
-          <FeatureComingSoon
-            featureType="peer"
-            onExploreAlternative={handleSelectTab}
-            onBackOverview={() => handleSelectTab("overview")}
+          <PeerConnectTab
+            user={activeUser}
+            peers={dash.peers || []}
+            sessions={dash.sessions || []}
+            balance={balance}
+            pricing={{
+              ...(dash.pricing?.PEER_CHAT || {}),
+              price: dash.pricing?.PEER_CHAT?.price_eternian ?? 5,
+            }}
+            onRefresh={loadDashboard}
             notify={notify}
           />
         )}
@@ -1389,6 +1402,7 @@ export default function UserDashboard() {
 
         {activeTab === "sounds" && (
           <SoundTherapyTab
+            profile={activeUser}
             sounds={dash.sounds || []}
             unlockedIds={dash.unlockedSoundIds || []}
             balance={balance}
@@ -1408,7 +1422,7 @@ export default function UserDashboard() {
           />
         )}
 
-        {activeTab === "wallet" && (
+        {isSpocAccount && activeTab === "wallet" && (
           <WalletTab
             balance={balance}
             xp={

@@ -161,6 +161,21 @@ export default function MentorDashboard() {
     }
   }
 
+  async function handleCancelSession(sessionId) {
+    if (!window.confirm("Cancel this session? A refund request will be sent to admin for review.")) return;
+    try {
+      const result = await api(`/mentor/sessions/${sessionId}/cancel`, {
+        method: "POST",
+        body: JSON.stringify({ reason: "Cancelled by mentor" }),
+      });
+      if (activeRoom?.id === sessionId) endCall();
+      notify(result.message || "Session cancelled. Refund pending admin review.");
+      loadData();
+    } catch (err) {
+      notify(err.message);
+    }
+  }
+
   const upcomingSessions = sessions.filter(
     (s) => s.status !== "COMPLETED" && s.status !== "CANCELLED"
   );
@@ -739,6 +754,13 @@ export default function MentorDashboard() {
                           onClick={() => handleCompleteSession(s.id)}
                         >
                           Complete
+                        </button>
+                        <button
+                          type="button"
+                          className="mnt-btn-danger"
+                          onClick={() => handleCancelSession(s.id)}
+                        >
+                          Cancel &amp; refund
                         </button>
                       </>
                     )}

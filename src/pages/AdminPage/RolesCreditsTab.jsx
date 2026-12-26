@@ -33,6 +33,7 @@ export default function RolesCreditsTab({ notify }) {
   const [referralAmount, setReferralAmount] = useState(50);
   const [blackboxSettings, setBlackboxSettings] = useState({ price_inr: 10 });
   const [blackboxPrice, setBlackboxPrice] = useState("10");
+  const [servicePricing, setServicePricing] = useState({ EXPERT_VIDEO: 10, PEER_CHAT: 5 });
   const [blackboxReferralCodes, setBlackboxReferralCodes] = useState([]);
   const [blackboxReferralPercent, setBlackboxReferralPercent] = useState("10");
 
@@ -41,21 +42,32 @@ export default function RolesCreditsTab({ notify }) {
   const [grantingCredits, setGrantingCredits] = useState(false);
   const [generatingCode, setGeneratingCode] = useState(false);
   const [savingBlackboxPrice, setSavingBlackboxPrice] = useState(false);
+  const [savingServiceKey, setSavingServiceKey] = useState("");
   const [generatingBlackboxCode, setGeneratingBlackboxCode] = useState(false);
 
   async function loadData() {
     try {
-      const [refRes, instRes, blackboxSettingsRes, blackboxCodesRes] = await Promise.all([
+      const [refRes, instRes, blackboxSettingsRes, blackboxCodesRes, pricingRes] = await Promise.all([
         api("/admin/referral-codes"),
         api("/admin/institutions"),
         api("/admin/blackbox/settings"),
         api("/admin/blackbox/referral-codes"),
+        api("/admin/pricing"),
       ]);
       setReferrals(refRes.codes || []);
       setInstitutions(instRes.institutions || []);
       setBlackboxSettings(blackboxSettingsRes.settings || { price_inr: 10 });
       setBlackboxPrice(String(blackboxSettingsRes.settings?.price_inr ?? 10));
       setBlackboxReferralCodes(blackboxCodesRes.codes || []);
+      setServicePricing((previous) => {
+        const next = { ...previous };
+        (pricingRes.pricing || []).forEach((item) => {
+          if (item.service_key === "EXPERT_VIDEO" || item.service_key === "PEER_CHAT") {
+            next[item.service_key] = Number(item.price_eternian ?? next[item.service_key]);
+          }
+        });
+        return next;
+      });
     } catch (err) {
       if (notify) notify(err.message);
     }
@@ -153,6 +165,29 @@ export default function RolesCreditsTab({ notify }) {
       if (notify) notify(err.message);
     } finally {
       setSavingBlackboxPrice(false);
+    }
+  }
+
+  async function handleSaveServicePrice(e, serviceKey) {
+    e.preventDefault();
+    const price = Number(servicePricing[serviceKey]);
+    if (!Number.isFinite(price) || price < 0 || price > 100000) {
+      if (notify) notify("Enter a price between 0 and 100000 ETN.");
+      return;
+    }
+
+    setSavingServiceKey(serviceKey);
+    try {
+      const res = await api(`/admin/pricing/${serviceKey}`, {
+        method: "PATCH",
+        body: JSON.stringify({ price_eternian: price }),
+      });
+      setServicePricing((current) => ({ ...current, [serviceKey]: Number(res.service.price_eternian) }));
+      if (notify) notify(`${serviceKey === "EXPERT_VIDEO" ? "Expert" : "Peer"} price updated.`);
+    } catch (err) {
+      if (notify) notify(err.message);
+    } finally {
+      setSavingServiceKey("");
     }
   }
 
@@ -736,9 +771,45 @@ export default function RolesCreditsTab({ notify }) {
           </form>
 
           <div className="rc-card">
+            <h3 className="rc-card-title">Service pricing</h3>
+            <p className="rc-card-desc">
+              Set Expert Connect and Peer Connect prices in ETN. Individual accounts pay the same amount in INR through Razorpay.
+            </p>
+
+            {[
+              { key: "EXPERT_VIDEO", label: "Expert Connect" },
+              { key: "PEER_CHAT", label: "Peer Connect" },
+            ].map(({ key, label }) => (
+              <form
+                key={key}
+                className="rc-ref-form"
+                onSubmit={(e) => handleSaveServicePrice(e, key)}
+                style={{ marginTop: "12px" }}
+              >
+                <div className="rc-field" style={{ flex: 1, marginBottom: 0 }}>
+                  <label className="rc-label" htmlFor={`${key}-price`}>{label} price (ETN)</label>
+                  <input
+                    id={`${key}-price`}
+                    type="number"
+                    min="0"
+                    max="100000"
+                    step="0.01"
+                    className="rc-input"
+                    value={servicePricing[key]}
+                    onChange={(e) => setServicePricing((current) => ({ ...current, [key]: e.target.value }))}
+                    required
+                  />
+                </div>
+                <button type="submit" className="rc-gen-pill-btn" disabled={savingServiceKey === key}>
+                  {savingServiceKey === key ? "Saving..." : "Save price"}
+                </button>
+              </form>
+            ))}
+
+            <hr style={{ border: 0, borderTop: "1px solid #eee6f8", margin: "18px 0" }} />
             <h3 className="rc-card-title">BlackBox payments</h3>
             <p className="rc-card-desc">
-              Set the per-session price charged through Razorpay. BlackBox checkout no longer uses Eternian Money.
+              Set the per-session price in INR. Individual accounts pay through Razorpay; SPOC accounts pay the matching ETN amount from their wallet.
             </p>
 
             <form className="rc-ref-form" onSubmit={handleSaveBlackboxPrice}>

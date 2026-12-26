@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { io } from "socket.io-client";
 import { api, SOCKET_BASE_URL } from "../../api";
+import { payForService } from "../../utils/servicePayment";
+import { cancelUserSession } from "../../utils/cancelSession";
 
 const AVATAR_GRADIENTS = [
   "linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)",
@@ -42,11 +44,13 @@ export default function PeerConnectTab({
   const [showPaywall, setShowPaywall] = useState(false);
   const [loadingChat, setLoadingChat] = useState(false);
   const [unlocking, setUnlocking] = useState(false);
+  const [cancellingSession, setCancellingSession] = useState(false);
 
   const socketRef = useRef(null);
   const bottomRef = useRef(null);
 
   const unlockCost = pricing?.price ?? pricing?.price_eternian ?? 5;
+  const isIndividual = String(user?.registration_type || "").toUpperCase() === "INDIVIDUAL";
 
   // Strictly include ONLY PEER_TO_PEER / PEER accounts (never USER, ADMIN, MENTOR, BLACKBOX, or SPOC)
   const allMembers = React.useMemo(() => {
@@ -188,15 +192,16 @@ export default function PeerConnectTab({
     if (!session?.id) return;
     setUnlocking(true);
     try {
+      const paymentOrderId = isIndividual ? await payForService("PEER_CONNECT") : null;
       const res = await api("/user/peer/unlock", {
         method: "POST",
-        body: JSON.stringify({ sessionId: session.id }),
+        body: JSON.stringify({ sessionId: session.id, paymentOrderId }),
       });
       setSession(res.session);
       setIsUnlocked(true);
       setShowPaywall(false);
       if (onRefresh) onRefresh();
-      if (notify) notify(`Unlocked 30 minutes of Peer Chat (${unlockCost} Eternian Money deducted)!`);
+      if (notify) notify(isIndividual ? "Peer Connect unlocked. Payment completed with Razorpay." : `Unlocked 30 minutes of Peer Chat (${unlockCost} Eternian Money deducted)!`);
     } catch (err) {
       if (notify) notify(err.message);
     } finally {
@@ -507,9 +512,9 @@ export default function PeerConnectTab({
             </div>
           </div>
 
-          <div className="peer-trial-pill">
+          {!isIndividual && <div className="peer-trial-pill">
             <span>{balance} ETN</span>
-          </div>
+          </div>}
         </div>
       </div>
 
@@ -727,7 +732,29 @@ export default function PeerConnectTab({
                 disabled={unlocking}
                 onClick={handleUnlock}
               >
-                {unlocking ? "Unlocking..." : `Unlock 30 Mins (${unlockCost} ETN)`}
+                {unlocking ? "Unlocking..." : `Unlock 30 Mins (${unlockCost} ${isIndividual ? "₹" : "ETN"})`}
+              </button>
+            )}
+            {session && session.status !== "CANCELLED" && session.status !== "COMPLETED" && (
+              <button
+                type="button"
+                className="peer-unlock-btn"
+                disabled={cancellingSession}
+                onClick={async () => {
+                  setCancellingSession(true);
+                  await cancelUserSession(session.id, {
+                    notify,
+                    onCancelled: async () => {
+                      setSession((current) => current ? { ...current, status: "CANCELLED" } : current);
+                      setIsUnlocked(false);
+                      socketRef.current?.disconnect();
+                      if (onRefresh) await onRefresh();
+                    },
+                  });
+                  setCancellingSession(false);
+                }}
+              >
+                {cancellingSession ? "Cancelling..." : "Cancel chat & request refund"}
               </button>
             )}
           </div>
@@ -874,7 +901,7 @@ export default function PeerConnectTab({
               <div style={{ fontSize: "0.86rem", color: "#160c28" }}>
                 <strong>You&apos;ve used your 5 free messages!</strong>{" "}
                 <span style={{ color: "#4b3b66" }}>
-                  Unlock 30 minutes of unlimited peer chat for {unlockCost} Eternian Money.
+                  Unlock 30 minutes of unlimited peer chat for {unlockCost} {isIndividual ? "INR via Razorpay" : "Eternian Money"}.
                 </span>
               </div>
               <button
@@ -883,7 +910,7 @@ export default function PeerConnectTab({
                 disabled={unlocking}
                 onClick={handleUnlock}
               >
-                {unlocking ? "Unlocking..." : `Unlock 30 Mins (${unlockCost} ETN)`}
+                {unlocking ? "Unlocking..." : `Unlock 30 Mins (${unlockCost} ${isIndividual ? "₹" : "ETN"})`}
               </button>
             </div>
           ) : (

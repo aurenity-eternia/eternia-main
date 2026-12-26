@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../api";
 import { createWebRTCSession } from "../../utils/webrtcRoom";
 import loadRazorpayScript from "../../utils/loadRazorpayScript";
+import { cancelUserSession } from "../../utils/cancelSession";
 
 export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) {
   const [requestingCall, setRequestingCall] = useState(false);
@@ -18,6 +19,7 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
   const [verifyingPayment, setVerifyingPayment] = useState(false);
   const [checkoutModalOpen, setCheckoutModalOpen] = useState(false);
   const [requestSessionId, setRequestSessionId] = useState(null);
+  const [cancellingSession, setCancellingSession] = useState(false);
   const [inCall, setInCall] = useState(false);
   const [muted, setMuted] = useState(false);
   const [seconds, setSeconds] = useState(0);
@@ -545,7 +547,9 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
           <div className="usr-kicker">SECURE RAZORPAY CHECKOUT</div>
           <h2>Speak to a mentor</h2>
           <p className="bb-checkout-desc">
-            Pay directly with Razorpay. BlackBox sessions do not use your Eternian Money wallet.
+            {String(user?.registration_type || "").toUpperCase() === "SPOC"
+              ? "Pay with your Eternian Money wallet."
+              : "Pay directly with Razorpay."}
           </p>
 
           <div className="bb-checkout-total">
@@ -681,6 +685,29 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
                   : "Speak to a mentor"}
               </button>
             </div>
+          )}
+
+          {requestSession && !["CANCELLED", "COMPLETED"].includes(requestSession.status) && (
+            <button
+              type="button"
+              className="bb-checkout-secondary"
+              disabled={cancellingSession}
+              onClick={async () => {
+                setCancellingSession(true);
+                await cancelUserSession(requestSession.id, {
+                  notify,
+                  onCancelled: async () => {
+                    hangUp();
+                    setRequestSessionId(null);
+                    if (onRefreshRef.current) await onRefreshRef.current();
+                  },
+                });
+                setCancellingSession(false);
+              }}
+              style={{ marginTop: 12 }}
+            >
+              {cancellingSession ? "Cancelling..." : "Cancel session & request refund"}
+            </button>
           )}
 
           {!inCall && <p className="bb-call-note">Your call is audio-only and may last up to 30 minutes.</p>}

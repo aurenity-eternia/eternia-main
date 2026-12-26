@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { api } from "../../api";
 import { createWebRTCSession } from "../../utils/webrtcRoom";
+import { payForService } from "../../utils/servicePayment";
+import { cancelUserSession } from "../../utils/cancelSession";
 
 const MAX_SECONDS = 30 * 60; // 30 minutes limit
 
@@ -31,6 +33,7 @@ export default function ExpertConnectTab({
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [selectedSlotId, setSelectedSlotId] = useState(null);
   const [bookingId, setBookingId] = useState(null);
+  const [cancellingId, setCancellingId] = useState(null);
 
   const [activeCallRoom, setActiveCallRoom] = useState(null);
   const [secondsLeft, setSecondsLeft] = useState(MAX_SECONDS);
@@ -45,6 +48,7 @@ export default function ExpertConnectTab({
   const sessionRef = useRef(null);
 
   const sessionCost = pricing?.price ?? 10;
+  const isIndividual = String(user?.registration_type || "").toUpperCase() === "INDIVIDUAL";
 
   useEffect(() => {
     api("/user/experts")
@@ -136,11 +140,13 @@ export default function ExpertConnectTab({
     }
     setBookingId(selectedExpert.id);
     try {
+      const paymentOrderId = isIndividual ? await payForService("EXPERT_CONNECT") : null;
       const res = await api("/user/experts/book", {
         method: "POST",
         body: JSON.stringify({
           expertId: selectedExpert.id,
           slotId: selectedSlotId,
+          paymentOrderId,
         }),
       });
       notify(
@@ -652,13 +658,13 @@ export default function ExpertConnectTab({
           <h1>Expert Connect</h1>
           <p className="usr-sub">Choose a counselor&apos;s available time slot and request a 30-minute video session</p>
         </div>
-        <div className="exp-wallet-pill">
+        {!isIndividual && <div className="exp-wallet-pill">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4c1d95" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="9" />
             <path d="M12 7v10M9 10h6M9 14h6" />
           </svg>
           <span>{balance} ETN</span>
-        </div>
+        </div>}
       </div>
 
       {/* ACTIVE 30-MIN WEBRTC VIDEO CALL STUDIO ROOM */}
@@ -793,6 +799,20 @@ export default function ExpertConnectTab({
                   ) : (
                     <span className="usr-credit-chip">{apt.status}</span>
                   )}
+                  {apptFilter === "UPCOMING" && (
+                    <button
+                      type="button"
+                      className="usr-btn-soft"
+                      disabled={cancellingId === apt.id}
+                      onClick={async () => {
+                        setCancellingId(apt.id);
+                        await cancelUserSession(apt.id, { notify, onCancelled: onRefresh });
+                        setCancellingId(null);
+                      }}
+                    >
+                      {cancellingId === apt.id ? "Cancelling..." : "Cancel & request refund"}
+                    </button>
+                  )}
                 </div>
               );
             })}
@@ -885,7 +905,7 @@ export default function ExpertConnectTab({
                           <circle cx="12" cy="12" r="9" />
                           <path d="M12 7v10M9 10h6" />
                         </svg>
-                        {sessionCost} ETN
+                        {sessionCost} {isIndividual ? "INR" : "ETN"}
                       </span>
                     </div>
 
@@ -1044,7 +1064,7 @@ export default function ExpertConnectTab({
               }}
             >
               <span>Session Fee (Requires Mentor Approval)</span>
-              <span style={{ whiteSpace: "nowrap" }}>{sessionCost} ETN</span>
+                <span style={{ whiteSpace: "nowrap" }}>{sessionCost} {isIndividual ? "INR" : "ETN"}</span>
             </div>
 
             <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
@@ -1065,7 +1085,7 @@ export default function ExpertConnectTab({
               >
                 {bookingId === selectedExpert.id
                   ? "Requesting Slot..."
-                  : `Request Slot (${sessionCost} ETN)`}
+                  : `Request Slot (${sessionCost} ${isIndividual ? "₹" : "ETN"})`}
               </button>
             </div>
           </div>
