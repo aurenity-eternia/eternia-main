@@ -140,7 +140,7 @@ export default function RefundsTab({ notify }) {
                   {refund.cancellation_reason && <div>Reason: {refund.cancellation_reason}</div>}
                   {refund.admin_note && <div>Admin note: {refund.admin_note}</div>}
                 </div>
-                {refund.status === "PENDING" && (
+                {(refund.status === "PENDING" || (refund.status === "FAILED" && refund.payment_method === "RAZORPAY")) && (
                   <div style={{ display: "flex", gap: 8, marginTop: 11, flexWrap: "wrap" }}>
                     <input
                       value={note}
@@ -148,8 +148,10 @@ export default function RefundsTab({ notify }) {
                       placeholder="Admin note (optional)"
                       style={{ flex: "1 1 220px", padding: "9px 11px", border: "1px solid #dfd3f5", borderRadius: 9 }}
                     />
-                    <button disabled={Boolean(workingId)} onClick={() => review(refund.id, "APPROVE")} style={{ border: 0, borderRadius: 999, padding: "9px 15px", background: "#15803d", color: "white", fontWeight: 700 }}>Approve &amp; refund</button>
-                    <button disabled={Boolean(workingId)} onClick={() => review(refund.id, "REJECT")} style={{ border: 0, borderRadius: 999, padding: "9px 15px", background: "#fee2e2", color: "#991b1b", fontWeight: 700 }}>Reject</button>
+                    <button disabled={Boolean(workingId)} onClick={() => review(refund.id, "APPROVE")} style={{ border: 0, borderRadius: 999, padding: "9px 15px", background: "#15803d", color: "white", fontWeight: 700 }}>
+                      {refund.status === "FAILED" ? "Retry Razorpay refund" : "Approve & refund"}
+                    </button>
+                    {refund.status === "PENDING" && <button disabled={Boolean(workingId)} onClick={() => review(refund.id, "REJECT")} style={{ border: 0, borderRadius: 999, padding: "9px 15px", background: "#fee2e2", color: "#991b1b", fontWeight: 700 }}>Reject</button>}
                   </div>
                 )}
               </article>
