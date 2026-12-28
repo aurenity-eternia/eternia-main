@@ -64,7 +64,7 @@ export default function Signup() {
 
   // "" (Mode Choice) | "INDIVIDUAL" | "SPOC" | "QUESTIONS"
   const [step, setStep] = useState("");
-  const [spocSubMode, setSpocSubMode] = useState("CODE"); // "CODE" | "QR"
+  const [spocStage, setSpocStage] = useState("CODE"); // SPOC flow: code, QR scan, account
   const [instituteCode, setInstituteCode] = useState("");
   const [verifiedInstitute, setVerifiedInstitute] = useState(null);
   const [showScanner, setShowScanner] = useState(false);
@@ -119,9 +119,11 @@ export default function Signup() {
       const res = await api(`/auth/spoc/${encodeURIComponent(cleanCode)}`);
       setVerifiedInstitute({
         spoc_code: res.spoc.spoc_code || cleanCode,
+        spoc_id: res.spoc.id || null,
         institute_name: res.spoc.institute_name || res.spoc.name,
         institute_id: res.spoc.institute_id || null,
       });
+      setSpocStage("SCAN");
     } catch (primaryErr) {
       try {
         const fallback = await api("/auth/validate-spoc", {
@@ -130,13 +132,49 @@ export default function Signup() {
         });
         setVerifiedInstitute({
           spoc_code: cleanCode,
+          spoc_id: fallback.spoc?.id || null,
           institute_name:
             fallback.spoc?.institution || fallback.spoc?.name || cleanCode,
           institute_id: fallback.spoc?.id || null,
         });
+        setSpocStage("SCAN");
       } catch {
         setError(primaryErr.message || "Invalid or inactive Institute ID.");
       }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function verifyInstituteQr(rawValue) {
+    const token = String(rawValue || "").trim();
+    if (!token) {
+      setError("Please scan a valid institute QR code.");
+      return;
+    }
+
+    setError("");
+    setBusy(true);
+    try {
+      const result = await api("/auth/validate-qr", {
+        method: "POST",
+        body: JSON.stringify({ token }),
+      });
+      const scannedSpoc = result.spoc;
+      const sameSpoc = verifiedInstitute?.spoc_id && scannedSpoc?.id
+        ? verifiedInstitute.spoc_id === scannedSpoc.id
+        : verifiedInstitute?.institute_id && scannedSpoc?.institute_id
+          ? verifiedInstitute.institute_id === scannedSpoc.institute_id
+          : false;
+
+      if (!sameSpoc) {
+        setError("This QR code does not match the Institute ID you entered.");
+        return;
+      }
+
+      setSpocStage("ACCOUNT");
+    } catch (e) {
+      setError(e.message || "Invalid or inactive institute QR code.");
     } finally {
       setBusy(false);
     }
@@ -179,8 +217,8 @@ export default function Signup() {
     if (!acceptedTerms) {
       return setError("Please accept the terms and conditions.");
     }
-    if (step === "SPOC" && !verifiedInstitute) {
-      return setError("Please verify your Institute ID or scan the QR code first.");
+    if (step === "SPOC" && (!verifiedInstitute || spocStage !== "ACCOUNT")) {
+      return setError("Please verify the Institute ID and scan its QR code first.");
     }
 
     setBusy(true);
@@ -1093,6 +1131,8 @@ export default function Signup() {
               className="etn-back-btn"
               onClick={() => {
                 setStep("");
+                setSpocStage("CODE");
+                setVerifiedInstitute(null);
                 setShowScanner(false);
                 setError("");
               }}
@@ -1104,7 +1144,7 @@ export default function Signup() {
           <h1 className="etn-card-title">Create Account</h1>
           <p className="etn-card-subtitle">
             {step === "SPOC"
-              ? "Verify your Institute ID or scan your campus QR code to begin."
+              ? "Enter your Institute ID, scan its QR code, then create your account."
               : "Set up your private username and password in seconds."}
           </p>
 
@@ -1115,6 +1155,8 @@ export default function Signup() {
               className={`etn-segmented-btn ${step === "INDIVIDUAL" ? "active" : ""}`}
               onClick={() => {
                 setStep("INDIVIDUAL");
+                setSpocStage("CODE");
+                setVerifiedInstitute(null);
                 setShowScanner(false);
                 setError("");
               }}
@@ -1126,6 +1168,8 @@ export default function Signup() {
               className={`etn-segmented-btn ${step === "SPOC" ? "active" : ""}`}
               onClick={() => {
                 setStep("SPOC");
+                setSpocStage("CODE");
+                setVerifiedInstitute(null);
                 setError("");
               }}
             >
@@ -1133,10 +1177,10 @@ export default function Signup() {
             </button>
           </div>
 
-          {/* STEP 2A (By SPOC): Enter Institute ID OR Scan QR */}
-          {step === "SPOC" && !verifiedInstitute && (
+          {/* SPOC onboarding requires code verification, QR validation, then account setup. */}
+          {step === "SPOC" && spocStage !== "ACCOUNT" && (
             <div>
-              {spocSubMode === "CODE" ? (
+              {spocStage === "CODE" ? (
                 <>
                   <div className="etn-form-group">
                     <div className="etn-field-label">
@@ -1170,24 +1214,16 @@ export default function Signup() {
                   </div>
 
                   <p style={{ fontSize: "0.78rem", color: "#6b5e82", margin: "0 0 8px" }}>
-                    Enter your Institute ID manually, or scan your campus QR code to auto-fill it.
+                    Verify your Institute ID to continue to the required QR scan.
                   </p>
-
-                  <button
-                    type="button"
-                    className="etn-qr-action-btn"
-                    onClick={() => {
-                      setError("");
-                      setSpocSubMode("QR");
-                      setShowScanner(true);
-                    }}
-                  >
-                    <span>📷</span>
-                    <span>Scan Institute QR Code</span>
-                  </button>
                 </>
               ) : (
                 <div className="etn-qr-card">
+                  {verifiedInstitute && (
+                    <div className="etn-verified-card" style={{ marginBottom: "14px" }}>
+                      <span>✓ <strong>{verifiedInstitute.institute_name}</strong> ({verifiedInstitute.spoc_code})</span>
+                    </div>
+                  )}
                   {!showScanner ? (
                     <button
                       type="button"
@@ -1201,25 +1237,25 @@ export default function Signup() {
                       onClose={() => setShowScanner(false)}
                       onScan={(scannedValue) => {
                         setShowScanner(false);
-                        setSpocSubMode("CODE");
-                        verifyInstituteId(scannedValue);
+                        verifyInstituteQr(scannedValue);
                       }}
                     />
                   )}
 
                   <p style={{ fontSize: "0.78rem", color: "#6b5e82", marginTop: "10px" }}>
-                    Align the Institute QR code inside the camera frame to fetch your Institute ID automatically.
+                    Scan the QR code issued by this institute to confirm your access.
                   </p>
 
                   <button
                     type="button"
                     className="etn-link-reset-btn"
                     onClick={() => {
-                      setSpocSubMode("CODE");
+                      setSpocStage("CODE");
+                      setVerifiedInstitute(null);
                       setShowScanner(false);
                     }}
                   >
-                    Enter Institute ID manually instead
+                    Change Institute ID
                   </button>
                 </div>
               )}
@@ -1227,7 +1263,7 @@ export default function Signup() {
           )}
 
           {/* STEP 2B: Username & Password Form */}
-          {(step === "INDIVIDUAL" || verifiedInstitute) && (
+          {(step === "INDIVIDUAL" || (step === "SPOC" && spocStage === "ACCOUNT" && verifiedInstitute)) && (
             <form onSubmit={submitAccount}>
               {verifiedInstitute && (
                 <div className="etn-verified-card">
@@ -1240,6 +1276,7 @@ export default function Signup() {
                     className="etn-verified-change"
                     onClick={() => {
                       setVerifiedInstitute(null);
+                      setSpocStage("CODE");
                       setError("");
                     }}
                   >

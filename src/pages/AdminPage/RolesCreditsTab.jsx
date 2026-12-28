@@ -33,6 +33,8 @@ export default function RolesCreditsTab({ notify }) {
   const [referralAmount, setReferralAmount] = useState(50);
   const [blackboxSettings, setBlackboxSettings] = useState({ price_inr: 10 });
   const [blackboxPrice, setBlackboxPrice] = useState("10");
+  const [blackboxAvailabilityStart, setBlackboxAvailabilityStart] = useState("09:00");
+  const [blackboxAvailabilityEnd, setBlackboxAvailabilityEnd] = useState("21:00");
   const [servicePricing, setServicePricing] = useState({ EXPERT_VIDEO: 10, PEER_CHAT: 5 });
   const [blackboxReferralCodes, setBlackboxReferralCodes] = useState([]);
   const [blackboxReferralPercent, setBlackboxReferralPercent] = useState("10");
@@ -58,6 +60,8 @@ export default function RolesCreditsTab({ notify }) {
       setInstitutions(instRes.institutions || []);
       setBlackboxSettings(blackboxSettingsRes.settings || { price_inr: 10 });
       setBlackboxPrice(String(blackboxSettingsRes.settings?.price_inr ?? 10));
+      setBlackboxAvailabilityStart(String(blackboxSettingsRes.settings?.availability_start || "09:00").slice(0, 5));
+      setBlackboxAvailabilityEnd(String(blackboxSettingsRes.settings?.availability_end || "21:00").slice(0, 5));
       setBlackboxReferralCodes(blackboxCodesRes.codes || []);
       setServicePricing((previous) => {
         const next = { ...previous };
@@ -161,6 +165,30 @@ export default function RolesCreditsTab({ notify }) {
       });
       setBlackboxSettings(res.settings || { price_inr: price });
       if (notify) notify(res.message || "BlackBox price updated.");
+    } catch (err) {
+      if (notify) notify(err.message);
+    } finally {
+      setSavingBlackboxPrice(false);
+    }
+  }
+
+  async function handleSaveBlackboxAvailability(e) {
+    e.preventDefault();
+    if (!blackboxAvailabilityStart || !blackboxAvailabilityEnd || blackboxAvailabilityStart === blackboxAvailabilityEnd) {
+      if (notify) notify("Choose different start and end times.");
+      return;
+    }
+    setSavingBlackboxPrice(true);
+    try {
+      const res = await api("/admin/blackbox/settings", {
+        method: "PATCH",
+        body: JSON.stringify({
+          availability_start: blackboxAvailabilityStart,
+          availability_end: blackboxAvailabilityEnd,
+        }),
+      });
+      setBlackboxSettings((current) => ({ ...current, ...(res.settings || {}) }));
+      if (notify) notify("BlackBox mentor availability updated.");
     } catch (err) {
       if (notify) notify(err.message);
     } finally {
@@ -833,6 +861,38 @@ export default function RolesCreditsTab({ notify }) {
             <p style={{ fontSize: "0.78rem", color: "#6b5e82", margin: "10px 0 0" }}>
               Current price: ₹{Number(blackboxSettings.price_inr || 0).toFixed(2)}
             </p>
+
+            <hr style={{ border: 0, borderTop: "1px solid #eee6f8", margin: "18px 0" }} />
+            <hr style={{ border: 0, borderTop: "1px solid #eee6f8", margin: "18px 0" }} />
+            <h4 className="rc-card-title">BlackBox mentor availability</h4>
+            <p className="rc-card-desc">Users can request a mentor only inside this daily time window. Times use India Standard Time (IST).</p>
+            <form className="rc-ref-form" onSubmit={handleSaveBlackboxAvailability}>
+              <div className="rc-field" style={{ flex: 1, marginBottom: 0 }}>
+                <label className="rc-label" htmlFor="blackbox-availability-start">Available from (IST)</label>
+                <input
+                  id="blackbox-availability-start"
+                  type="time"
+                  className="rc-input"
+                  value={blackboxAvailabilityStart}
+                  onChange={(e) => setBlackboxAvailabilityStart(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="rc-field" style={{ flex: 1, marginBottom: 0 }}>
+                <label className="rc-label" htmlFor="blackbox-availability-end">Available until (IST)</label>
+                <input
+                  id="blackbox-availability-end"
+                  type="time"
+                  className="rc-input"
+                  value={blackboxAvailabilityEnd}
+                  onChange={(e) => setBlackboxAvailabilityEnd(e.target.value)}
+                  required
+                />
+              </div>
+              <button type="submit" className="rc-gen-pill-btn" disabled={savingBlackboxPrice}>
+                {savingBlackboxPrice ? "Saving..." : "Save hours"}
+              </button>
+            </form>
 
             <hr style={{ border: 0, borderTop: "1px solid #eee6f8", margin: "18px 0" }} />
             <h4 className="rc-card-title">BlackBox referral discounts</h4>

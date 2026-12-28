@@ -4,6 +4,18 @@ import { createWebRTCSession } from "../../utils/webrtcRoom";
 import loadRazorpayScript from "../../utils/loadRazorpayScript";
 import { cancelUserSession } from "../../utils/cancelSession";
 
+function formatBlackboxTime(value) {
+  const [hours, minutes] = String(value || "").slice(0, 5).split(":").map(Number);
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return value || "";
+  const date = new Date(Date.UTC(2000, 0, 1, hours, minutes));
+  return new Intl.DateTimeFormat("en-IN", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: "UTC",
+  }).format(date);
+}
+
 export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) {
   const [requestingCall, setRequestingCall] = useState(false);
   const [connecting, setConnecting] = useState(false);
@@ -188,6 +200,10 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
   }
 
   async function startRazorpayPayment() {
+    if (quote && !quote.available) {
+      setPaymentMessage("BlackBox mentors are currently outside their availability hours.");
+      return;
+    }
     const cleanCode = referralCode.trim().toUpperCase();
     if (cleanCode !== appliedCode) {
       setQuoteError("Apply your referral code before continuing.");
@@ -552,6 +568,13 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
               : "Pay directly with Razorpay."}
           </p>
 
+          <div style={{ margin: "0 0 16px", padding: "11px 13px", borderRadius: 12, background: quote?.available ? "#f0fdf4" : "#fff7ed", border: `1px solid ${quote?.available ? "#bbf7d0" : "#fed7aa"}`, color: quote?.available ? "#166534" : "#9a3412", fontSize: 13, fontWeight: 700 }}>
+            {quote?.availability
+              ? `Mentors available daily ${formatBlackboxTime(quote.availability.start)}–${formatBlackboxTime(quote.availability.end)} ${quote.availability.timezone === "Asia/Kolkata" ? "IST" : quote.availability.timezone}`
+              : "Loading mentor availability..."}
+            {quote?.availability && !quote.available && " · Booking opens during these hours."}
+          </div>
+
           <div className="bb-checkout-total">
             <span>Session price</span>
             <strong>{quoteLoading ? "Loading..." : `₹${Number(quote?.priceInr || 0).toFixed(2)}`}</strong>
@@ -614,13 +637,15 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
             <button
               type="button"
               className="bb-call-action"
-              disabled={requestingCall || checkoutModalOpen || verifyingPayment || Boolean(pendingPaymentResponse) || quoteLoading || !quote}
+              disabled={requestingCall || checkoutModalOpen || verifyingPayment || Boolean(pendingPaymentResponse) || quoteLoading || !quote || !quote.available}
               onClick={() => void startRazorpayPayment()}
             >
               {requestingCall
                 ? "Opening Razorpay..."
                 : checkoutModalOpen
                 ? "Complete payment in Razorpay..."
+                : quote && !quote.available
+                ? `Available ${formatBlackboxTime(quote.availability.start)}–${formatBlackboxTime(quote.availability.end)} IST`
                 : Number(quote?.payableInr || 0) === 0
                 ? "Start free session"
                 : `Pay ₹${Number(quote?.payableInr || 0).toFixed(2)} with Razorpay`}
