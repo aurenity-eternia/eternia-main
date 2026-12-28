@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../api";
 import MemoryConsentModal from "../../features/companion/MemoryConsentModal";
 import image from "../../assets/mizu-character.webp";
+
 const AUDIO_TYPES = [
   "audio/webm;codecs=opus",
   "audio/webm",
@@ -11,9 +12,13 @@ const AUDIO_TYPES = [
 
 const MAX_AUDIO_SIZE_BYTES = 15 * 1024 * 1024;
 const LIVE_CONNECTION_TIMEOUT_MS = 30_000;
+const LIVE_THINKING_TIMEOUT_MS = 15_000;
+const LIVE_INPUT_SAMPLE_RATE = 16000;
+const LIVE_WORKLET_FRAME_SAMPLES = 1600;
+const DEFAULT_LIVE_OUTPUT_SAMPLE_RATE = 24000;
 const SPEECH_THRESHOLD = 0.025;
 const BARGE_IN_RMS_THRESHOLD = 0.04;
-const SPEECH_END_SILENCE_MS = 850;
+const SPEECH_END_SILENCE_MS = 550;
 const BARGE_IN_SUSTAINED_SPEECH_MS = 600;
 const BARGE_IN_PAUSE_TOLERANCE_MS = 120;
 const DAILY_LIMIT_MSG =
@@ -49,13 +54,59 @@ function collapseRepeatedWords(text) {
   return output + text.slice(cursor);
 }
 
-function decodeBase64Audio(encodedAudio) {
+function decodeBase64ToBytes(encodedAudio) {
   const decoded = atob(encodedAudio);
   const bytes = new Uint8Array(decoded.length);
   for (let index = 0; index < decoded.length; index += 1) {
     bytes[index] = decoded.charCodeAt(index);
   }
-  return bytes.buffer;
+  return bytes;
+}
+
+function downsampleToInt16Pcm(
+  samples,
+  inputSampleRate,
+  targetSampleRate = LIVE_INPUT_SAMPLE_RATE
+) {
+  if (!samples || samples.length === 0) return new ArrayBuffer(0);
+  if (inputSampleRate === targetSampleRate) {
+    const out = new Int16Array(samples.length);
+    for (let i = 0; i < samples.length; i += 1) {
+      const s = Math.max(-1, Math.min(1, samples[i]));
+      out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+    }
+    return out.buffer;
+  }
+
+  const ratio = inputSampleRate / targetSampleRate;
+  const newLength = Math.max(1, Math.round(samples.length / ratio));
+  const out = new Int16Array(newLength);
+  for (let i = 0; i < newLength; i += 1) {
+    const start = Math.floor(i * ratio);
+    const end = Math.min(samples.length, Math.floor((i + 1) * ratio));
+    let sum = 0;
+    let count = 0;
+    for (let j = start; j < end; j += 1) {
+      sum += samples[j];
+      count += 1;
+    }
+    const avg = count > 0 ? sum / count : samples[Math.min(samples.length - 1, start)];
+    const clamped = Math.max(-1, Math.min(1, avg));
+    out[i] = clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff;
+  }
+  return out.buffer;
+}
+
+function pcm16LeBytesToAudioBuffer(audioContext, pcmBytes, sampleRate) {
+  const usableLength = pcmBytes.byteLength - (pcmBytes.byteLength % 2);
+  const sampleCount = usableLength / 2;
+  const view = new DataView(pcmBytes.buffer, pcmBytes.byteOffset, usableLength);
+  const buffer = audioContext.createBuffer(1, Math.max(1, sampleCount), sampleRate);
+  const channel = buffer.getChannelData(0);
+  for (let i = 0; i < sampleCount; i += 1) {
+    channel[i] = view.getInt16(i * 2, true) / 32768;
+  }
+  return buffer;
 }
 
 function MizuLiveAvatar({ state, mouthOpen, blinking }) {
@@ -82,15 +133,21 @@ function MizuLiveAvatar({ state, mouthOpen, blinking }) {
       <span className="mizu-character-sparkle mizu-sparkle-two" />
       <span className="mizu-character-speech-pulse" />
       {isSpeaking && <span className="mizu-speaking-label">Mizu is speaking</span>}
-      {isThinking && <span className="mizu-thinking-dots"><i /><i /><i /></span>}
+      {isThinking && (
+        <span className="mizu-thinking-dots">
+          <i />
+          <i />
+          <i />
+        </span>
+      )}
       {isListening && <span className="mizu-listening-dot" />}
     </div>
   );
 }
 
 export default function MizuTab({ user }) {
-  const [saaraState, setSaaraState] = useState("idle"); // idle | listening | thinking | speaking
-  const [mouthOpen, setMouthOpen] = useState(0); // 0..1 live lip-sync level
+  const [saaraState, setSaaraState] = useState("idle");
+  const [mouthOpen, setMouthOpen] = useState(0);
   const [blinking, setBlinking] = useState(false);
   const [conversationId, setConversationId] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -107,11 +164,19 @@ export default function MizuTab({ user }) {
   const busyRef = useRef(false);
   const conversationIdRef = useRef(null);
   const activeTurnIdRef = useRef(0);
+  const engineRef = useRef("gemini_live");
+  const outputSampleRateRef = useRef(DEFAULT_LIVE_OUTPUT_SAMPLE_RATE);
+  const thinkingTimeoutRef = useRef(null);
 
   // Mic & VAD refs
   const streamRef = useRef(null);
   const audioContextRef = useRef(null);
   const analyserRef = useRef(null);
+  const processorNodeRef = useRef(null);
+  const workletFallbackRef = useRef(false);
+  const pcmStreamActiveRef = useRef(false);
+  const pcmSilenceStartRef = useRef(null);
+  const pcmHasSpeechRef = useRef(false);
   const monitorFrameRef = useRef(null);
   const recorderRef = useRef(null);
   const chunksRef = useRef([]);
@@ -142,12 +207,33 @@ export default function MizuTab({ user }) {
   const socketPromiseRef = useRef(null);
   const initPromiseRef = useRef(null);
   const bottomRef = useRef(null);
+  const userId = user?.id ?? null;
+
+  const clearThinkingTimeout = useCallback(() => {
+    if (thinkingTimeoutRef.current !== null) {
+      clearTimeout(thinkingTimeoutRef.current);
+      thinkingTimeoutRef.current = null;
+    }
+  }, []);
+
+  const armThinkingTimeout = useCallback(() => {
+    clearThinkingTimeout();
+    thinkingTimeoutRef.current = setTimeout(() => {
+      if (!mountedRef.current || !sessionActiveRef.current) return;
+      if (!playbackActiveRef.current && playbackDecodingRef.current === 0) {
+        busyRef.current = false;
+        playbackStreamCompleteRef.current = false;
+        setMouthOpen(0);
+        setSaaraState("listening");
+        setError("Mizu took too long to respond. Try speaking again.");
+      }
+    }, LIVE_THINKING_TIMEOUT_MS);
+  }, [clearThinkingTimeout]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, showTranscript]);
 
-  // Natural periodic blink
   useEffect(() => {
     let blinkTimeout;
     let resetTimeout;
@@ -171,7 +257,6 @@ export default function MizuTab({ user }) {
     };
   }, []);
 
-  // Audio-driven live lip sync while speaking
   useEffect(() => {
     if (saaraState !== "speaking") {
       if (lipSyncFrameRef.current !== null) {
@@ -221,6 +306,23 @@ export default function MizuTab({ user }) {
       monitorFrameRef.current = null;
     }
 
+    if (processorNodeRef.current) {
+      try {
+        if (processorNodeRef.current.port) {
+          processorNodeRef.current.port.onmessage = null;
+        }
+        processorNodeRef.current.onaudioprocess = null;
+        processorNodeRef.current.disconnect();
+      } catch {
+        // Ignore disconnect errors.
+      }
+      processorNodeRef.current = null;
+    }
+    workletFallbackRef.current = false;
+    pcmStreamActiveRef.current = false;
+    pcmSilenceStartRef.current = null;
+    pcmHasSpeechRef.current = false;
+
     if (recorderRef.current?.state === "recording") {
       recorderRef.current.onstop = null;
       recorderRef.current.stop();
@@ -248,6 +350,7 @@ export default function MizuTab({ user }) {
 
   const stopVoiceSession = useCallback(
     (message = "") => {
+      clearThinkingTimeout();
       activeTurnIdRef.current += 1;
       sessionActiveRef.current = false;
       busyRef.current = false;
@@ -275,7 +378,7 @@ export default function MizuTab({ user }) {
             socket.send(JSON.stringify({ type: "close" }));
           }
         } catch {
-          // The socket may have disconnected during cleanup.
+          // Ignore socket send errors during teardown.
         }
         try {
           socket.close();
@@ -288,7 +391,7 @@ export default function MizuTab({ user }) {
         try {
           source.stop();
         } catch {
-          // The source may already have stopped.
+          // Ignore already-stopped sources.
         }
       });
       playbackSourcesRef.current.clear();
@@ -307,10 +410,9 @@ export default function MizuTab({ user }) {
       setSaaraState("idle");
       if (message) setError(message);
     },
-    [releaseMicrophone]
+    [clearThinkingTimeout, releaseMicrophone]
   );
 
-  // Initialize the user's Saara conversation, quota, history, and consent (deduped for StrictMode).
   useEffect(() => {
     mountedRef.current = true;
 
@@ -395,18 +497,20 @@ export default function MizuTab({ user }) {
       mountedRef.current = false;
       stopVoiceSession();
     };
-  }, [user?.id, stopVoiceSession]);
+  }, [userId, stopVoiceSession]);
 
   function interruptAssistantPlayback() {
+    clearThinkingTimeout();
+    const cancelledTurnId = activeTurnIdRef.current;
     activeTurnIdRef.current += 1;
-    if (!busyRef.current || !playbackActiveRef.current || interruptingRef.current) {
+    if (!busyRef.current && !playbackActiveRef.current && interruptingRef.current) {
       return;
     }
 
     interruptingRef.current = true;
     playbackGenerationRef.current += 1;
     playbackActiveRef.current = false;
-    playbackStreamCompleteRef.current = true;
+    playbackStreamCompleteRef.current = false;
     playbackPendingRef.current = 0;
     playbackDecodingRef.current = 0;
     playbackNextTimeRef.current = playbackContextRef.current?.currentTime ?? 0;
@@ -415,16 +519,22 @@ export default function MizuTab({ user }) {
       try {
         source.stop();
       } catch {
-        // The source may already have stopped.
+        // Ignore already-stopped sources.
       }
     });
     playbackSourcesRef.current.clear();
 
     if (socketRef.current?.readyState === WebSocket.OPEN) {
-      socketRef.current.send(JSON.stringify({
-        type: "interrupt",
-        turn_id: activeTurnIdRef.current,
-      }));
+      try {
+        socketRef.current.send(
+          JSON.stringify({
+            type: "interrupt",
+            turn_id: cancelledTurnId,
+          })
+        );
+      } catch {
+        interruptingRef.current = false;
+      }
     } else {
       interruptingRef.current = false;
     }
@@ -442,24 +552,29 @@ export default function MizuTab({ user }) {
     ) {
       return;
     }
+    clearThinkingTimeout();
     if (!mountedRef.current || !sessionActiveRef.current) return;
 
+    playbackStreamCompleteRef.current = false;
     busyRef.current = false;
     playbackActiveRef.current = false;
     setMouthOpen(0);
     setSaaraState("listening");
   }
 
-  async function playWebSocketAudio(audioBufferData, turnId) {
+  async function playWebSocketAudio(audioBytes, turnId, audioFormat = "mp3", sampleRate = null) {
     if (
       !mountedRef.current ||
       !sessionActiveRef.current ||
       interruptingRef.current ||
-      (turnId !== undefined && turnId !== activeTurnIdRef.current)
+      (turnId !== undefined &&
+        turnId !== activeTurnIdRef.current &&
+        engineRef.current !== "gemini_live")
     ) {
       return;
     }
 
+    clearThinkingTimeout();
     const playbackGeneration = playbackGenerationRef.current;
     playbackDecodingRef.current += 1;
 
@@ -482,14 +597,23 @@ export default function MizuTab({ user }) {
         playbackAnalyserRef.current = analyser;
       }
 
-      const decoded = await context.decodeAudioData(audioBufferData.slice(0));
+      let decoded;
+      if (audioFormat === "pcm_s16le") {
+        const rate =
+          Number(sampleRate) ||
+          outputSampleRateRef.current ||
+          DEFAULT_LIVE_OUTPUT_SAMPLE_RATE;
+        decoded = pcm16LeBytesToAudioBuffer(context, audioBytes, rate);
+      } else {
+        const copy = audioBytes.slice().buffer;
+        decoded = await context.decodeAudioData(copy);
+      }
 
       if (
         !mountedRef.current ||
         !sessionActiveRef.current ||
         playbackGeneration !== playbackGenerationRef.current ||
-        interruptingRef.current ||
-        (turnId !== undefined && turnId !== activeTurnIdRef.current)
+        interruptingRef.current
       ) {
         return;
       }
@@ -498,7 +622,7 @@ export default function MizuTab({ user }) {
       source.buffer = decoded;
       source.connect(playbackAnalyserRef.current);
 
-      const startAt = Math.max(context.currentTime + 0.01, playbackNextTimeRef.current);
+      const startAt = Math.max(context.currentTime + 0.015, playbackNextTimeRef.current);
       playbackNextTimeRef.current = startAt + decoded.duration;
       playbackPendingRef.current += 1;
       playbackSourcesRef.current.add(source);
@@ -522,7 +646,6 @@ export default function MizuTab({ user }) {
     }
   }
 
-  // Open & authenticate single-use WebSocket with single-flight guard
   async function ensureLiveSocket() {
     if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
       return socketRef.current;
@@ -583,11 +706,7 @@ export default function MizuTab({ user }) {
 
         socket.onmessage = (event) => {
           if (settled && !connected) return;
-
-          if (event.data instanceof ArrayBuffer) {
-            // Audio from the current backend carries its turn ID in JSON.
-            return;
-          }
+          if (event.data instanceof ArrayBuffer) return;
 
           let msg;
           try {
@@ -596,16 +715,15 @@ export default function MizuTab({ user }) {
             return;
           }
 
-          if (
-            msg.turn_id !== undefined &&
-            msg.turn_id !== activeTurnIdRef.current
-          ) {
-            return;
-          }
-
           if (msg.type === "session_ready") {
             connected = true;
             socketRef.current = socket;
+            if (msg.engine === "gemini_live" || msg.engine === "legacy_pipeline") {
+              engineRef.current = msg.engine;
+            }
+            if (typeof msg.output_sample_rate === "number" && msg.output_sample_rate > 0) {
+              outputSampleRateRef.current = msg.output_sample_rate;
+            }
             if (typeof msg.remaining_seconds === "number") {
               setRemainingSeconds(msg.remaining_seconds);
               setIsSessionExpired(msg.remaining_seconds <= 0);
@@ -615,39 +733,83 @@ export default function MizuTab({ user }) {
           }
 
           if (msg.type === "session_expired") {
+            clearThinkingTimeout();
             setIsSessionExpired(true);
+            const detail = msg.detail || DAILY_LIMIT_MSG;
             if (!connected) {
-              const detail = msg.detail || DAILY_LIMIT_MSG;
               finishConnection(new Error(detail));
-              stopVoiceSession(detail);
-              return;
             }
+            stopVoiceSession(detail);
+            return;
           }
 
-          if (msg.type === "error") {
-            if (!connected) {
-              finishConnection(
-                new Error(msg.detail || "Mizu could not connect."),
-              );
-              return;
+          if (msg.type === "audio_started") {
+            if (typeof msg.turn_id === "number" || typeof msg.turn_id === "string") {
+              activeTurnIdRef.current = msg.turn_id;
             }
-          }
-
-          if (msg.type === "interrupted" || msg.type === "interrupt_acknowledged") {
             interruptingRef.current = false;
             return;
           }
 
+          if (msg.type === "processing") {
+            armThinkingTimeout();
+            return;
+          }
+
+          if (msg.type === "interrupted" || msg.type === "interrupt_acknowledged") {
+            clearThinkingTimeout();
+            interruptingRef.current = false;
+            playbackStreamCompleteRef.current = true;
+            finishProgressivePlayback();
+            return;
+          }
+
           if (msg.type === "transcript" && msg.text) {
+            clearThinkingTimeout();
             const transcript = collapseRepeatedWords(msg.text);
-            setMessages((prev) => [
-              ...prev,
-              { id: `u-${Date.now()}-${prev.length}`, role: "user", text: transcript },
-            ]);
+            setMessages((prev) => {
+              if (
+                msg.is_final === false &&
+                prev.length > 0 &&
+                prev[prev.length - 1].role === "user" &&
+                prev[prev.length - 1].streaming
+              ) {
+                const updated = [...prev];
+                updated[updated.length - 1] = {
+                  ...updated[updated.length - 1],
+                  text: transcript,
+                };
+                return updated;
+              }
+              if (
+                msg.is_final === true &&
+                prev.length > 0 &&
+                prev[prev.length - 1].role === "user" &&
+                prev[prev.length - 1].streaming
+              ) {
+                const updated = [...prev];
+                updated[updated.length - 1] = {
+                  ...updated[updated.length - 1],
+                  text: transcript,
+                  streaming: false,
+                };
+                return updated;
+              }
+              return [
+                ...prev,
+                {
+                  id: `u-${Date.now()}-${prev.length}`,
+                  role: "user",
+                  text: transcript,
+                  streaming: msg.is_final === false,
+                },
+              ];
+            });
             return;
           }
 
           if (msg.type === "response" && msg.text) {
+            clearThinkingTimeout();
             const response = collapseRepeatedWords(msg.text);
             setMessages((prev) => [
               ...prev,
@@ -657,14 +819,21 @@ export default function MizuTab({ user }) {
           }
 
           if (msg.type === "audio" && typeof msg.audio === "string") {
+            clearThinkingTimeout();
+            interruptingRef.current = false;
+            busyRef.current = true;
+            playbackStreamCompleteRef.current = false;
             void playWebSocketAudio(
-              decodeBase64Audio(msg.audio),
+              decodeBase64ToBytes(msg.audio),
               msg.turn_id,
+              msg.format || "mp3",
+              msg.sample_rate
             );
             return;
           }
 
           if (msg.type === "turn_complete") {
+            clearThinkingTimeout();
             if (typeof msg.remaining_seconds === "number") {
               setRemainingSeconds(msg.remaining_seconds);
               if (msg.remaining_seconds === 0) {
@@ -674,35 +843,45 @@ export default function MizuTab({ user }) {
               }
             }
             playbackStreamCompleteRef.current = true;
-            finishProgressivePlayback();
-            return;
-          }
-
-          if (msg.type === "session_expired") {
-            setIsSessionExpired(true);
-            stopVoiceSession(msg.detail || DAILY_LIMIT_MSG);
+            if (playbackPendingRef.current === 0 && playbackDecodingRef.current === 0) {
+              busyRef.current = false;
+              playbackActiveRef.current = false;
+              setMouthOpen(0);
+              setSaaraState("listening");
+            } else {
+              finishProgressivePlayback();
+            }
             return;
           }
 
           if (msg.type === "error") {
+            clearThinkingTimeout();
+            if (!connected) {
+              finishConnection(new Error(msg.detail || "Mizu could not connect."));
+              return;
+            }
             playbackStreamCompleteRef.current = true;
             setError(msg.detail || "Mizu could not process your voice.");
-            finishProgressivePlayback();
+            if (playbackPendingRef.current === 0 && playbackDecodingRef.current === 0) {
+              busyRef.current = false;
+              playbackActiveRef.current = false;
+              setMouthOpen(0);
+              setSaaraState("listening");
+            } else {
+              finishProgressivePlayback();
+            }
           }
         };
 
         socket.onclose = (event) => {
+          clearThinkingTimeout();
           if (!connected && !settled) {
             const reason = event.reason ? `: ${event.reason}` : "";
-            console.warn("Mizu WebSocket closed before session readiness.", {
-              code: event.code,
-              reason: event.reason,
-            });
             finishConnection(
               new Error(
                 `Mizu connection closed before the session was ready ` +
-                  `(WebSocket code ${event.code}${reason}).`,
-              ),
+                  `(WebSocket code ${event.code}${reason}).`
+              )
             );
           }
 
@@ -713,7 +892,14 @@ export default function MizuTab({ user }) {
           if (mountedRef.current && sessionActiveRef.current && busyRef.current) {
             playbackStreamCompleteRef.current = true;
             setError("Mizu's live connection closed. Please speak again.");
-            finishProgressivePlayback();
+            if (playbackPendingRef.current === 0 && playbackDecodingRef.current === 0) {
+              busyRef.current = false;
+              playbackActiveRef.current = false;
+              setMouthOpen(0);
+              setSaaraState("listening");
+            } else {
+              finishProgressivePlayback();
+            }
           }
         };
       });
@@ -741,15 +927,22 @@ export default function MizuTab({ user }) {
     playbackStreamCompleteRef.current = false;
     playbackNextTimeRef.current = 0;
 
-    const ext = mimeType.includes("webm") ? "webm" : mimeType.includes("mp4") ? "m4a" : "wav";
+    const ext = mimeType.includes("webm")
+      ? "webm"
+      : mimeType.includes("mp4")
+      ? "m4a"
+      : "wav";
     const filename = `saara_recording.${ext}`;
 
     try {
       setSaaraState("thinking");
+      armThinkingTimeout();
       setError("");
 
       const socket = await ensureLiveSocket();
-      if (turnId !== activeTurnIdRef.current) return;
+      if (turnId !== activeTurnIdRef.current || socket.readyState !== WebSocket.OPEN) {
+        return;
+      }
 
       const ackPromise = new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
@@ -761,10 +954,7 @@ export default function MizuTab({ user }) {
           if (typeof ev.data !== "string") return;
           try {
             const parsed = JSON.parse(ev.data);
-            if (
-              parsed.type === "audio_started" &&
-              parsed.turn_id === turnId
-            ) {
+            if (parsed.type === "audio_started") {
               clearTimeout(timer);
               socket.removeEventListener("message", onAck);
               resolve();
@@ -774,7 +964,7 @@ export default function MizuTab({ user }) {
               reject(new Error(parsed.detail || "Audio upload rejected."));
             }
           } catch {
-            // Ignore non-JSON frames that are not acknowledgement messages.
+            // Ignore non-JSON frames.
           }
         }
         socket.addEventListener("message", onAck);
@@ -797,17 +987,18 @@ export default function MizuTab({ user }) {
       );
 
       await ackPromise;
-      if (turnId !== activeTurnIdRef.current) return;
+      if (turnId !== activeTurnIdRef.current || socket.readyState !== WebSocket.OPEN) {
+        return;
+      }
       const audioData = await audioBlob.arrayBuffer();
-      if (turnId !== activeTurnIdRef.current) return;
+      if (turnId !== activeTurnIdRef.current || socket.readyState !== WebSocket.OPEN) {
+        return;
+      }
       socket.send(audioData);
       socket.send(JSON.stringify({ type: "end_audio", turn_id: turnId }));
     } catch (err) {
-      if (
-        !mountedRef.current ||
-        !sessionActiveRef.current ||
-        turnId !== activeTurnIdRef.current
-      ) return;
+      clearThinkingTimeout();
+      if (!mountedRef.current || !sessionActiveRef.current) return;
       setError(err.message || "Mizu could not process your voice.");
       playbackStreamCompleteRef.current = true;
       busyRef.current = false;
@@ -881,21 +1072,167 @@ export default function MizuTab({ user }) {
       };
 
       recorder.start(250);
-      setSaaraState(busyRef.current && playbackActiveRef.current ? "speaking" : "listening");
+      setSaaraState(
+        busyRef.current && playbackActiveRef.current ? "speaking" : "listening"
+      );
     } catch (err) {
       setError(err.message || "Unable to start audio recording.");
       setSaaraState("listening");
     }
   }
 
+  function handlePcmFrame(pcmBuffer, rms) {
+    if (
+      !mountedRef.current ||
+      !sessionActiveRef.current ||
+      engineRef.current !== "gemini_live"
+    ) {
+      return;
+    }
+    const socket = socketRef.current;
+    if (!socket || socket.readyState !== WebSocket.OPEN) return;
+
+    const now = performance.now();
+
+    if (playbackActiveRef.current) {
+      if (rms > BARGE_IN_RMS_THRESHOLD) {
+        if (speechStartRef.current === null) speechStartRef.current = now;
+        if (now - speechStartRef.current >= BARGE_IN_SUSTAINED_SPEECH_MS) {
+          speechStartRef.current = null;
+          interruptAssistantPlayback();
+        }
+      } else {
+        speechStartRef.current = null;
+      }
+    }
+
+    if (rms > SPEECH_THRESHOLD) {
+      pcmSilenceStartRef.current = null;
+      if (!pcmStreamActiveRef.current) {
+        pcmStreamActiveRef.current = true;
+        pcmHasSpeechRef.current = true;
+        const turnId = ++activeTurnIdRef.current;
+        try {
+          socket.send(
+            JSON.stringify({
+              type: "start_audio",
+              turn_id: turnId,
+              page_context: {
+                pageId: "user-mizu-tab",
+                pageTitle: "Mizu AI Companion",
+                feature: "Wellbeing Companion",
+                section: "Voice Chat",
+                availableActions: ["talk to peer listener", "book expert session"],
+              },
+            })
+          );
+        } catch {
+          pcmStreamActiveRef.current = false;
+          return;
+        }
+      }
+      if (pcmBuffer.byteLength > 0) {
+        try {
+          socket.send(pcmBuffer);
+        } catch {
+          pcmStreamActiveRef.current = false;
+        }
+      }
+    } else if (pcmStreamActiveRef.current) {
+      if (pcmBuffer.byteLength > 0) {
+        try {
+          socket.send(pcmBuffer);
+        } catch {
+          pcmStreamActiveRef.current = false;
+          return;
+        }
+      }
+      if (pcmSilenceStartRef.current === null) pcmSilenceStartRef.current = now;
+      if (now - pcmSilenceStartRef.current >= SPEECH_END_SILENCE_MS) {
+        pcmStreamActiveRef.current = false;
+        pcmSilenceStartRef.current = null;
+        if (pcmHasSpeechRef.current) {
+          pcmHasSpeechRef.current = false;
+          busyRef.current = true;
+          setSaaraState("thinking");
+          armThinkingTimeout();
+          try {
+            socket.send(
+              JSON.stringify({ type: "end_audio", turn_id: activeTurnIdRef.current })
+            );
+          } catch {
+            clearThinkingTimeout();
+            busyRef.current = false;
+            setSaaraState("listening");
+          }
+        }
+      }
+    }
+  }
+
+  async function attachGeminiLivePcmStreamer(audioContext, source) {
+    if (processorNodeRef.current) return;
+
+    if (audioContext.audioWorklet && typeof AudioWorkletNode !== "undefined") {
+      try {
+        await audioContext.audioWorklet.addModule("/mizu-pcm-processor.js");
+        if (!mountedRef.current || !sessionActiveRef.current) return;
+
+        const workletNode = new AudioWorkletNode(audioContext, "mizu-pcm-processor", {
+          numberOfInputs: 1,
+          numberOfOutputs: 0,
+          processorOptions: {
+            targetSampleRate: LIVE_INPUT_SAMPLE_RATE,
+            frameSamples: LIVE_WORKLET_FRAME_SAMPLES,
+          },
+        });
+        processorNodeRef.current = workletNode;
+
+        workletNode.port.onmessage = (event) => {
+          const payload = event.data;
+          if (!payload?.buffer) return;
+          handlePcmFrame(payload.buffer, payload.rms ?? 0);
+        };
+
+        source.connect(workletNode);
+        return;
+      } catch {
+        workletFallbackRef.current = true;
+      }
+    }
+
+    const processor = audioContext.createScriptProcessor(4096, 1, 1);
+    processorNodeRef.current = processor;
+
+    processor.onaudioprocess = (event) => {
+      const input = event.inputBuffer.getChannelData(0);
+      let sum = 0;
+      for (let i = 0; i < input.length; i += 1) sum += input[i] * input[i];
+      const rms = Math.sqrt(sum / Math.max(1, input.length));
+      const pcmBuffer = downsampleToInt16Pcm(
+        input,
+        audioContext.sampleRate,
+        LIVE_INPUT_SAMPLE_RATE
+      );
+      handlePcmFrame(pcmBuffer, rms);
+    };
+
+    const muteGain = audioContext.createGain();
+    muteGain.gain.value = 0;
+    source.connect(processor);
+    processor.connect(muteGain);
+    muteGain.connect(audioContext.destination);
+  }
+
   function monitorVoiceActivity() {
+    if (engineRef.current === "gemini_live") return;
     const analyser = analyserRef.current;
     if (!analyser || !sessionActiveRef.current) return;
 
     const buffer = new Float32Array(analyser.fftSize);
 
     const monitor = () => {
-      if (!sessionActiveRef.current) return;
+      if (!sessionActiveRef.current || engineRef.current === "gemini_live") return;
 
       const canListenForBargeIn = busyRef.current && playbackActiveRef.current;
 
@@ -962,16 +1299,15 @@ export default function MizuTab({ user }) {
         }
         silenceStartRef.current = null;
         if (!recorderRef.current) startUtteranceRecording();
-      } else {
-        if (recorderRef.current?.state === "recording") {
-          if (silenceStartRef.current === null) silenceStartRef.current = now;
-          if (now - silenceStartRef.current >= SPEECH_END_SILENCE_MS) {
-            const recorder = recorderRef.current;
-            silenceStartRef.current = null;
-            if (recorder?.state === "recording") {
-              setSaaraState("thinking");
-              recorder.stop();
-            }
+      } else if (recorderRef.current?.state === "recording") {
+        if (silenceStartRef.current === null) silenceStartRef.current = now;
+        if (now - silenceStartRef.current >= SPEECH_END_SILENCE_MS) {
+          const recorder = recorderRef.current;
+          silenceStartRef.current = null;
+          if (recorder?.state === "recording") {
+            setSaaraState("thinking");
+            armThinkingTimeout();
+            recorder.stop();
           }
         }
       }
@@ -1014,7 +1350,6 @@ export default function MizuTab({ user }) {
       source.connect(analyser);
       analyserRef.current = analyser;
 
-      // Pre-connect WebSocket immediately when user clicks Speak
       await ensureLiveSocket();
 
       sessionActiveRef.current = true;
@@ -1024,7 +1359,12 @@ export default function MizuTab({ user }) {
 
       setIsSessionActive(true);
       setSaaraState("listening");
-      monitorVoiceActivity();
+
+      if (engineRef.current === "gemini_live") {
+        await attachGeminiLivePcmStreamer(audioContext, source);
+      } else {
+        monitorVoiceActivity();
+      }
     } catch (err) {
       releaseMicrophone();
       setSaaraState("idle");
@@ -1107,7 +1447,6 @@ export default function MizuTab({ user }) {
           transition: transform 0.2s ease, box-shadow 0.2s ease;
           animation: mizu-float 3.8s ease-in-out infinite;
         }
-        /* Animated Mizu character: uses the supplied character artwork. */
         .mizu-character-wrap {
           position: relative;
           isolation: isolate;
@@ -1240,25 +1579,6 @@ export default function MizuTab({ user }) {
         @keyframes mizu-character-speak-art { from { transform: scale(1) translateY(0); } to { transform: scale(calc(1 + var(--mizu-mouth-motion) * .012)) translateY(-2px); } }
         @keyframes mizu-speech-pulse { 0% { transform: scale(.55); opacity: .9; } 100% { transform: scale(1.9); opacity: 0; } }
         @media (max-width: 600px) { .mizu-character-wrap { width: 190px; } }
-
-        .mizu-svg-wrap.listening {
-          box-shadow: 0 10px 26px rgba(139, 92, 246, 0.26);
-        }
-        .mizu-svg-wrap.thinking {
-          animation: mizu-think 1.5s ease-in-out infinite;
-        }
-        .mizu-svg-wrap.speaking {
-          transform: scale(1.03);
-          box-shadow: 0 12px 28px rgba(236, 72, 153, 0.3);
-          animation: none;
-        }
-        .mizu-svg-avatar {
-          width: 100%;
-          height: 100%;
-          border-radius: 50%;
-          display: block;
-          overflow: hidden;
-        }
         .mizu-wave-box {
           display: inline-flex;
           align-items: center;
@@ -1280,47 +1600,17 @@ export default function MizuTab({ user }) {
           transition: transform 90ms ease, opacity 200ms ease;
           animation: mizu-wave-idle 2.4s ease-in-out infinite;
         }
-        .mizu-wave-box.listening .mizu-wave-bar {
-          animation: mizu-wave-listen 1.1s ease-in-out infinite;
-        }
-        .mizu-wave-box.thinking .mizu-wave-bar {
-          animation: mizu-wave-think 0.9s ease-in-out infinite;
-        }
-        .mizu-wave-box.speaking .mizu-wave-bar {
-          animation: none;
-        }
-        @keyframes mizu-float {
-          0%, 100% { transform: translateY(0px); }
-          50% { transform: translateY(-3px); }
-        }
-        @keyframes mizu-think {
-          0%, 100% { transform: scale(1); }
-          50% { transform: scale(1.025); }
-        }
-        @keyframes mizu-wave-idle {
-          0%, 100% { transform: scaleY(0.28); opacity: 0.45; }
-          50% { transform: scaleY(0.5); opacity: 0.7; }
-        }
-        @keyframes mizu-wave-listen {
-          0%, 100% { transform: scaleY(0.32); opacity: 0.7; }
-          50% { transform: scaleY(0.88); opacity: 1; }
-        }
-        @keyframes mizu-wave-think {
-          0%, 100% { transform: scaleY(0.3); opacity: 0.55; }
-          50% { transform: scaleY(0.75); opacity: 0.95; }
-        }
+        .mizu-wave-box.listening .mizu-wave-bar { animation: mizu-wave-listen 1.1s ease-in-out infinite; }
+        .mizu-wave-box.thinking .mizu-wave-bar { animation: mizu-wave-think 0.9s ease-in-out infinite; }
+        .mizu-wave-box.speaking .mizu-wave-bar { animation: none; }
+        @keyframes mizu-float { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-3px); } }
+        @keyframes mizu-wave-idle { 0%, 100% { transform: scaleY(0.28); opacity: 0.45; } 50% { transform: scaleY(0.5); opacity: 0.7; } }
+        @keyframes mizu-wave-listen { 0%, 100% { transform: scaleY(0.32); opacity: 0.7; } 50% { transform: scaleY(0.88); opacity: 1; } }
+        @keyframes mizu-wave-think { 0%, 100% { transform: scaleY(0.3); opacity: 0.55; } 50% { transform: scaleY(0.75); opacity: 0.95; } }
         @media (max-width: 600px) {
-          .mizu-box {
-            padding: 14px 14px 18px;
-            border-radius: 20px;
-          }
-          .mizu-box-top {
-            flex-direction: column;
-            align-items: flex-start;
-          }
-          .mizu-svg-wrap {
-            width: 116px;
-          }
+          .mizu-box { padding: 14px 14px 18px; border-radius: 20px; }
+          .mizu-box-top { flex-direction: column; align-items: flex-start; }
+          .mizu-svg-wrap { width: 116px; }
         }
       `}</style>
 
@@ -1459,7 +1749,10 @@ export default function MizuTab({ user }) {
             color: "#ffffff",
             fontWeight: 700,
             fontSize: "0.92rem",
-            cursor: isInitializing || !conversationId || isSessionExpired ? "not-allowed" : "pointer",
+            cursor:
+              isInitializing || !conversationId || isSessionExpired
+                ? "not-allowed"
+                : "pointer",
             opacity: isInitializing || !conversationId || isSessionExpired ? 0.6 : 1,
             boxShadow: isSessionActive
               ? "0 8px 20px rgba(220, 38, 38, 0.24)"
@@ -1470,13 +1763,19 @@ export default function MizuTab({ user }) {
         </button>
 
         {error && (
-          <p style={{ color: "#b91c1c", fontSize: "0.84rem", fontWeight: 600, marginTop: "10px" }}>
+          <p
+            style={{
+              color: "#b91c1c",
+              fontSize: "0.84rem",
+              fontWeight: 600,
+              marginTop: "10px",
+            }}
+          >
             {error}
           </p>
         )}
       </div>
 
-      {/* Collapsible Transcript */}
       {showTranscript && (
         <div
           style={{
