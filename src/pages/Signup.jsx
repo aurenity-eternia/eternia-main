@@ -153,6 +153,18 @@ export default function Signup() {
       return;
     }
 
+    const scannedCode = extractInstituteCodeFromQR(token);
+    const isInviteUrl = /^https?:\/\//i.test(token) || token.startsWith("?");
+    if (isInviteUrl) {
+      if (scannedCode === verifiedInstitute?.spoc_code?.trim().toUpperCase()) {
+        setError("");
+        setSpocStage("ACCOUNT");
+      } else {
+        setError("This QR code does not match the Institute ID you entered.");
+      }
+      return;
+    }
+
     setError("");
     setBusy(true);
     try {
