@@ -8,6 +8,7 @@ import { api } from "../api";
 export default function ChangePassword() {
   const { user, markPasswordChanged } = useAuth();
   const navigate = useNavigate();
+  const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
@@ -30,7 +31,7 @@ export default function ChangePassword() {
     try {
       await api("/auth/change-password", {
         method: "POST",
-        body: JSON.stringify({ newPassword }),
+        body: JSON.stringify({ currentPassword, newPassword }),
       });
 
       // Update context state BEFORE navigating so ProtectedRoute won't bounce
@@ -50,6 +51,16 @@ export default function ChangePassword() {
         <p>Please update your temporary password before continuing.</p>
         {error && <div className="auth-error">{error}</div>}
         <form onSubmit={handleSubmit}>
+          {!user?.mustChangePassword && (
+            <input
+              type="password"
+              autoComplete="current-password"
+              placeholder="Current password"
+              value={currentPassword}
+              onChange={(event) => setCurrentPassword(event.target.value)}
+              required
+            />
+          )}
           <input
             type="password"
             placeholder="New password (min 8 characters)"

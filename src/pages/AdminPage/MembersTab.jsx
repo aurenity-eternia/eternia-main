@@ -571,6 +571,16 @@ export default function MembersTab({ onNavigate, notify }) {
                       >
                         {subLabel}
                       </small>
+                      {m.full_name && m.full_name !== m.username && (
+                        <small style={{ display: "block", marginTop: 3, color: "#6b5e82", fontSize: ".7rem" }}>
+                          Name: {m.full_name}
+                        </small>
+                      )}
+                      {m.emergency_contact_number && (
+                        <small style={{ display: "block", marginTop: 3, color: "#5b3d82", fontSize: ".7rem" }}>
+                          Emergency: {m.emergency_contact_number}
+                        </small>
+                      )}
                     </div>
                   </div>
 

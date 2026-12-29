@@ -2,12 +2,17 @@ import React, { useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../api";
 import { createWebRTCSession } from "../utils/webrtcRoom";
+import { raiseComplaint } from "../utils/raiseComplaint";
 import "../style/UserDashboard.css";
 
 export default function MentorDashboard() {
   const { user, logout } = useAuth();
   const [sessions, setSessions] = useState([]);
   const [slots, setSlots] = useState([]);
+  const [clinicSlots, setClinicSlots] = useState([]);
+  const [clinicSettings, setClinicSettings] = useState({ is_enabled: true, start_time: "11:00", end_time: "14:00", slot_duration_minutes: 30 });
+  const [newClinicSlotTime, setNewClinicSlotTime] = useState("");
+  const [addingClinicSlot, setAddingClinicSlot] = useState(false);
   const [newSlotTime, setNewSlotTime] = useState("");
   const [addingSlot, setAddingSlot] = useState(false);
 
@@ -37,6 +42,8 @@ export default function MentorDashboard() {
       const res = await api("/mentor/dashboard");
       setSessions(res.sessions || []);
       setSlots(res.slots || []);
+      setClinicSlots(res.clinicSlots || []);
+      setClinicSettings(res.clinicSettings || clinicSettings);
       setSpecialty(res.profile?.specialty || "");
       setBio(res.profile?.bio || "");
     } catch (err) {
@@ -95,6 +102,30 @@ export default function MentorDashboard() {
     } catch (err) {
       notify(err.message);
     }
+  }
+
+  async function handleAddClinicSlot(event) {
+    event.preventDefault();
+    if (!newClinicSlotTime) return notify("Choose a Thursday participant slot time.");
+    setAddingClinicSlot(true);
+    try {
+      const result = await api("/mentor/clinic-slots", {
+        method: "POST",
+        body: JSON.stringify({ slotStart: new Date(newClinicSlotTime).toISOString() }),
+      });
+      notify(result.message || "Clinic participant slot published.");
+      setNewClinicSlotTime("");
+      await loadData();
+    } catch (error) { notify(error.message); }
+    finally { setAddingClinicSlot(false); }
+  }
+
+  async function handleDeleteClinicSlot(slotId) {
+    try {
+      const result = await api(`/mentor/clinic-slots/${slotId}`, { method: "DELETE" });
+      notify(result.message || "Clinic slot removed.");
+      await loadData();
+    } catch (error) { notify(error.message); }
   }
 
   async function handleBookingResponse(sessionId, action) {
@@ -179,6 +210,12 @@ export default function MentorDashboard() {
   const upcomingSessions = sessions.filter(
     (s) => s.status !== "COMPLETED" && s.status !== "CANCELLED"
   );
+  const incomingRequests = sessions.filter((s) => s.status === "PENDING_APPROVAL" || (s.session_type === "THURSDAY_CLINIC" && s.status === "PENDING"));
+  const mentorSessions = sessions.filter((s) => s.provider_id === user?.id);
+  const scheduledSessions = upcomingSessions.filter((s) => s.status !== "PENDING_APPROVAL");
+  const todaySessionCount = mentorSessions.filter((s) =>
+    s.scheduled_at && new Date(s.scheduled_at).toDateString() === new Date().toDateString()
+  ).length;
 
   return (
     <div className="mnt-shell">
@@ -278,6 +315,17 @@ export default function MentorDashboard() {
           border: 1px solid #ebe2fa;
           box-shadow: 0 10px 28px rgba(45, 16, 84, 0.04);
         }
+        .mnt-stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+        .mnt-stat-card { min-width: 0; padding: 16px 18px; border: 1px solid #e8def6; border-radius: 18px; background: #fff; box-shadow: 0 8px 22px rgba(45, 16, 84, .035); }
+        .mnt-stat-label { color: #746486; font-size: .74rem; font-weight: 750; letter-spacing: .04em; }
+        .mnt-stat-value { color: #24074d; font-size: 1.55rem; font-weight: 850; margin-top: 5px; line-height: 1.1; }
+        .mnt-stat-note { color: #8b7ca6; font-size: .73rem; margin-top: 5px; }
+        .mnt-table-wrap { overflow-x: auto; }
+        .mnt-session-table { width: 100%; border-collapse: collapse; text-align: left; }
+        .mnt-session-table th { padding: 10px 12px; color: #817392; font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; border-bottom: 1px solid #eee6f8; }
+        .mnt-session-table td { padding: 13px 12px; color: #342448; font-size: .82rem; border-bottom: 1px solid #f2edf8; }
+        .mnt-session-table tr:last-child td { border-bottom: 0; }
+        .mnt-session-status { display: inline-block; padding: 4px 9px; border-radius: 999px; background: #f2ebfc; color: #5b21b6; font-size: .68rem; font-weight: 750; }
 
         .mnt-flag-banner {
           display: flex;
@@ -520,7 +568,9 @@ export default function MentorDashboard() {
           .mnt-video-grid {
             grid-template-columns: 1fr;
           }
+          .mnt-stat-grid { grid-template-columns: 1fr 1fr; }
         }
+        @media (max-width: 560px) { .mnt-stat-grid { grid-template-columns: 1fr; } }
       `}</style>
 
       {/* Top Pill Navbar */}
@@ -546,6 +596,60 @@ export default function MentorDashboard() {
             Publish your available time slots, approve student requests, and conduct 30-minute video sessions.
           </p>
         </div>
+
+        <section className="mnt-card">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 14 }}>
+            <div><div className="mnt-kicker">UP NEXT</div><h2 style={{ margin: "4px 0 0", color: "#160c28", fontSize: "1.2rem" }}>Incoming requests</h2></div>
+            <span className="mnt-status-pill pending">{incomingRequests.length} waiting</span>
+          </div>
+          {incomingRequests.length === 0 ? (
+            <p style={{ margin: 0, color: "#7c6d96", fontSize: ".85rem" }}>No appointment requests need your approval.</p>
+          ) : incomingRequests.map((s) => (
+            <article key={s.id} className="mnt-session-row">
+              <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
+                <span className="mnt-init-badge">{(s.student?.username || "ST").slice(0, 2).toUpperCase()}</span>
+                {s.session_type === "THURSDAY_CLINIC" && <span className="mnt-status-pill approved">FREE CLINIC</span>}
+                <div><strong style={{ display: "block", color: "#160c28", fontSize: ".9rem" }}>{s.student?.username || "Student"}</strong><small style={{ color: "#7c6d96" }}>Requested · {s.scheduled_at ? new Date(s.scheduled_at).toLocaleString() : "Time pending"}</small></div>
+              </div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button type="button" className="mnt-btn-accept" onClick={() => handleBookingResponse(s.id, "ACCEPT")}>Accept</button>
+                <button type="button" className="mnt-btn-danger" onClick={() => handleBookingResponse(s.id, "DECLINE")}>Decline</button>
+              </div>
+            </article>
+          ))}
+        </section>
+
+        <section className="mnt-card">
+          <div className="mnt-kicker">EXPERT MANAGED PARTICIPANT SLOTS</div>
+          <h2 style={{ margin: "4px 0 7px", color: "#160c28", fontSize: "1.2rem" }}>Thursday Clinic</h2>
+          <p style={{ margin: "0 0 14px", color: "#7c6d96", fontSize: ".85rem" }}>
+            {clinicSettings.is_enabled
+              ? `Publish free participant slots on Thursday between ${String(clinicSettings.start_time).slice(0, 5)} and ${String(clinicSettings.end_time).slice(0, 5)} IST. Each slot is ${clinicSettings.slot_duration_minutes} minutes and the first user to book it gets the place.`
+              : "Clinic bookings are paused by admin."}
+          </p>
+          <form onSubmit={handleAddClinicSlot} style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
+            <input className="usr-input" type="datetime-local" value={newClinicSlotTime} onChange={(event) => setNewClinicSlotTime(event.target.value)} required style={{ flex: "1 1 250px", maxWidth: 360 }} />
+            <button type="submit" className="mnt-btn-accept" disabled={addingClinicSlot || !clinicSettings.is_enabled}>{addingClinicSlot ? "Publishing..." : "Publish participant slot"}</button>
+          </form>
+          {clinicSlots.length === 0 ? (
+            <p style={{ margin: 0, color: "#7c6d96", fontSize: ".84rem" }}>No upcoming clinic participant slots. Publish a Thursday time to open a place for booking.</p>
+          ) : (
+            <div className="mnt-slots-wrap">
+              {clinicSlots.map((slot) => (
+                <div key={slot.id} className={`mnt-slot-chip ${slot.is_booked ? "booked" : "open"}`} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span>{new Date(slot.slot_start).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}{slot.is_booked ? ` · Reserved by ${slot.student?.username || "participant"}` : " · Open"}</span>
+                  {!slot.is_booked && <button type="button" onClick={() => handleDeleteClinicSlot(slot.id)} aria-label="Remove clinic participant slot" style={{ border: 0, background: "transparent", color: "#a31938", fontWeight: 800, cursor: "pointer" }}>×</button>}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="mnt-stat-grid" aria-label="Mentor session overview">
+          <article className="mnt-stat-card"><div className="mnt-stat-label">TOTAL SESSIONS</div><div className="mnt-stat-value">{mentorSessions.length}</div><div className="mnt-stat-note">Appointments assigned to you</div></article>
+          <article className="mnt-stat-card"><div className="mnt-stat-label">TODAY</div><div className="mnt-stat-value">{todaySessionCount}</div><div className="mnt-stat-note">Appointments scheduled today</div></article>
+          <article className="mnt-stat-card"><div className="mnt-stat-label">UPCOMING REQUESTS</div><div className="mnt-stat-value">{incomingRequests.length}</div><div className="mnt-stat-note">Waiting for your response</div></article>
+        </section>
 
         {/* Active Video Consultation Room */}
         {activeRoom && (
@@ -659,12 +763,31 @@ export default function MentorDashboard() {
               >
                 Save &amp; Complete
               </button>
+              <button type="button" className="mnt-btn-soft" onClick={() => raiseComplaint(activeRoom.id, notify)}>
+                Raise complaint
+              </button>
               <button type="button" className="mnt-btn-danger" onClick={endCall}>
                 Leave Room
               </button>
             </div>
           </div>
         )}
+
+        <section className="mnt-card">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 14 }}>
+            <div><div className="mnt-kicker">APPOINTMENT SCHEDULE</div><h2 style={{ margin: "4px 0 0", color: "#160c28", fontSize: "1.2rem" }}>Session time table</h2></div>
+            <span className="mnt-status-pill approved">{mentorSessions.length} sessions</span>
+          </div>
+          {mentorSessions.length === 0 ? <p style={{ margin: 0, color: "#7c6d96", fontSize: ".85rem" }}>Accepted appointments will appear here.</p> : (
+            <div className="mnt-table-wrap"><table className="mnt-session-table">
+              <thead><tr><th>Student</th><th>Date</th><th>Session time</th><th>Duration</th><th>Status</th></tr></thead>
+              <tbody>{mentorSessions.slice().sort((a, b) => new Date(b.scheduled_at || b.created_at) - new Date(a.scheduled_at || a.created_at)).slice(0, 12).map((s) => {
+                const stamp = new Date(s.scheduled_at || s.created_at);
+                return <tr key={s.id}><td>{s.student?.username || "Student"}</td><td>{stamp.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })}</td><td>{stamp.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</td><td>{s.duration_minutes != null ? `${s.duration_minutes} min` : `${s.max_duration_minutes || 30} min`}</td><td><span className="mnt-session-status">{s.status}</span></td></tr>;
+              })}</tbody>
+            </table></div>
+          )}
+        </section>
 
         {/* Main 2-Column Workspace */}
         <div className="mnt-grid-2">
@@ -684,17 +807,17 @@ export default function MentorDashboard() {
                   fontWeight: 700,
                 }}
               >
-                {upcomingSessions.length} active
+                {scheduledSessions.length} upcoming
               </span>
             </div>
 
-            {upcomingSessions.length === 0 && (
+            {scheduledSessions.length === 0 && (
               <div style={{ textAlign: "center", padding: "2.25rem 1rem", color: "#7c6d96", fontSize: "0.85rem" }}>
                 No booking requests or upcoming sessions right now.
               </div>
             )}
 
-            {upcomingSessions.map((s) => {
+            {scheduledSessions.map((s) => {
               const studentName = s.student?.username || "Student";
               const isPending = s.status === "PENDING_APPROVAL";
 

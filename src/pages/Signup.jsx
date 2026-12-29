@@ -2,8 +2,9 @@ import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import QRScanner from "../components/QRScanner";
 import { api } from "../api";
-import "../style/Auth.css";
-
+// import "../style/Auth.css";
+import "../style/Signup.css";
+import eterniaLogo from "../assets/logo.png";
 const RECOVERY_QUESTIONS = [
   { id: 1, text: "What was the name of your first pet?" },
   { id: 2, text: "In what city or town were you born?" },
@@ -16,6 +17,29 @@ const RECOVERY_QUESTIONS = [
   { id: 9, text: "What was the model of your first mobile phone?" },
   { id: 10, text: "What is your dream travel destination?" },
 ];
+
+const SIGNUP_DRAFT_KEY = "eternia_signup_draft_v1";
+
+function readSignupDraft() {
+  try {
+    const raw = sessionStorage.getItem(SIGNUP_DRAFT_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSignupDraft(draft) {
+  try {
+    if (!draft || !draft.step) {
+      sessionStorage.removeItem(SIGNUP_DRAFT_KEY);
+    } else {
+      sessionStorage.setItem(SIGNUP_DRAFT_KEY, JSON.stringify(draft));
+    }
+  } catch {
+    // Ignore storage quota or privacy-mode errors
+  }
+}
 
 // Extracts Institute / SPOC code whether the QR encodes a plain code, JSON, or a full URL (?spoc=... / ?institute=...)
 function extractInstituteCodeFromQR(rawValue) {
@@ -58,23 +82,37 @@ function extractInstituteCodeFromQR(rawValue) {
   return trimmed.toUpperCase();
 }
 
+function getPasswordStrength(pw) {
+  if (!pw) return { label: "", color: "#e2d6f8", width: "0%" };
+  if (pw.length < 6) return { label: "Too short", color: "#ef4444", width: "30%" };
+  const hasNumOrSym = /[\d!@#$%^&*]/.test(pw);
+  if (pw.length >= 8 && hasNumOrSym) {
+    return { label: "Strong", color: "#10b981", width: "100%" };
+  }
+  return { label: "Good", color: "#f59e0b", width: "66%" };
+}
+
 export default function Signup() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
   // "" (Mode Choice) | "INDIVIDUAL" | "SPOC" | "QUESTIONS"
   const [step, setStep] = useState("");
-  const [spocStage, setSpocStage] = useState("CODE"); // SPOC flow: code, QR scan, account
+  const [spocStage, setSpocStage] = useState("CODE"); // CODE | SCAN | ACCOUNT
   const [instituteCode, setInstituteCode] = useState("");
   const [verifiedInstitute, setVerifiedInstitute] = useState(null);
   const [showScanner, setShowScanner] = useState(false);
+  const [draftHydrated, setDraftHydrated] = useState(false);
 
   // Account fields
+  const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
+  const [emergencyContactNumber, setEmergencyContactNumber] = useState("");
   const [usernameStatus, setUsernameStatus] = useState(null); // null | "available" | "taken" | "checking"
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword1, setShowConfirmPassword1] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [createdProfileId, setCreatedProfileId] = useState(null);
 
@@ -86,9 +124,15 @@ export default function Signup() {
   ]);
 
   const [error, setError] = useState("");
+  const [errorTick, setErrorTick] = useState(0);
   const [busy, setBusy] = useState(false);
 
-  // Auto-switch to By SPOC & verify if student arrived via scanned QR URL
+  function showError(msg) {
+    setError(msg);
+    setErrorTick((n) => n + 1);
+  }
+
+  // Restore draft on refresh (unless arriving via a QR invite URL)
   useEffect(() => {
     const paramCode =
       searchParams.get("spoc") ||
@@ -99,14 +143,61 @@ export default function Signup() {
       const clean = extractInstituteCodeFromQR(paramCode);
       setStep("SPOC");
       setInstituteCode(clean);
+      setDraftHydrated(true);
       verifyInstituteId(clean);
+      return;
     }
-  }, []);
+
+    const saved = readSignupDraft();
+    if (saved && saved.step !== "QUESTIONS") {
+      if (saved.step) setStep(saved.step);
+      if (saved.spocStage) setSpocStage(saved.spocStage);
+      if (typeof saved.instituteCode === "string") {
+        setInstituteCode(saved.instituteCode);
+      }
+      if (saved.verifiedInstitute) {
+        setVerifiedInstitute(saved.verifiedInstitute);
+      }
+      if (typeof saved.username === "string") {
+        setUsername(saved.username);
+      }
+      if (typeof saved.acceptedTerms === "boolean") {
+        setAcceptedTerms(saved.acceptedTerms);
+      }
+    }
+    setDraftHydrated(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+
+  // Persist non-sensitive signup progress in sessionStorage across reloads
+  useEffect(() => {
+    if (!draftHydrated) return;
+    if (step === "QUESTIONS") {
+      writeSignupDraft(null);
+      return;
+    }
+    writeSignupDraft({
+      step,
+      spocStage,
+      instituteCode,
+      verifiedInstitute,
+      username,
+      acceptedTerms,
+    });
+  }, [
+    draftHydrated,
+    step,
+    spocStage,
+    instituteCode,
+    verifiedInstitute,
+    username,
+    acceptedTerms,
+  ]);
 
   async function verifyInstituteId(rawInput) {
     const cleanCode = extractInstituteCodeFromQR(rawInput);
     if (!cleanCode) {
-      setError("Please enter or scan a valid Institute ID.");
+      showError("Please enter or scan a valid Institute ID.");
       return;
     }
 
@@ -139,7 +230,7 @@ export default function Signup() {
         });
         setSpocStage("SCAN");
       } catch {
-        setError(primaryErr.message || "Invalid or inactive Institute ID.");
+        showError(primaryErr.message || "Invalid or inactive Institute ID.");
       }
     } finally {
       setBusy(false);
@@ -149,7 +240,7 @@ export default function Signup() {
   async function verifyInstituteQr(rawValue) {
     const token = String(rawValue || "").trim();
     if (!token) {
-      setError("Please scan a valid institute QR code.");
+      showError("Please scan a valid institute QR code.");
       return;
     }
 
@@ -160,7 +251,7 @@ export default function Signup() {
         setError("");
         setSpocStage("ACCOUNT");
       } else {
-        setError("This QR code does not match the Institute ID you entered.");
+        showError("This QR code does not match the Institute ID you entered.");
       }
       return;
     }
@@ -173,20 +264,21 @@ export default function Signup() {
         body: JSON.stringify({ token }),
       });
       const scannedSpoc = result.spoc;
-      const sameSpoc = verifiedInstitute?.spoc_id && scannedSpoc?.id
-        ? verifiedInstitute.spoc_id === scannedSpoc.id
-        : verifiedInstitute?.institute_id && scannedSpoc?.institute_id
-          ? verifiedInstitute.institute_id === scannedSpoc.institute_id
-          : false;
+      const sameSpoc =
+        verifiedInstitute?.spoc_id && scannedSpoc?.id
+          ? verifiedInstitute.spoc_id === scannedSpoc.id
+          : verifiedInstitute?.institute_id && scannedSpoc?.institute_id
+            ? verifiedInstitute.institute_id === scannedSpoc.institute_id
+            : false;
 
       if (!sameSpoc) {
-        setError("This QR code does not match the Institute ID you entered.");
+        showError("This QR code does not match the Institute ID you entered.");
         return;
       }
 
       setSpocStage("ACCOUNT");
     } catch (e) {
-      setError(e.message || "Invalid or inactive institute QR code.");
+      showError(e.message || "Invalid or inactive institute QR code.");
     } finally {
       setBusy(false);
     }
@@ -196,7 +288,7 @@ export default function Signup() {
     const clean = username.trim();
     if (clean.length < 3) {
       setUsernameStatus(null);
-      return setError("Username must be at least 3 characters.");
+      return showError("Username must be at least 3 characters.");
     }
     setError("");
     setUsernameStatus("checking");
@@ -204,11 +296,11 @@ export default function Signup() {
       const r = await api(`/auth/check-username/${encodeURIComponent(clean)}`);
       setUsernameStatus(r.available ? "available" : "taken");
       if (!r.available) {
-        setError("Username is already taken. Try another.");
+        showError("Username is already taken. Try another.");
       }
     } catch (e) {
       setUsernameStatus(null);
-      setError(e.message);
+      showError(e.message);
     }
   }
 
@@ -218,49 +310,51 @@ export default function Signup() {
 
     const cleanUsername = username.trim().toLowerCase();
     if (cleanUsername.length < 3) {
-      return setError("Username must be at least 3 characters.");
+      return showError("Username must be at least 3 characters.");
     }
     if (password.length < 6) {
-      return setError("Password must be at least 6 characters.");
+      return showError("Password must be at least 6 characters.");
     }
     if (password !== confirm) {
-      return setError("Passwords do not match.");
+      return showError("Passwords do not match.");
     }
     if (!acceptedTerms) {
-      return setError("Please accept the terms and conditions.");
+      return showError("Please accept the terms and conditions.");
     }
     if (step === "SPOC" && (!verifiedInstitute || spocStage !== "ACCOUNT")) {
-      return setError("Please verify the Institute ID and scan its QR code first.");
+      return showError("Please verify the Institute ID and scan its QR code first.");
     }
 
     setBusy(true);
     try {
-      let result;
-      if (step === "SPOC") {
-        result = await api("/auth/register-spoc", {
-          method: "POST",
-          body: JSON.stringify({
-            spocCode: verifiedInstitute.spoc_code,
-            username: cleanUsername,
-            password,
-          }),
-        });
-      } else {
-        result = await api("/auth/register", {
-          method: "POST",
-          body: JSON.stringify({
-            username: cleanUsername,
-            password,
-            method: "INDIVIDUAL",
-          }),
-        });
-      }
+      const result =
+        step === "SPOC"
+          ? await api("/auth/register-spoc", {
+              method: "POST",
+              body: JSON.stringify({
+                spocCode: verifiedInstitute.spoc_code,
+                fullName: fullName.trim(),
+                username: cleanUsername,
+                password,
+                emergencyContactNumber: emergencyContactNumber.trim(),
+              }),
+            })
+          : await api("/auth/register", {
+              method: "POST",
+              body: JSON.stringify({
+                username: cleanUsername,
+                password,
+                method: "INDIVIDUAL",
+                fullName: fullName.trim(),
+                emergencyContactNumber: emergencyContactNumber.trim(),
+              }),
+            });
 
       setUsername(cleanUsername);
       setCreatedProfileId(result.user.id);
       setStep("QUESTIONS");
     } catch (e) {
-      setError(e.message);
+      showError(e.message);
     } finally {
       setBusy(false);
     }
@@ -280,7 +374,7 @@ export default function Signup() {
       (s) => !s.questionId || !s.answer.trim()
     );
     if (incomplete) {
-      return setError("Please select all 3 questions and provide an answer for each.");
+      return showError("Please select all 3 questions and provide an answer for each.");
     }
 
     setBusy(true);
@@ -296,676 +390,52 @@ export default function Signup() {
           })),
         }),
       });
+      writeSignupDraft(null);
       navigate(`/login?username=${encodeURIComponent(username)}&registered=1`, {
         replace: true,
       });
     } catch (e) {
-      setError(e.message);
+      showError(e.message);
     } finally {
       setBusy(false);
     }
   }
 
-  // Password strength indicator
-  const getPasswordStrength = (pw) => {
-    if (!pw) return { label: "", color: "#e2d6f8", width: "0%" };
-    if (pw.length < 6) return { label: "Too short", color: "#ef4444", width: "30%" };
-    const hasNumOrSym = /[\d!@#$%^&*]/.test(pw);
-    if (pw.length >= 8 && hasNumOrSym) {
-      return { label: "Strong", color: "#10b981", width: "100%" };
-    }
-    return { label: "Good", color: "#f59e0b", width: "66%" };
-  };
   const pwStrength = getPasswordStrength(password);
 
-  const sharedStyles = (
-    <style>{`
-      .etn-page-shell {
-        position: relative;
-        min-height: 100vh;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        overflow-x: hidden;
-        padding: 5.5rem 16px 3rem;
-        background:
-          radial-gradient(circle at 12% 18%, rgba(168, 85, 247, 0.16), transparent 36%),
-          radial-gradient(circle at 88% 82%, rgba(109, 40, 217, 0.14), transparent 40%),
-          linear-gradient(160deg, #faf7ff 0%, #f2eaff 50%, #ebe0ff 100%);
-      }
-
-      .etn-orb {
-        position: fixed;
-        border-radius: 50%;
-        filter: blur(65px);
-        pointer-events: none;
-        z-index: 0;
-      }
-      .etn-orb-1 {
-        width: 300px;
-        height: 300px;
-        top: -70px;
-        right: -50px;
-        background: rgba(168, 85, 247, 0.22);
-      }
-      .etn-orb-2 {
-        width: 280px;
-        height: 280px;
-        bottom: -80px;
-        left: -60px;
-        background: rgba(91, 33, 182, 0.16);
-      }
-
-      /* Top Bar */
-      .etn-auth-topbar {
-        position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        z-index: 30;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 18px 36px;
-        pointer-events: none;
-      }
-      .etn-auth-topbar > * {
-        pointer-events: auto;
-      }
-      .etn-brand-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 10px;
-        padding: 9px 18px;
-        border-radius: 999px;
-        background: rgba(255, 255, 255, 0.88);
-        backdrop-filter: blur(14px);
-        border: 1px solid rgba(109, 40, 217, 0.16);
-        color: #24074d;
-        font-weight: 800;
-        font-size: 1.05rem;
-        text-decoration: none;
-        box-shadow: 0 8px 24px rgba(36, 7, 77, 0.08);
-      }
-      .etn-brand-dot {
-        width: 10px;
-        height: 10px;
-        border-radius: 50%;
-        background: linear-gradient(135deg, #6d28d9, #c084fc);
-        box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.2);
-      }
-      .etn-signin-chip {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 9px 18px;
-        border-radius: 999px;
-        background: #24074d;
-        color: #ffffff;
-        font-size: 0.82rem;
-        font-weight: 800;
-        text-decoration: none;
-        box-shadow: 0 10px 24px rgba(36, 7, 77, 0.22);
-        transition: transform 0.18s ease, box-shadow 0.18s ease;
-      }
-      .etn-signin-chip:hover {
-        transform: translateY(-1px);
-        box-shadow: 0 14px 28px rgba(36, 7, 77, 0.3);
-      }
-
-      /* Main Single Card */
-      .etn-card-container {
-        position: relative;
-        z-index: 5;
-        width: 100%;
-        max-width: 468px;
-        margin: 0 auto;
-      }
-      .etn-glass-panel {
-        background: rgba(255, 255, 255, 0.94);
-        backdrop-filter: blur(20px);
-        border: 1px solid #ffffff;
-        border-radius: 28px;
-        padding: 32px 30px 28px;
-        box-shadow:
-          0 28px 60px rgba(36, 7, 77, 0.12),
-          0 2px 10px rgba(109, 40, 217, 0.06);
-        animation: etnFadeUp 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-      }
-      @keyframes etnFadeUp {
-        from { opacity: 0; transform: translateY(10px); }
-        to { opacity: 1; transform: translateY(0); }
-      }
-
-      .etn-kicker-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 5px 12px;
-        border-radius: 999px;
-        background: linear-gradient(135deg, #f5effd, #ede2ff);
-        border: 1px solid #dfd2f7;
-        color: #5b21b6;
-        font-size: 0.69rem;
-        font-weight: 800;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-      }
-
-      /* Mode Choice Screen */
-      .etn-choice-header {
-        position: relative;
-        z-index: 5;
-        text-align: center;
-        max-width: 540px;
-        margin: 0 auto 2rem;
-      }
-      .etn-choice-grid {
-        position: relative;
-        z-index: 5;
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-        gap: 18px;
-        width: 100%;
-        max-width: 620px;
-      }
-      .etn-choice-card {
-        width: 100% !important;
-        margin: 0 !important;
-        text-align: left !important;
-        padding: 26px 24px !important;
-        border-radius: 24px !important;
-        background: rgba(255, 255, 255, 0.92) !important;
-        backdrop-filter: blur(18px);
-        border: 1.5px solid rgba(109, 40, 217, 0.16) !important;
-        box-shadow: 0 20px 44px rgba(36, 7, 77, 0.1) !important;
-        cursor: pointer;
-        transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease !important;
-      }
-      .etn-choice-card:hover {
-        transform: translateY(-4px) !important;
-        border-color: #6d28d9 !important;
-        box-shadow: 0 26px 52px rgba(36, 7, 77, 0.16) !important;
-      }
-      .etn-card-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        width: 100%;
-        margin-bottom: 14px;
-      }
-      .etn-icon-circle {
-        width: 48px;
-        height: 48px;
-        border-radius: 15px;
-        background: linear-gradient(135deg, #efe7fb 0%, #e1d2fa 100%);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.4rem;
-      }
-      .etn-card-arrow {
-        width: 32px;
-        height: 32px;
-        border-radius: 50%;
-        background: #f5effd;
-        color: #24074d;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-weight: 800;
-        font-size: 0.9rem;
-      }
-      .etn-choice-card strong {
-        display: block;
-        font-size: 1.12rem;
-        color: #160c28;
-        margin-bottom: 6px;
-      }
-      .etn-choice-card span {
-        display: block;
-        font-size: 0.85rem;
-        color: #5b4d75;
-        line-height: 1.45;
-        font-weight: 400;
-      }
-
-      /* Card Top Bar */
-      .etn-card-top-bar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 14px;
-      }
-      .etn-back-btn {
-        width: auto !important;
-        min-width: unset !important;
-        margin: 0 !important;
-        padding: 6px 12px !important;
-        border-radius: 999px !important;
-        background: #f5effd !important;
-        border: 1px solid #e3d6f7 !important;
-        color: #4c1d95 !important;
-        font-size: 0.76rem !important;
-        font-weight: 700 !important;
-        cursor: pointer;
-        box-shadow: none !important;
-        line-height: 1.2 !important;
-      }
-      .etn-back-btn:hover {
-        background: #ebe0ff !important;
-      }
-
-      .etn-card-title {
-        margin: 0 0 6px;
-        font-size: 1.72rem;
-        font-weight: 800;
-        color: #180733;
-        letter-spacing: -0.02em;
-      }
-      .etn-card-subtitle {
-        margin: 0 0 1.25rem;
-        font-size: 0.88rem;
-        color: #5b4d75;
-        line-height: 1.5;
-      }
-
-      /* Clean Custom Segmented Toggle (Replaces broken Auth.css toggle) */
-      .etn-segmented-track {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 6px;
-        padding: 5px;
-        background: #f2ebfc;
-        border: 1px solid #e4d6f8;
-        border-radius: 16px;
-        margin-bottom: 1.2rem;
-      }
-      .etn-segmented-btn {
-        width: 100% !important;
-        margin: 0 !important;
-        padding: 10px 14px !important;
-        border-radius: 12px !important;
-        border: none !important;
-        background: transparent !important;
-        color: #5b4d75 !important;
-        font-size: 0.86rem !important;
-        font-weight: 700 !important;
-        cursor: pointer;
-        box-shadow: none !important;
-        transition: all 0.2s ease !important;
-      }
-      .etn-segmented-btn.active {
-        background: linear-gradient(135deg, #4c1d95 0%, #24074d 100%) !important;
-        color: #ffffff !important;
-        box-shadow: 0 6px 16px rgba(36, 7, 77, 0.24) !important;
-      }
-
-      /* Form Fields */
-      .etn-form-group {
-        margin-bottom: 15px;
-      }
-      .etn-field-label {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        font-size: 0.79rem;
-        font-weight: 700;
-        color: #2e0d59;
-        margin-bottom: 6px;
-      }
-      .etn-field-hint {
-        font-size: 0.73rem;
-        color: #6b5e82;
-        font-weight: 500;
-      }
-
-      /* Input Shell with Embedded Right Action Button */
-      .etn-input-shell {
-        position: relative;
-        display: flex;
-        align-items: center;
-        width: 100%;
-      }
-      .etn-input-icon {
-        position: absolute;
-        left: 14px;
-        top: 50%;
-        transform: translateY(-50%);
-        color: #7c699c;
-        font-size: 0.92rem;
-        pointer-events: none;
-        z-index: 2;
-      }
-      .etn-input-clean {
-        width: 100% !important;
-        margin: 0 !important;
-        padding: 13px 16px 13px 40px !important;
-        border-radius: 15px !important;
-        border: 1.5px solid #e2d6f8 !important;
-        background: #fcfaff !important;
-        color: #180733 !important;
-        font-size: 0.92rem !important;
-        box-sizing: border-box !important;
-        transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease !important;
-      }
-      .etn-input-clean:focus {
-        outline: none !important;
-        background: #ffffff !important;
-        border-color: #7c3aed !important;
-        box-shadow: 0 0 0 4px rgba(124, 58, 237, 0.12) !important;
-      }
-      .etn-input-clean.has-action {
-        padding-right: 84px !important;
-      }
-
-      /* Embedded Pill Action Button (Check / Show / Verify) */
-      .etn-inline-pill-btn {
-        position: absolute !important;
-        right: 9px !important;
-        top: 50% !important;
-        transform: translateY(-50%) !important;
-        width: auto !important;
-        min-width: unset !important;
-        margin: 0 !important;
-        z-index: 2;
-        background: #f3ecff !important;
-        border: 1px solid #dfd0f7 !important;
-        border-radius: 10px !important;
-        color: #4c1d95 !important;
-        font-size: 0.74rem !important;
-        font-weight: 700 !important;
-        cursor: pointer;
-        padding: 6px 11px !important;
-        line-height: 1.15 !important;
-        box-shadow: none !important;
-        transition: background 0.15s ease, color 0.15s ease !important;
-      }
-      .etn-inline-pill-btn:hover:not(:disabled) {
-        background: #4c1d95 !important;
-        color: #ffffff !important;
-        border-color: #4c1d95 !important;
-        transform: translateY(-50%) !important;
-      }
-
-      /* Password Strength Meter */
-      .etn-strength-bar {
-        height: 4px;
-        width: 100%;
-        background: #ede6f8;
-        border-radius: 999px;
-        margin-top: 7px;
-        overflow: hidden;
-      }
-      .etn-strength-fill {
-        height: 100%;
-        border-radius: 999px;
-        transition: width 0.25s ease, background-color 0.25s ease;
-      }
-
-      /* Clean Left-Aligned Checkbox Row */
-      .etn-terms-row {
-        display: flex !important;
-        align-items: center !important;
-        justify-content: flex-start !important;
-        gap: 10px !important;
-        margin: 14px 0 18px !important;
-        cursor: pointer;
-        user-select: none;
-        text-align: left !important;
-      }
-      .etn-terms-row input[type="checkbox"] {
-        width: 17px !important;
-        height: 17px !important;
-        min-width: 17px !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        accent-color: #6d28d9;
-        cursor: pointer;
-        flex-shrink: 0;
-      }
-      .etn-terms-row span {
-        font-size: 0.83rem;
-        color: #4c3d66;
-        font-weight: 600;
-        line-height: 1.35;
-      }
-
-      /* Status Pills */
-      .etn-status-pill {
-        font-size: 0.71rem;
-        font-weight: 700;
-        padding: 2px 9px;
-        border-radius: 999px;
-      }
-      .etn-status-pill.ok {
-        background: #dcfce7;
-        color: #15803d;
-      }
-      .etn-status-pill.bad {
-        background: #fee2e2;
-        color: #b91c1c;
-      }
-
-      /* Verified Institute Badge */
-      .etn-verified-card {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        padding: 11px 14px;
-        border-radius: 14px;
-        background: #ecfdf5;
-        border: 1px solid #a7f3d0;
-        color: #065f46;
-        font-size: 0.83rem;
-        margin-bottom: 14px;
-      }
-      .etn-verified-change {
-        width: auto !important;
-        min-width: unset !important;
-        margin: 0 !important;
-        padding: 4px 9px !important;
-        border-radius: 8px !important;
-        background: #d1fae5 !important;
-        border: none !important;
-        box-shadow: none !important;
-        color: #065f46 !important;
-        font-size: 0.74rem !important;
-        font-weight: 700 !important;
-        cursor: pointer;
-      }
-
-      /* QR Section */
-      .etn-qr-card {
-        background: #faf7ff;
-        border: 1.5px dashed #cbb5f2;
-        border-radius: 18px;
-        padding: 18px;
-        text-align: center;
-      }
-      .etn-qr-action-btn {
-        width: 100% !important;
-        margin-top: 12px !important;
-        padding: 12px 16px !important;
-        border-radius: 14px !important;
-        border: 1.5px solid #d5c3f5 !important;
-        background: #f5effd !important;
-        color: #24074d !important;
-        font-size: 0.85rem !important;
-        font-weight: 700 !important;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        cursor: pointer;
-        box-shadow: none !important;
-        transition: all 0.18s ease !important;
-      }
-      .etn-qr-action-btn:hover {
-        background: #24074d !important;
-        color: #ffffff !important;
-        border-color: #24074d !important;
-      }
-      .etn-link-reset-btn {
-        width: auto !important;
-        min-width: unset !important;
-        margin: 10px auto 0 !important;
-        padding: 4px 8px !important;
-        background: none !important;
-        border: none !important;
-        box-shadow: none !important;
-        color: #6d28d9 !important;
-        font-size: 0.8rem !important;
-        font-weight: 700 !important;
-        text-decoration: underline;
-        cursor: pointer;
-      }
-
-      /* Submit & Error */
-      .etn-error-banner {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        background: #fef2f2;
-        color: #b91c1c;
-        border: 1px solid #fecaca;
-        border-radius: 14px;
-        padding: 10px 14px;
-        font-size: 0.82rem;
-        font-weight: 600;
-        margin-top: 12px;
-      }
-      .etn-submit-btn {
-        width: 100% !important;
-        margin: 0 !important;
-        padding: 14px 20px !important;
-        border-radius: 16px !important;
-        font-size: 0.91rem !important;
-        font-weight: 800 !important;
-        letter-spacing: 0.03em;
-        box-shadow: 0 12px 26px rgba(109, 40, 217, 0.26) !important;
-        transition: transform 0.18s ease, box-shadow 0.18s ease !important;
-      }
-      .etn-submit-btn:hover:not(:disabled) {
-        transform: translateY(-1.5px);
-        box-shadow: 0 16px 32px rgba(109, 40, 217, 0.34) !important;
-      }
-
-      /* Bottom Sign In Card */
-      .etn-divider {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        margin: 22px 0 14px;
-        color: #7b6d94;
-        font-size: 0.72rem;
-        font-weight: 800;
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-      }
-      .etn-divider::before,
-      .etn-divider::after {
-        content: "";
-        flex: 1;
-        height: 1px;
-        background: linear-gradient(90deg, transparent, #dfd2f7, transparent);
-      }
-      .etn-signin-card {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        padding: 14px 16px;
-        border-radius: 18px;
-        background: linear-gradient(135deg, #f8f4ff 0%, #efe6ff 100%);
-        border: 1.5px solid #d5c2f7;
-        text-decoration: none;
-        transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
-      }
-      .etn-signin-card:hover {
-        transform: translateY(-2px);
-        border-color: #6d28d9;
-        box-shadow: 0 12px 24px rgba(36, 7, 77, 0.11);
-      }
-      .etn-signin-title {
-        display: block;
-        font-size: 0.94rem;
-        font-weight: 800;
-        color: #24074d;
-      }
-      .etn-signin-sub {
-        display: block;
-        font-size: 0.76rem;
-        color: #5b4d75;
-        margin-top: 2px;
-      }
-      .etn-signin-cta {
-        display: inline-flex;
-        align-items: center;
-        padding: 8px 14px;
-        border-radius: 999px;
-        background: #24074d;
-        color: #ffffff;
-        font-size: 0.77rem;
-        font-weight: 800;
-        white-space: nowrap;
-      }
-
-      /* Questions Card */
-      .etn-q-card-box {
-        background: #faf7ff;
-        border: 1.5px solid #e3d6f7;
-        border-radius: 18px;
-        padding: 14px;
-        margin-bottom: 12px;
-      }
-      .etn-q-num {
-        display: inline-block;
-        font-size: 0.69rem;
-        font-weight: 800;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        background: #24074d;
-        color: #ffffff;
-        padding: 3px 10px;
-        border-radius: 999px;
-        margin-bottom: 8px;
-      }
-
-      @media (max-width: 640px) {
-        .etn-auth-topbar { padding: 14px 16px; }
-        .etn-glass-panel { padding: 26px 20px 22px; border-radius: 24px; }
-      }
-    `}</style>
+  const renderChrome = (rightSlot) => (
+    <>
+      <div className="etn-orb etn-orb-1" aria-hidden="true" />
+      <div className="etn-orb etn-orb-2" aria-hidden="true" />
+      <header className="etn-auth-topbar">
+        <Link to="/" className="login-brand">
+                  <img
+                    src={eterniaLogo}
+                    alt="Eternia Logo"
+                    className="login-brand-logo"
+                  />
+        </Link>
+        {rightSlot}
+      </header>
+    </>
   );
 
-  // SCREEN 1: Choose Signup Mode (Individual vs By SPOC)
+  // SCREEN 1: Choose Signup Mode
   if (!step) {
     return (
-      <div className="etn-page-shell">
-        {sharedStyles}
-        <div className="etn-orb etn-orb-1" />
-        <div className="etn-orb etn-orb-2" />
-
-        <header className="etn-auth-topbar">
-          <Link to="/" className="etn-brand-pill">
-            <span className="etn-brand-dot" />
-            Eternia
-          </Link>
+      <div className="etn-signup-shell">
+        {renderChrome(
           <Link to="/login" className="etn-signin-chip">
-            Sign In →
+            Sign In <span className="etn-arrow" aria-hidden="true">→</span>
           </Link>
-        </header>
+        )}
 
         <div className="etn-choice-header">
-          <span className="etn-kicker-badge">✦ WELLBEING SANCTUARY</span>
-          <h1 style={{ margin: "12px 0 10px", color: "#180733", fontSize: "2rem", fontWeight: 800 }}>
-            How would you like to register?
-          </h1>
-          <p style={{ margin: 0, color: "#5b4d75", fontSize: "0.95rem", lineHeight: 1.55 }}>
-            Join individually for personal mental wellness support, or register through your college using your Institute ID or QR code.
+          <span className="etn-kicker-badge">✦ Wellbeing Sanctuary</span>
+          <h1 className="etn-choice-title">How would you like to register?</h1>
+          <p className="etn-choice-subtitle">
+            Join individually for personal mental wellness support, or register
+            through your college using your Institute ID or QR code.
           </p>
         </div>
 
@@ -979,12 +449,13 @@ export default function Signup() {
             }}
           >
             <div className="etn-card-top">
-              <div className="etn-icon-circle">👥</div>
-              <span className="etn-card-arrow">→</span>
+              <div className="etn-icon-circle" aria-hidden="true">👥</div>
+              {/* <span className="etn-card-arrow" aria-hidden="true">→</span> */}
             </div>
             <strong>Individual Signup</strong>
             <span>
-              Direct personal registration with instant access to Mizu AI, Peer Listeners, and Expert Connect.
+              Direct personal registration with instant access to Mizu AI, Peer
+              Listeners, and Expert Connect.
             </span>
           </button>
 
@@ -997,39 +468,26 @@ export default function Signup() {
             }}
           >
             <div className="etn-card-top">
-              <div className="etn-icon-circle">🏛️</div>
-              <span className="etn-card-arrow">→</span>
+              <div className="etn-icon-circle" aria-hidden="true">🏛️</div>
+              {/* <span className="etn-card-arrow" aria-hidden="true">→</span> */}
             </div>
             <strong>By SPOC (Institute)</strong>
             <span>
-              Enter your Institute ID or scan your campus QR code to link with your college wellness program.
+              Enter your Institute ID or scan your campus QR code to link with
+              your college wellness program.
             </span>
           </button>
         </div>
 
-        <div
-          style={{
-            position: "relative",
-            zIndex: 5,
-            marginTop: "2rem",
-            textAlign: "center",
-            fontSize: "0.9rem",
-            color: "#5b4d75",
-          }}
-        >
+        <p className="etn-choice-footer">
           Already have an Eternia account?{" "}
-          <Link
-            to="/login"
-            style={{ color: "#24074d", fontWeight: 800, textDecoration: "underline" }}
-          >
-            Sign in to Dashboard
-          </Link>
-        </div>
+          <Link to="/login">Sign in to Dashboard</Link>
+        </p>
       </div>
     );
   }
 
-  // SCREEN 3: Select & Answer 3 Security Recovery Questions
+  // SCREEN 3: 3 Recovery Questions
   if (step === "QUESTIONS") {
     const chosenIds = selections.map((s) => String(s.questionId));
     const answeredCount = selections.filter(
@@ -1037,44 +495,40 @@ export default function Signup() {
     ).length;
 
     return (
-      <div className="etn-page-shell">
-        {sharedStyles}
-        <div className="etn-orb etn-orb-1" />
-        <div className="etn-orb etn-orb-2" />
-
-        <header className="etn-auth-topbar">
-          <Link to="/" className="etn-brand-pill">
-            <span className="etn-brand-dot" />
-            Eternia
-          </Link>
-          <span className="etn-kicker-badge" style={{ margin: 0 }}>
+      <div className="etn-signup-shell">
+        {renderChrome(
+          <span className="etn-kicker-badge etn-progress-pill">
             {answeredCount} / 3 Completed
           </span>
-        </header>
+        )}
 
-        <div className="etn-card-container" style={{ maxWidth: "510px" }}>
+        <div className="etn-card-container etn-card-container--wide">
           <form className="etn-glass-panel" onSubmit={submitRecoveryQuestions}>
             <div className="etn-card-top-bar">
-              <span className="etn-kicker-badge">✦ FINAL STEP · ACCOUNT RECOVERY</span>
+              <span className="etn-kicker-badge">✦ Final Step · Recovery</span>
             </div>
 
-            <h2 className="etn-card-title" style={{ fontSize: "1.55rem" }}>
-              Set 3 Security Questions
-            </h2>
+            <h2 className="etn-card-title">Set 3 Security Questions</h2>
             <p className="etn-card-subtitle">
-              Pick 3 questions and save your answers. You&apos;ll use these if you ever need to reset your password.
+              Pick 3 questions and save your answers. You&apos;ll use these if you
+              ever need to reset your password.
             </p>
 
             {selections.map((sel, index) => (
               <div key={index} className="etn-q-card-box">
                 <span className="etn-q-num">Question {index + 1}</span>
                 <select
-                  className="eternia-select"
+                  className="etn-select-clean"
+                  aria-label={`Security question ${index + 1}`}
                   value={sel.questionId}
-                  onChange={(e) => updateSelection(index, "questionId", e.target.value)}
+                  onChange={(e) =>
+                    updateSelection(index, "questionId", e.target.value)
+                  }
                   required
                 >
-                  <option value="">Choose security question {index + 1}...</option>
+                  <option value="">
+                    Choose security question {index + 1}…
+                  </option>
                   {RECOVERY_QUESTIONS.filter(
                     (q) =>
                       String(q.id) === String(sel.questionId) ||
@@ -1088,11 +542,12 @@ export default function Signup() {
 
                 {sel.questionId && (
                   <input
-                    className="etn-input-clean"
-                    style={{ marginTop: "0.6rem", paddingLeft: "15px", background: "#ffffff" }}
+                    className="etn-input-clean etn-q-answer"
                     placeholder={`Type your answer for Question ${index + 1}`}
                     value={sel.answer}
-                    onChange={(e) => updateSelection(index, "answer", e.target.value)}
+                    onChange={(e) =>
+                      updateSelection(index, "answer", e.target.value)
+                    }
                     required
                   />
                 )}
@@ -1100,14 +555,28 @@ export default function Signup() {
             ))}
 
             {error && (
-              <div className="etn-error-banner" style={{ marginBottom: "14px" }}>
-                <span>⚠️</span>
+              <div key={errorTick} className="etn-error-banner" role="alert">
+                <span aria-hidden="true">⚠️</span>
                 <span>{error}</span>
               </div>
             )}
 
-            <button className="eternia-gradient-btn etn-submit-btn" disabled={busy}>
-              {busy ? "SAVING..." : "FINISH & GO TO SIGN IN →"}
+            <button
+              type="submit"
+              className="etn-submit-btn"
+              disabled={busy}
+            >
+              {busy ? (
+                <span className="etn-btn-loading">
+                  <span className="etn-spinner" aria-hidden="true" />
+                  Saving…
+                </span>
+              ) : (
+                <>
+                  Finish &amp; Go to Sign In{" "}
+                  <span className="etn-arrow" aria-hidden="true">→</span>
+                </>
+              )}
             </button>
           </form>
         </div>
@@ -1115,33 +584,29 @@ export default function Signup() {
     );
   }
 
-  // SCREEN 2: Single-Card Create Account (Individual OR By SPOC)
-  return (
-    <div className="etn-page-shell">
-      {sharedStyles}
-      <div className="etn-orb etn-orb-1" />
-      <div className="etn-orb etn-orb-2" />
+  // SCREEN 2: Create Account (Individual OR By SPOC)
+  const spocStepIndex =
+    spocStage === "CODE" ? 1 : spocStage === "SCAN" ? 2 : 3;
 
-      <header className="etn-auth-topbar">
-        <Link to="/" className="etn-brand-pill">
-          <span className="etn-brand-dot" />
-          Eternia
-        </Link>
+  return (
+    <div className="etn-signup-shell">
+      {renderChrome(
         <Link to="/login" className="etn-signin-chip">
-          Sign In →
+          Sign In <span className="etn-arrow" aria-hidden="true">→</span>
         </Link>
-      </header>
+      )}
 
       <div className="etn-card-container">
         <div className="etn-glass-panel">
           <div className="etn-card-top-bar">
             <span className="etn-kicker-badge">
-              {step === "SPOC" ? "🏛️ CAMPUS ONBOARDING" : "✦ PERSONAL ACCOUNT"}
+              {step === "SPOC" ? "🏛️ Campus Onboarding" : "✦ Personal Account"}
             </span>
             <button
               type="button"
               className="etn-back-btn"
               onClick={() => {
+                writeSignupDraft(null);
                 setStep("");
                 setSpocStage("CODE");
                 setVerifiedInstitute(null);
@@ -1160,11 +625,13 @@ export default function Signup() {
               : "Set up your private username and password in seconds."}
           </p>
 
-          {/* Clean Segmented Mode Toggle */}
-          <div className="etn-segmented-track">
+          {/* Segmented Mode Toggle */}
+          <div className="etn-segmented-track" role="tablist" aria-label="Signup mode">
             <button
               type="button"
-              className={`etn-segmented-btn ${step === "INDIVIDUAL" ? "active" : ""}`}
+              role="tab"
+              aria-selected={step === "INDIVIDUAL"}
+              className={`etn-segmented-btn ${step === "INDIVIDUAL" ? "is-active" : ""}`}
               onClick={() => {
                 setStep("INDIVIDUAL");
                 setSpocStage("CODE");
@@ -1177,7 +644,9 @@ export default function Signup() {
             </button>
             <button
               type="button"
-              className={`etn-segmented-btn ${step === "SPOC" ? "active" : ""}`}
+              role="tab"
+              aria-selected={step === "SPOC"}
+              className={`etn-segmented-btn ${step === "SPOC" ? "is-active" : ""}`}
               onClick={() => {
                 setStep("SPOC");
                 setSpocStage("CODE");
@@ -1189,24 +658,38 @@ export default function Signup() {
             </button>
           </div>
 
-          {/* SPOC onboarding requires code verification, QR validation, then account setup. */}
+          {/* SPOC Stepper */}
+          {step === "SPOC" && (
+            <div className="etn-stepper" aria-label="SPOC verification progress">
+              <span className={spocStepIndex >= 1 ? "is-done" : ""}>1. ID</span>
+              <span className="etn-stepper-line" aria-hidden="true" />
+              <span className={spocStepIndex >= 2 ? "is-done" : ""}>2. QR</span>
+              <span className="etn-stepper-line" aria-hidden="true" />
+              <span className={spocStepIndex >= 3 ? "is-done" : ""}>3. Account</span>
+            </div>
+          )}
+
+          {/* SPOC Code / QR Flow */}
           {step === "SPOC" && spocStage !== "ACCOUNT" && (
-            <div>
+            <div className="etn-stage-anim">
               {spocStage === "CODE" ? (
                 <>
                   <div className="etn-form-group">
-                    <div className="etn-field-label">
+                    <label className="etn-field-label" htmlFor="etn-spoc-code">
                       <span>Institute ID</span>
                       <span className="etn-field-hint">Required for SPOC signup</span>
-                    </div>
+                    </label>
 
                     <div className="etn-input-shell">
-                      <span className="etn-input-icon">🏛️</span>
+                      <span className="etn-input-icon" aria-hidden="true">🏛️</span>
                       <input
+                        id="etn-spoc-code"
                         className="etn-input-clean has-action"
                         placeholder="e.g. ETN-IITD-4821"
                         value={instituteCode}
-                        onChange={(e) => setInstituteCode(e.target.value.toUpperCase())}
+                        onChange={(e) =>
+                          setInstituteCode(e.target.value.toUpperCase())
+                        }
                         onKeyDown={(e) => {
                           if (e.key === "Enter") {
                             e.preventDefault();
@@ -1220,26 +703,30 @@ export default function Signup() {
                         disabled={busy}
                         onClick={() => verifyInstituteId(instituteCode)}
                       >
-                        {busy ? "..." : "Verify →"}
+                        {busy ? "…" : "Verify →"}
                       </button>
                     </div>
                   </div>
 
-                  <p style={{ fontSize: "0.78rem", color: "#6b5e82", margin: "0 0 8px" }}>
+                  <p className="etn-helper-copy">
                     Verify your Institute ID to continue to the required QR scan.
                   </p>
                 </>
               ) : (
                 <div className="etn-qr-card">
                   {verifiedInstitute && (
-                    <div className="etn-verified-card" style={{ marginBottom: "14px" }}>
-                      <span>✓ <strong>{verifiedInstitute.institute_name}</strong> ({verifiedInstitute.spoc_code})</span>
+                    <div className="etn-verified-card">
+                      <span>
+                        ✓ <strong>{verifiedInstitute.institute_name}</strong> (
+                        {verifiedInstitute.spoc_code})
+                      </span>
                     </div>
                   )}
+
                   {!showScanner ? (
                     <button
                       type="button"
-                      className="eternia-gradient-btn etn-submit-btn"
+                      className="etn-submit-btn"
                       onClick={() => setShowScanner(true)}
                     >
                       Open Camera to Scan QR
@@ -1254,7 +741,7 @@ export default function Signup() {
                     />
                   )}
 
-                  <p style={{ fontSize: "0.78rem", color: "#6b5e82", marginTop: "10px" }}>
+                  <p className="etn-helper-copy">
                     Scan the QR code issued by this institute to confirm your access.
                   </p>
 
@@ -1274,9 +761,10 @@ export default function Signup() {
             </div>
           )}
 
-          {/* STEP 2B: Username & Password Form */}
-          {(step === "INDIVIDUAL" || (step === "SPOC" && spocStage === "ACCOUNT" && verifiedInstitute)) && (
-            <form onSubmit={submitAccount}>
+          {/* Account Credentials Form */}
+          {(step === "INDIVIDUAL" ||
+            (step === "SPOC" && spocStage === "ACCOUNT" && verifiedInstitute)) && (
+            <form className="etn-stage-anim" onSubmit={submitAccount}>
               {verifiedInstitute && (
                 <div className="etn-verified-card">
                   <span>
@@ -1297,20 +785,35 @@ export default function Signup() {
                 </div>
               )}
 
-              {/* Username Field */}
               <div className="etn-form-group">
-                <div className="etn-field-label">
+                <label className="etn-field-label" htmlFor="etn-signup-name">Full name</label>
+                <input
+                  id="etn-signup-name"
+                  className="etn-input-clean"
+                  type="text"
+                  autoComplete="name"
+                  placeholder="Enter your name"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  maxLength={100}
+                  required
+                />
+              </div>
+
+              <div className="etn-form-group">
+                <label className="etn-field-label" htmlFor="etn-signup-user">
                   <span>Username</span>
                   {usernameStatus === "available" && (
-                    <span className="etn-status-pill ok">✓ Available</span>
+                    <span className="etn-status-pill is-ok">✓ Available</span>
                   )}
                   {usernameStatus === "taken" && (
-                    <span className="etn-status-pill bad">✕ Taken</span>
+                    <span className="etn-status-pill is-bad">✕ Taken</span>
                   )}
-                </div>
+                </label>
                 <div className="etn-input-shell">
-                  {/* <span className="etn-input-icon">@</span> */}
+                  {/* <span className="etn-input-icon" aria-hidden="true">@</span> */}
                   <input
+                    id="etn-signup-user"
                     className="etn-input-clean has-action"
                     placeholder="Choose a unique username"
                     value={username}
@@ -1318,7 +821,7 @@ export default function Signup() {
                       setUsername(e.target.value);
                       setUsernameStatus(null);
                     }}
-                    minLength="3"
+                    minLength={3}
                     required
                   />
                   <button
@@ -1326,40 +829,61 @@ export default function Signup() {
                     className="etn-inline-pill-btn"
                     onClick={checkUsername}
                   >
-                    {usernameStatus === "checking" ? "..." : "Check"}
+                    {usernameStatus === "checking" ? "…" : "Check"}
                   </button>
                 </div>
               </div>
 
-              {/* Password Field */}
               <div className="etn-form-group">
-                <div className="etn-field-label">
+                <label className="etn-field-label" htmlFor="etn-signup-emergency-number">
+                  <span>Emergency contact number</span>
+                  <span className="etn-field-hint">Optional · visible only to you and admins</span>
+                </label>
+                <input
+                  id="etn-signup-emergency-number"
+                  className="etn-input-clean"
+                  type="tel"
+                  autoComplete="tel"
+                  inputMode="tel"
+                  placeholder="Include country code if needed"
+                  value={emergencyContactNumber}
+                  onChange={(e) => setEmergencyContactNumber(e.target.value)}
+                  maxLength={20}
+                  pattern="[+]?[0-9 ().-]{7,20}"
+                  title="Enter a valid phone number with 7 to 15 digits."
+                />
+              </div>
+
+              <div className="etn-form-group">
+                <label className="etn-field-label" htmlFor="etn-signup-pass">
                   <span>Password</span>
                   <span className="etn-field-hint">
                     {password ? pwStrength.label : "Min 6 characters"}
                   </span>
-                </div>
+                </label>
                 <div className="etn-input-shell">
-                  {/* <span className="etn-input-icon">•••</span> */}
+                  {/* <span className="etn-input-icon" aria-hidden="true">•••</span> */}
                   <input
+                    id="etn-signup-pass"
                     className="etn-input-clean has-action"
                     type={showPassword ? "text" : "password"}
-                    placeholder="Create Password"
+                    placeholder="Create password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    minLength="6"
+                    minLength={6}
                     required
                   />
                   <button
                     type="button"
                     className="etn-inline-pill-btn"
+                    aria-pressed={showPassword}
                     onClick={() => setShowPassword((prev) => !prev)}
                   >
                     {showPassword ? "Hide" : "Show"}
                   </button>
                 </div>
                 {password && (
-                  <div className="etn-strength-bar">
+                  <div className="etn-strength-bar" aria-hidden="true">
                     <div
                       className="etn-strength-fill"
                       style={{
@@ -1371,35 +895,42 @@ export default function Signup() {
                 )}
               </div>
 
-              {/* Confirm Password Field */}
               <div className="etn-form-group">
-                <div className="etn-field-label">
+                <label className="etn-field-label" htmlFor="etn-signup-confirm">
                   <span>Confirm Password</span>
                   {confirm && (
                     <span
                       className={`etn-status-pill ${
-                        password === confirm ? "ok" : "bad"
+                        password === confirm ? "is-ok" : "is-bad"
                       }`}
                     >
                       {password === confirm ? "✓ Match" : "✕ Mismatch"}
                     </span>
                   )}
-                </div>
+                </label>
                 <div className="etn-input-shell">
-                  <span className="etn-input-icon">🔒</span>
+                  {/* <span className="etn-input-icon" aria-hidden="true">🔒</span> */}
                   <input
+                    id="etn-signup-confirm"
                     className="etn-input-clean"
-                    type={showPassword ? "text" : "password"}
-                    placeholder="Re-enter Password"
+                    type={showConfirmPassword1 ? "text" : "password"}
+                    placeholder="Re-enter password"
                     value={confirm}
                     onChange={(e) => setConfirm(e.target.value)}
-                    minLength="6"
+                    minLength={6}
                     required
                   />
+                  <button
+                    type="button"
+                    className="etn-inline-pill-btn"
+                    aria-pressed={setShowConfirmPassword1}
+                    onClick={() => setShowConfirmPassword1((prev) => !prev)}
+                  >
+                    {showConfirmPassword1 ? "Hide" : "Show"}
+                  </button>
                 </div>
               </div>
 
-              {/* Left-Aligned Terms Checkbox */}
               <label className="etn-terms-row">
                 <input
                   type="checkbox"
@@ -1409,20 +940,29 @@ export default function Signup() {
                 <span>I accept the terms and conditions</span>
               </label>
 
-              <button className="eternia-gradient-btn etn-submit-btn" disabled={busy}>
-                {busy ? "CREATING ACCOUNT..." : "CONTINUE TO SECURITY QUESTIONS →"}
+              <button type="submit" className="etn-submit-btn" disabled={busy}>
+                {busy ? (
+                  <span className="etn-btn-loading">
+                    <span className="etn-spinner" aria-hidden="true" />
+                    Creating Account…
+                  </span>
+                ) : (
+                  <>
+                    Continue to Security Questions{" "}
+                    <span className="etn-arrow" aria-hidden="true">→</span>
+                  </>
+                )}
               </button>
             </form>
           )}
 
           {error && (
-            <div className="etn-error-banner">
-              <span>⚠️</span>
+            <div key={errorTick} className="etn-error-banner" role="alert">
+              <span aria-hidden="true">⚠️</span>
               <span>{error}</span>
             </div>
           )}
 
-          {/* Divider & Sign In Card Below Form */}
           <div className="etn-divider">Already registered?</div>
 
           <Link to="/login" className="etn-signin-card">

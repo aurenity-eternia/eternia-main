@@ -31,10 +31,17 @@ export default function RolesCreditsTab({ notify }) {
   const [assignForm, setAssignForm] = useState({ username: "", role: "SPOC", spocId: "" });
   const [creditForm, setCreditForm] = useState({ username: "", amount: 50, reason: "" });
   const [referralAmount, setReferralAmount] = useState(50);
-  const [blackboxSettings, setBlackboxSettings] = useState({ price_inr: 10 });
+  const [blackboxSettings, setBlackboxSettings] = useState({ price_inr: 10, session_duration_minutes: 20 });
   const [blackboxPrice, setBlackboxPrice] = useState("10");
+  const [blackboxDuration, setBlackboxDuration] = useState("20");
+  const [blackboxRefundWindow, setBlackboxRefundWindow] = useState("5");
   const [blackboxAvailabilityStart, setBlackboxAvailabilityStart] = useState("09:00");
   const [blackboxAvailabilityEnd, setBlackboxAvailabilityEnd] = useState("21:00");
+  const [clinicEnabled, setClinicEnabled] = useState(true);
+  const [clinicStart, setClinicStart] = useState("11:00");
+  const [clinicEnd, setClinicEnd] = useState("14:00");
+  const [clinicSlotDuration, setClinicSlotDuration] = useState("30");
+  const [clinicSessionDuration, setClinicSessionDuration] = useState("30");
   const [servicePricing, setServicePricing] = useState({ EXPERT_VIDEO: 10, PEER_CHAT: 5 });
   const [blackboxReferralCodes, setBlackboxReferralCodes] = useState([]);
   const [blackboxReferralPercent, setBlackboxReferralPercent] = useState("10");
@@ -49,19 +56,27 @@ export default function RolesCreditsTab({ notify }) {
 
   async function loadData() {
     try {
-      const [refRes, instRes, blackboxSettingsRes, blackboxCodesRes, pricingRes] = await Promise.all([
+      const [refRes, instRes, blackboxSettingsRes, blackboxCodesRes, pricingRes, clinicRes] = await Promise.all([
         api("/admin/referral-codes"),
         api("/admin/institutions"),
         api("/admin/blackbox/settings"),
         api("/admin/blackbox/referral-codes"),
         api("/admin/pricing"),
+        api("/admin/thursday-clinic/settings"),
       ]);
       setReferrals(refRes.codes || []);
       setInstitutions(instRes.institutions || []);
       setBlackboxSettings(blackboxSettingsRes.settings || { price_inr: 10 });
+      setBlackboxDuration(String(blackboxSettingsRes.settings?.session_duration_minutes ?? 20));
+      setBlackboxRefundWindow(String(blackboxSettingsRes.settings?.mentor_early_end_refund_minutes ?? 5));
       setBlackboxPrice(String(blackboxSettingsRes.settings?.price_inr ?? 10));
       setBlackboxAvailabilityStart(String(blackboxSettingsRes.settings?.availability_start || "09:00").slice(0, 5));
       setBlackboxAvailabilityEnd(String(blackboxSettingsRes.settings?.availability_end || "21:00").slice(0, 5));
+      setClinicEnabled(clinicRes.settings?.is_enabled !== false);
+      setClinicStart(String(clinicRes.settings?.start_time || "11:00").slice(0, 5));
+      setClinicEnd(String(clinicRes.settings?.end_time || "14:00").slice(0, 5));
+      setClinicSlotDuration(String(clinicRes.settings?.slot_duration_minutes ?? 30));
+      setClinicSessionDuration(String(clinicRes.settings?.session_duration_minutes ?? 30));
       setBlackboxReferralCodes(blackboxCodesRes.codes || []);
       setServicePricing((previous) => {
         const next = { ...previous };
@@ -194,6 +209,57 @@ export default function RolesCreditsTab({ notify }) {
     } finally {
       setSavingBlackboxPrice(false);
     }
+  }
+
+  async function handleSaveBlackboxDuration(e) {
+    e.preventDefault();
+    const duration = Number(blackboxDuration);
+    if (!Number.isInteger(duration) || duration < 5 || duration > 180) {
+      if (notify) notify("BlackBox session length must be between 5 and 180 minutes.");
+      return;
+    }
+    setSavingBlackboxPrice(true);
+    try {
+      const res = await api("/admin/blackbox/settings", { method: "PATCH", body: JSON.stringify({ session_duration_minutes: duration }) });
+      setBlackboxSettings((current) => ({ ...current, ...(res.settings || {}) }));
+      if (notify) notify("BlackBox session length updated.");
+    } catch (err) { if (notify) notify(err.message); }
+    finally { setSavingBlackboxPrice(false); }
+  }
+
+  async function handleSaveBlackboxRefundWindow(e) {
+    e.preventDefault();
+    const minutes = Number(blackboxRefundWindow);
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 30) {
+      if (notify) notify("Early-end refund window must be between 1 and 30 minutes.");
+      return;
+    }
+    setSavingBlackboxPrice(true);
+    try {
+      const res = await api("/admin/blackbox/settings", { method: "PATCH", body: JSON.stringify({ mentor_early_end_refund_minutes: minutes }) });
+      setBlackboxSettings((current) => ({ ...current, ...(res.settings || {}) }));
+      if (notify) notify("BlackBox early-end refund window updated.");
+    } catch (err) { if (notify) notify(err.message); }
+    finally { setSavingBlackboxPrice(false); }
+  }
+
+  async function handleSaveThursdayClinic(e) {
+    e.preventDefault();
+    setSavingBlackboxPrice(true);
+    try {
+      const res = await api("/admin/thursday-clinic/settings", {
+        method: "PATCH",
+        body: JSON.stringify({
+          is_enabled: clinicEnabled,
+          start_time: clinicStart,
+          end_time: clinicEnd,
+          slot_duration_minutes: Number(clinicSlotDuration),
+          session_duration_minutes: Number(clinicSessionDuration),
+        }),
+      });
+      if (notify) notify(res.message || "Thursday Clinic settings updated.");
+    } catch (err) { if (notify) notify(err.message); }
+    finally { setSavingBlackboxPrice(false); }
   }
 
   async function handleSaveServicePrice(e, serviceKey) {
@@ -864,6 +930,21 @@ export default function RolesCreditsTab({ notify }) {
 
             <hr style={{ border: 0, borderTop: "1px solid #eee6f8", margin: "18px 0" }} />
             <hr style={{ border: 0, borderTop: "1px solid #eee6f8", margin: "18px 0" }} />
+            <form className="rc-ref-form" onSubmit={handleSaveBlackboxDuration} style={{ marginTop: 14 }}>
+              <div className="rc-field" style={{ flex: 1, marginBottom: 0 }}>
+                <label className="rc-label" htmlFor="blackbox-session-duration">Session length (minutes)</label>
+                <input id="blackbox-session-duration" type="number" min="5" max="180" step="1" className="rc-input" value={blackboxDuration} onChange={(e) => setBlackboxDuration(e.target.value)} required />
+              </div>
+              <button type="submit" className="rc-gen-pill-btn" disabled={savingBlackboxPrice}>{savingBlackboxPrice ? "Saving..." : "Save duration"}</button>
+            </form>
+            <form className="rc-ref-form" onSubmit={handleSaveBlackboxRefundWindow} style={{ marginTop: 12 }}>
+              <div className="rc-field" style={{ flex: 1, marginBottom: 0 }}>
+                <label className="rc-label" htmlFor="blackbox-refund-window">Full refund if mentor ends within (minutes)</label>
+                <input id="blackbox-refund-window" type="number" min="1" max="30" step="1" className="rc-input" value={blackboxRefundWindow} onChange={(e) => setBlackboxRefundWindow(e.target.value)} required />
+              </div>
+              <button type="submit" className="rc-gen-pill-btn" disabled={savingBlackboxPrice}>{savingBlackboxPrice ? "Saving..." : "Save refund window"}</button>
+            </form>
+            <p className="rc-card-desc" style={{ marginTop: 8 }}>Ending a BlackBox call during this window refunds 100%. Ending it after the window does not qualify for an automatic refund. Admins can still issue a complaint refund after review.</p>
             <h4 className="rc-card-title">BlackBox mentor availability</h4>
             <p className="rc-card-desc">Users can request a mentor only inside this daily time window. Times use India Standard Time (IST).</p>
             <form className="rc-ref-form" onSubmit={handleSaveBlackboxAvailability}>
@@ -892,6 +973,37 @@ export default function RolesCreditsTab({ notify }) {
               <button type="submit" className="rc-gen-pill-btn" disabled={savingBlackboxPrice}>
                 {savingBlackboxPrice ? "Saving..." : "Save hours"}
               </button>
+            </form>
+
+            <hr style={{ border: 0, borderTop: "1px solid #eee6f8", margin: "22px 0 16px" }} />
+            <h3 className="rc-card-title">Thursday Clinic</h3>
+            <p className="rc-card-desc">Free clinic bookings run every Thursday in IST. Experts publish participant slots inside this window; each slot is first come, first served and waits for expert confirmation.</p>
+            <form onSubmit={handleSaveThursdayClinic} style={{ display: "grid", gap: 12, marginTop: 12 }}>
+              <label style={{ display: "flex", alignItems: "center", gap: 9, color: "#3f2d5c", fontWeight: 700 }}>
+                <input type="checkbox" checked={clinicEnabled} onChange={(e) => setClinicEnabled(e.target.checked)} />
+                Clinic bookings enabled
+              </label>
+              <div className="rc-ref-form">
+                <div className="rc-field" style={{ flex: 1, marginBottom: 0 }}>
+                  <label className="rc-label" htmlFor="clinic-start">Thursday opens (IST)</label>
+                  <input id="clinic-start" type="time" className="rc-input" value={clinicStart} onChange={(e) => setClinicStart(e.target.value)} required />
+                </div>
+                <div className="rc-field" style={{ flex: 1, marginBottom: 0 }}>
+                  <label className="rc-label" htmlFor="clinic-end">Thursday closes (IST)</label>
+                  <input id="clinic-end" type="time" className="rc-input" value={clinicEnd} onChange={(e) => setClinicEnd(e.target.value)} required />
+                </div>
+              </div>
+              <div className="rc-ref-form">
+                <div className="rc-field" style={{ flex: 1, marginBottom: 0 }}>
+                  <label className="rc-label" htmlFor="clinic-slot-duration">Participant slot length (minutes)</label>
+                  <input id="clinic-slot-duration" type="number" min="10" max="180" className="rc-input" value={clinicSlotDuration} onChange={(e) => setClinicSlotDuration(e.target.value)} required />
+                </div>
+                <div className="rc-field" style={{ flex: 1, marginBottom: 0 }}>
+                  <label className="rc-label" htmlFor="clinic-session-duration">Session length (minutes)</label>
+                  <input id="clinic-session-duration" type="number" min="10" max="180" className="rc-input" value={clinicSessionDuration} onChange={(e) => setClinicSessionDuration(e.target.value)} required />
+                </div>
+              </div>
+              <button type="submit" className="rc-gen-pill-btn" disabled={savingBlackboxPrice}>{savingBlackboxPrice ? "Saving..." : "Save Thursday Clinic settings"}</button>
             </form>
 
             <hr style={{ border: 0, borderTop: "1px solid #eee6f8", margin: "18px 0" }} />

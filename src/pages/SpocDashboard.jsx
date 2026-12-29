@@ -660,6 +660,8 @@ export default function SpocDashboard() {
                             {item.context_details} ·{" "}
                             {new Date(item.created_at).toLocaleString()}
                           </small>
+                          {item.evidence_text && <p style={{ margin: "7px 0 0", color: "#514363", fontSize: ".78rem", whiteSpace: "pre-wrap" }}>{item.evidence_text}</p>}
+                          {item.evidence_data && <img src={item.evidence_data} alt="Complaint evidence" style={{ display: "block", maxWidth: "100%", maxHeight: 220, objectFit: "contain", marginTop: 8, borderRadius: 10 }} />}
                         </div>
                         <span className="spoc-badge alert">{item.status}</span>
                       </div>

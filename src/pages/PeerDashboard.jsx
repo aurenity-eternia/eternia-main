@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { io } from "socket.io-client";
 import { useAuth } from "../context/AuthContext";
 import { api, SOCKET_BASE_URL } from "../api";
+import { raiseComplaint } from "../utils/raiseComplaint";
 import "../style/UserDashboard.css";
 
 export default function PeerDashboard() {
@@ -12,6 +13,7 @@ export default function PeerDashboard() {
   const [reply, setReply] = useState("");
   const [flagAlert, setFlagAlert] = useState(null);
   const [toast, setToast] = useState("");
+  const [clockNow, setClockNow] = useState(Date.now());
   const socketRef = useRef(null);
   const messagesEndRef = useRef(null);
 
@@ -47,6 +49,7 @@ export default function PeerDashboard() {
 
   useEffect(() => {
     loadSessions();
+    const refreshTimer = setInterval(loadSessions, 30000);
     const s = io(SOCKET_BASE_URL);
     socketRef.current = s;
 
@@ -59,12 +62,26 @@ export default function PeerDashboard() {
       notify(`🚩 Flagged language detected (${(flag.matchedWords || []).join(", ")})`);
     });
 
-    return () => s.disconnect();
+    return () => { clearInterval(refreshTimer); s.disconnect(); };
   }, []);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
+
+  useEffect(() => {
+    const timer = setInterval(() => setClockNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const upcomingRequests = sessions.filter((item) => item.status === "PENDING" && !item.provider_id);
+  const activeSessions = sessions.filter((item) => item.provider_id === user?.id && ["ACTIVE", "IN_PROGRESS"].includes(String(item.status || "").toUpperCase()));
+  const selectedSecondsLeft = selectedSession?.paid_until
+    ? Math.max(0, Math.ceil((new Date(selectedSession.paid_until).getTime() - clockNow) / 1000))
+    : null;
+  const timerLabel = selectedSecondsLeft === null
+    ? `${selectedSession?.max_duration_minutes || 30}:00`
+    : `${Math.floor(selectedSecondsLeft / 60)}:${String(selectedSecondsLeft % 60).padStart(2, "0")}`;
 
   async function openChat(session) {
     try {
@@ -74,7 +91,7 @@ export default function PeerDashboard() {
       setMessages(
         (res.messages || []).map((m) => ({
           ...m,
-          sender_name: m.sender?.username || "Student",
+          sender_name: m.sender?.username || session.student?.username || session.student?.public_id || "Student",
         }))
       );
       socketRef.current?.emit("join-room", {
@@ -89,9 +106,26 @@ export default function PeerDashboard() {
     }
   }
 
+  async function acceptRequest(session) {
+    try {
+      const result = await api(`/peer/sessions/${session.id}/accept`, { method: "PATCH" });
+      await loadSessions();
+      await openChat(result.session);
+      notify("Request accepted. Your timed chat is ready.");
+    } catch (err) { notify(err.message); }
+  }
+
+  async function reportChat() {
+    await raiseComplaint(selectedSession?.id, notify);
+  }
+
   function sendReply(e) {
     e.preventDefault();
     if (!reply.trim() || !selectedSession) return;
+    if (selectedSecondsLeft !== null && selectedSecondsLeft <= 0) {
+      notify("This chat window has ended.");
+      return;
+    }
     socketRef.current?.emit("send-chat", {
       sessionId: selectedSession.id,
       senderId: user.id,
@@ -103,13 +137,19 @@ export default function PeerDashboard() {
   }
 
   return (
-    <div className="peer-shell">
+    <div className="peer-dashboard-shell">
       <style>{`
-        .peer-shell {
-          min-height: 100vh;
+        .peer-dashboard-shell {
+          height: 100vh;
+          height: 100dvh;
+          min-height: 0;
           background: #f5f2fa;
           color: #160c28;
-          padding-bottom: 2.5rem;
+          padding-bottom: 2rem;
+          overflow-x: hidden;
+          overflow-y: auto;
+          overscroll-behavior-y: contain;
+          box-sizing: border-box;
         }
         .peer-topbar-wrap {
           max-width: 1220px;
@@ -167,7 +207,7 @@ export default function PeerDashboard() {
         .peer-container {
           max-width: 1220px;
           margin: 0 auto;
-          padding: 16px 24px 0;
+          padding: 16px 24px 32px;
           display: flex;
           flex-direction: column;
           gap: 18px;
@@ -197,8 +237,26 @@ export default function PeerDashboard() {
           display: grid;
           grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.32fr);
           gap: 18px;
-          align-items: stretch;
+          align-items: start;
         }
+        .peer-overview-grid {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 12px;
+        }
+        .peer-stat-card {
+          min-width: 0;
+          padding: 16px 18px;
+          border: 1px solid #e8def6;
+          border-radius: 18px;
+          background: #fff;
+          box-shadow: 0 8px 22px rgba(45, 16, 84, .035);
+        }
+        .peer-stat-label { color: #746486; font-size: .75rem; font-weight: 750; letter-spacing: .04em; }
+        .peer-stat-value { color: #24074d; font-size: 1.5rem; font-weight: 850; margin-top: 5px; line-height: 1.1; }
+        .peer-stat-note { color: #8b7ca6; font-size: .73rem; margin-top: 5px; }
+        .peer-queue-section { margin-top: 18px; }
+        .peer-queue-section:first-of-type { margin-top: 0; }
         .peer-card {
           background: rgba(255, 255, 255, 0.97);
           border-radius: 24px;
@@ -420,6 +478,10 @@ export default function PeerDashboard() {
           .peer-grid {
             grid-template-columns: 1fr;
           }
+          .peer-overview-grid { grid-template-columns: 1fr 1fr; }
+        }
+        @media (max-width: 560px) {
+          .peer-overview-grid { grid-template-columns: 1fr; }
         }
       `}</style>
 
@@ -447,12 +509,31 @@ export default function PeerDashboard() {
           </p>
         </div>
 
+        <section className="peer-overview-grid" aria-label="Peer session overview">
+          <article className="peer-stat-card">
+            <div className="peer-stat-label">UPCOMING REQUESTS</div>
+            <div className="peer-stat-value">{upcomingRequests.length}</div>
+            <div className="peer-stat-note">Waiting for a peer supporter</div>
+          </article>
+          <article className="peer-stat-card">
+            <div className="peer-stat-label">ACTIVE SESSIONS</div>
+            <div className="peer-stat-value">{activeSessions.length}</div>
+            <div className="peer-stat-note">Accepted chats in progress</div>
+          </article>
+          <article className="peer-stat-card">
+            <div className="peer-stat-label">CHAT WINDOW</div>
+            <div className="peer-stat-value">{selectedSession && activeSessions.some((item) => item.id === selectedSession.id) ? timerLabel : "—"}</div>
+            <div className="peer-stat-note">{selectedSession && activeSessions.some((item) => item.id === selectedSession.id) ? "Time left in selected session" : "Select a live session to see its timer"}</div>
+          </article>
+        </section>
+
         <div className="peer-grid">
-          {/* Left Column: Active Student Chats */}
+          {/* Left Column: Upcoming requests and active sessions */}
           <div className="peer-card">
+            <section className="peer-queue-section">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
               <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 800, color: "#160c28" }}>
-                Active Student Chats
+                Upcoming requests
               </h3>
               <span
                 style={{
@@ -464,23 +545,22 @@ export default function PeerDashboard() {
                   fontWeight: 700,
                 }}
               >
-                {sessions.length} active
+                {upcomingRequests.length} waiting
               </span>
             </div>
 
-            {sessions.length === 0 && (
+            {upcomingRequests.length === 0 && (
               <div style={{ textAlign: "center", padding: "2.5rem 1rem", color: "#7c6d96", fontSize: "0.85rem" }}>
-                No active peer chats right now.
+                No incoming requests right now.
               </div>
             )}
 
-            {sessions.map((s) => {
-              const studentName = s.student?.username || "Student";
-              const isSelected = selectedSession?.id === s.id;
+            {upcomingRequests.map((s) => {
+              const studentName = s.student?.username || s.student?.public_id || "Student";
               return (
                 <div
                   key={s.id}
-                  className={`peer-session-row ${isSelected ? "selected" : ""}`}
+                    className="peer-session-row"
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: "11px" }}>
                     <span className="peer-init-badge">
@@ -491,16 +571,36 @@ export default function PeerDashboard() {
                         {studentName}
                       </strong>
                       <small style={{ display: "block", color: "#7c6d96", fontSize: "0.74rem" }}>
-                        {s.status} · {new Date(s.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                        Request · {new Date(s.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                       </small>
                     </div>
                   </div>
-                  <button className="peer-btn-primary" onClick={() => openChat(s)}>
-                    Open Chat
+                  <button className="peer-btn-primary" onClick={() => acceptRequest(s)}>
+                    Accept request
                   </button>
                 </div>
               );
             })}
+            </section>
+
+            <section className="peer-queue-section">
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
+                <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 800, color: "#160c28" }}>Active sessions</h3>
+                <span style={{ padding: "3px 10px", borderRadius: "999px", background: "#dcfce7", color: "#047857", fontSize: ".72rem", fontWeight: 700 }}>{activeSessions.length} live</span>
+              </div>
+              {activeSessions.length === 0 && <div style={{ textAlign: "center", padding: "1.5rem 1rem", color: "#7c6d96", fontSize: ".85rem" }}>Accepted chats will appear here.</div>}
+              {activeSessions.map((s) => {
+                const studentName = s.student?.username || s.student?.public_id || "Student";
+                const minsLeft = s.paid_until ? Math.max(0, Math.ceil((new Date(s.paid_until).getTime() - clockNow) / 60000)) : Number(s.max_duration_minutes) || 30;
+                return <div key={s.id} className={`peer-session-row ${selectedSession?.id === s.id ? "selected" : ""}`}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
+                    <span className="peer-init-badge">{studentName.slice(0, 2).toUpperCase()}</span>
+                    <div><strong style={{ display: "block", fontSize: ".88rem", color: "#160c28" }}>{studentName}</strong><small style={{ display: "block", color: "#7c6d96", fontSize: ".74rem" }}>{minsLeft} min remaining</small></div>
+                  </div>
+                  <button className="peer-btn-primary" onClick={() => openChat(s)}>Open chat</button>
+                </div>;
+              })}
+            </section>
           </div>
 
           {/* Right Column: Live Chat Room */}
@@ -552,13 +652,14 @@ export default function PeerDashboard() {
                       <strong style={{ display: "block", fontSize: "0.94rem", color: "#160c28" }}>
                         Chatting with {selectedSession.student?.username}
                       </strong>
-                      <small style={{ color: "#047857", fontSize: "0.72rem", fontWeight: 700 }}>
-                        ● Live encrypted room
+                      <small style={{ color: selectedSecondsLeft === 0 ? "#b42318" : "#047857", fontSize: "0.72rem", fontWeight: 700 }}>
+                        {selectedSecondsLeft === 0 ? "Chat window ended" : `Live room · ${timerLabel} remaining`}
                       </small>
                     </div>
                   </div>
 
                   <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                    <button className="peer-btn-danger" onClick={reportChat}>Report</button>
                     <button
                       className="peer-btn-danger"
                       onClick={async () => {
@@ -631,7 +732,7 @@ export default function PeerDashboard() {
                     return (
                       <div key={m.id} className={`peer-bubble-wrap ${isMine ? "mine" : "theirs"}`}>
                         <span className="peer-bubble-sender">
-                          {isMine ? "You" : m.sender_name}
+                          {isMine ? "You" : (m.sender_name || selectedSession.student?.username || selectedSession.student?.public_id || "Student")}
                         </span>
                         <div
                           className={`peer-bubble ${isMine ? "mine" : "theirs"} ${
@@ -657,9 +758,10 @@ export default function PeerDashboard() {
                     className="peer-input"
                     placeholder="Write a supportive response..."
                     value={reply}
+                    disabled={selectedSecondsLeft === 0}
                     onChange={(e) => setReply(e.target.value)}
                   />
-                  <button className="peer-btn-primary" type="submit">
+                  <button className="peer-btn-primary" type="submit" disabled={selectedSecondsLeft === 0}>
                     Send
                   </button>
                 </form>

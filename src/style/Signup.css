@@ -1,0 +1,925 @@
+/* ==========================================================================
+   Eternia Signup — Complete Scoped Responsive Stylesheet
+   ========================================================================== */
+
+.etn-signup-shell {
+  --etn-bg-start: #faf7ff;
+  --etn-bg-mid: #f2eaff;
+  --etn-bg-end: #e6d8ff;
+  --etn-surface: rgba(255, 255, 255, 0.95);
+  --etn-ink: #180733;
+  --etn-brand: #24074d;
+  --etn-muted: #5b4d75;
+  --etn-accent: #6d28d9;
+  --etn-accent-bright: #7c3aed;
+  --etn-border: #e2d6f8;
+  --etn-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  position: relative;
+  min-height: 100dvh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow-x: clip;
+  padding: clamp(5.2rem, 11vh, 6.2rem) clamp(14px, 3.5vw, 24px) clamp(2.2rem, 5vh, 3.5rem);
+  background:
+    radial-gradient(circle at 12% 18%, rgba(168, 85, 247, 0.2), transparent 38%),
+    radial-gradient(circle at 88% 82%, rgba(109, 40, 217, 0.18), transparent 42%),
+    linear-gradient(155deg, var(--etn-bg-start) 0%, var(--etn-bg-mid) 52%, var(--etn-bg-end) 100%);
+  text-align: left;
+  box-sizing: border-box;
+}
+
+.etn-signup-shell *,
+.etn-signup-shell *::before,
+.etn-signup-shell *::after {
+  box-sizing: border-box;
+}
+
+/* Ambient Floating Orbs */
+.etn-orb {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(70px);
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform;
+}
+
+.etn-orb-1 {
+  width: clamp(210px, 30vw, 330px);
+  height: clamp(210px, 30vw, 330px);
+  top: -80px;
+  right: -60px;
+  background: rgba(168, 85, 247, 0.24);
+  animation: etnSignupFloatA 13s var(--etn-ease) infinite alternate;
+}
+
+.etn-orb-2 {
+  width: clamp(200px, 28vw, 310px);
+  height: clamp(200px, 28vw, 310px);
+  bottom: -90px;
+  left: -60px;
+  background: rgba(91, 33, 182, 0.18);
+  animation: etnSignupFloatB 15s var(--etn-ease) infinite alternate;
+}
+
+@keyframes etnSignupFloatA {
+  to { transform: translate3d(-24px, 26px, 0) scale(1.07); }
+}
+
+@keyframes etnSignupFloatB {
+  to { transform: translate3d(26px, -22px, 0) scale(1.06); }
+}
+
+/* Top Bar */
+.etn-auth-topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding:
+    calc(14px + env(safe-area-inset-top, 0px))
+    clamp(16px, 4vw, 38px)
+    14px;
+  pointer-events: none;
+}
+
+.etn-auth-topbar > * {
+  pointer-events: auto;
+}
+
+.etn-brand-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(109, 40, 217, 0.16);
+  color: var(--etn-brand);
+  font-weight: 800;
+  font-size: clamp(0.96rem, 1.4vw, 1.06rem);
+  text-decoration: none;
+  box-shadow: 0 8px 24px rgba(36, 7, 77, 0.08);
+  transition: transform 0.2s var(--etn-ease), box-shadow 0.2s ease;
+}
+
+.etn-brand-pill:hover {
+  transform: translateY(-1.5px);
+  box-shadow: 0 12px 28px rgba(36, 7, 77, 0.13);
+}
+
+.etn-brand-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--etn-accent), #c084fc);
+  box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.22);
+}
+
+.etn-signin-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: var(--etn-brand);
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 10px 24px rgba(36, 7, 77, 0.22);
+  transition: transform 0.2s var(--etn-ease), background 0.18s ease, box-shadow 0.2s ease;
+}
+
+.etn-signin-chip:hover {
+  background: var(--etn-accent);
+  transform: translateY(-1.5px);
+  box-shadow: 0 14px 28px rgba(36, 7, 77, 0.3);
+}
+
+.etn-arrow {
+  display: inline-block;
+  transition: transform 0.2s var(--etn-ease);
+}
+
+.etn-signin-chip:hover .etn-arrow,
+.etn-submit-btn:hover:not(:disabled) .etn-arrow,
+.etn-choice-card:hover .etn-card-arrow {
+  transform: translateX(3px);
+}
+
+.etn-kicker-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f5effd, #ede2ff);
+  border: 1px solid #dfd2f7;
+  color: #5b21b6;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.etn-progress-pill {
+  background: #ffffff;
+  box-shadow: 0 6px 18px rgba(36, 7, 77, 0.08);
+}
+
+/* Mode Choice Screen */
+.etn-choice-header {
+  position: relative;
+  z-index: 5;
+  text-align: center;
+  max-width: 560px;
+  margin: 0 auto 2rem;
+  animation: etnSignupFadeUp 0.4s var(--etn-ease) both;
+}
+
+.etn-choice-title {
+  margin: 12px 0 10px;
+  color: var(--etn-ink);
+  font-size: clamp(1.6rem, 3.8vw, 2.15rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+.etn-choice-subtitle {
+  margin: 0;
+  color: var(--etn-muted);
+  font-size: clamp(0.9rem, 1.8vw, 0.98rem);
+  line-height: 1.58;
+}
+
+.etn-choice-grid {
+  position: relative;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  width: 100%;
+  max-width: 660px;
+  animation: etnSignupFadeUp 0.48s var(--etn-ease) both;
+}
+
+.etn-choice-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin: 0;
+  text-align: left;
+  padding: clamp(20px, 3.5vw, 28px) clamp(18px, 3vw, 24px);
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(18px);
+  border: 1.5px solid rgba(109, 40, 217, 0.16);
+  box-shadow: 0 20px 44px rgba(36, 7, 77, 0.1);
+  cursor: pointer;
+  transition: transform 0.24s var(--etn-ease), box-shadow 0.24s ease, border-color 0.2s ease;
+}
+
+.etn-choice-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--etn-accent);
+  box-shadow: 0 26px 52px rgba(36, 7, 77, 0.16);
+}
+
+.etn-choice-card:active {
+  transform: translateY(-1px) scale(0.99);
+}
+
+.etn-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-bottom: 14px;
+}
+
+.etn-icon-circle {
+  width: 48px;
+  height: 48px;
+  border-radius: 15px;
+  background: linear-gradient(135deg, #efe7fb 0%, #e1d2fa 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+}
+
+.etn-card-arrow {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #f5effd;
+  color: var(--etn-brand);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+
+.etn-choice-card strong {
+  display: block;
+  font-size: 1.12rem;
+  color: var(--etn-ink);
+  margin-bottom: 6px;
+}
+
+.etn-choice-card span:last-child {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--etn-muted);
+  line-height: 1.5;
+}
+
+.etn-choice-footer {
+  position: relative;
+  z-index: 5;
+  margin: 2rem 0 0;
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--etn-muted);
+}
+
+.etn-choice-footer a {
+  color: var(--etn-brand);
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Panel Container */
+.etn-card-container {
+  position: relative;
+  z-index: 5;
+  width: 100%;
+  max-width: 472px;
+  margin: 0 auto;
+}
+
+.etn-card-container--wide {
+  max-width: 520px;
+}
+
+.etn-signup-shell .etn-glass-panel {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  background: var(--etn-surface);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid #ffffff;
+  border-radius: clamp(22px, 3.5vw, 28px);
+  padding: clamp(22px, 4.5vw, 34px) clamp(18px, 4.5vw, 32px) clamp(20px, 4vw, 28px);
+  box-shadow:
+    0 28px 60px rgba(36, 7, 77, 0.13),
+    0 2px 10px rgba(109, 40, 217, 0.06);
+  overflow: hidden;
+  animation: etnSignupFadeUp 0.38s var(--etn-ease) both;
+}
+
+@keyframes etnSignupFadeUp {
+  from { opacity: 0; transform: translateY(14px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.etn-signup-shell .etn-stage-anim {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  animation: etnStageIn 0.28s var(--etn-ease) both;
+}
+
+@keyframes etnStageIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.etn-card-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.etn-back-btn {
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #f5effd;
+  border: 1px solid #e3d6f7;
+  color: #4c1d95;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1.2;
+  transition: background 0.16s ease, transform 0.16s var(--etn-ease);
+}
+
+.etn-back-btn:hover {
+  background: #ebe0ff;
+  transform: translateX(-2px);
+}
+
+.etn-card-title {
+  margin: 0 0 6px;
+  font-size: clamp(1.5rem, 3.4vw, 1.76rem);
+  font-weight: 800;
+  color: var(--etn-ink);
+  letter-spacing: -0.02em;
+}
+
+.etn-card-subtitle {
+  margin: 0 0 1.25rem;
+  font-size: 0.89rem;
+  color: var(--etn-muted);
+  line-height: 1.52;
+}
+
+/* Segmented Mode Toggle */
+.etn-segmented-track {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 5px;
+  background: #f2ebfc;
+  border: 1px solid #e4d6f8;
+  border-radius: 16px;
+  margin-bottom: 1.15rem;
+}
+
+.etn-segmented-btn {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  text-align: center;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: none;
+  background: transparent;
+  color: var(--etn-muted);
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.etn-segmented-btn.is-active {
+  background: linear-gradient(135deg, #4c1d95 0%, var(--etn-brand) 100%);
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(36, 7, 77, 0.24);
+}
+
+/* SPOC Stepper */
+.etn-stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 1rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #8c7ca6;
+}
+
+.etn-stepper span.is-done {
+  color: var(--etn-accent);
+}
+
+.etn-stepper-line {
+  flex: 1;
+  height: 2px;
+  border-radius: 999px;
+  background: #e5d9fa;
+}
+
+/* Form Fields */
+.etn-form-group {
+  margin-bottom: 14px;
+}
+
+.etn-field-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #2e0d59;
+  margin-bottom: 6px;
+}
+
+.etn-field-hint {
+  font-size: 0.73rem;
+  color: #6b5e82;
+  font-weight: 600;
+}
+
+.etn-input-shell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  border-radius: 15px;
+  border: 1.5px solid var(--etn-border);
+  background: #fcfaff;
+  transition: border-color 0.18s ease, box-shadow 0.2s var(--etn-ease), background 0.18s ease;
+}
+
+.etn-input-shell:focus-within {
+  background: #ffffff;
+  border-color: var(--etn-accent-bright);
+  box-shadow: 0 0 0 4px rgba(124, 58, 237, 0.13);
+}
+
+.etn-input-icon {
+  flex: 0 0 auto;
+  padding-left: 14px;
+  color: #7c699c;
+  font-size: 0.88rem;
+  font-weight: 700;
+  pointer-events: none;
+  user-select: none;
+}
+
+.etn-input-clean {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  height: 48px;
+  margin: 0;
+  border: none;
+  background: transparent;
+  padding: 0 14px 0 10px;
+  color: var(--etn-ink);
+  font-size: 0.92rem;
+  cursor: text;
+}
+
+.etn-input-clean.has-action {
+  padding-right: 4px;
+}
+
+.etn-inline-pill-btn {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 0;
+  margin: 0 8px 0 0;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: #f3ecff;
+  border: 1px solid #dfd0f7;
+  color: #4c1d95;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1.2;
+  transition: background 0.16s ease, color 0.16s ease, transform 0.15s var(--etn-ease);
+}
+
+.etn-inline-pill-btn:hover:not(:disabled) {
+  background: #4c1d95;
+  color: #ffffff;
+  border-color: #4c1d95;
+}
+
+/* Strength Meter */
+.etn-strength-bar {
+  height: 4px;
+  width: 100%;
+  background: #ede6f8;
+  border-radius: 999px;
+  margin-top: 7px;
+  overflow: hidden;
+}
+
+.etn-strength-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.28s var(--etn-ease), background-color 0.28s ease;
+}
+
+/* Terms Checkbox */
+.etn-terms-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 18px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.etn-terms-row input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  min-width: 17px;
+  margin: 0;
+  accent-color: var(--etn-accent);
+  cursor: pointer;
+}
+
+.etn-terms-row span {
+  font-size: 0.83rem;
+  color: #4c3d66;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+/* Status Pills & Verified Banner */
+.etn-status-pill {
+  font-size: 0.71rem;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.etn-status-pill.is-ok {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.etn-status-pill.is-bad {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.etn-verified-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+  font-size: 0.83rem;
+  margin-bottom: 14px;
+  overflow-wrap: anywhere;
+}
+
+.etn-verified-change {
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: none;
+  background: #d1fae5;
+  color: #065f46;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* QR Flow */
+.etn-signup-shell .etn-qr-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  background: #faf7ff;
+  border: 1.5px dashed #cbb5f2;
+  border-radius: 18px;
+  padding: 18px;
+  text-align: center;
+}
+
+.etn-signup-shell .etn-qr-card .etn-verified-card {
+  margin-bottom: 0;
+}
+
+.etn-helper-copy {
+  font-size: 0.79rem;
+  color: #6b5e82;
+  margin: 0;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.etn-link-reset-btn {
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 8px;
+  border: none;
+  background: transparent;
+  color: var(--etn-accent);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Error & Submit */
+.etn-error-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+  border-radius: 14px;
+  padding: 10px 14px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  margin-top: 12px;
+  animation: etnSignupShake 0.36s var(--etn-ease);
+}
+
+@keyframes etnSignupShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  50% { transform: translateX(5px); }
+  75% { transform: translateX(-3px); }
+}
+
+.etn-signup-shell .etn-submit-btn {
+  position: relative;
+  left: 0;
+  right: 0;
+  transform: none;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 50px;
+  margin: 0 auto;
+  padding: 12px 16px;
+  border: none;
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--etn-accent) 0%, #9333ea 100%);
+  color: #ffffff;
+  font-size: 0.86rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: center;
+  line-height: 1.25;
+  white-space: normal;
+  cursor: pointer;
+  box-shadow: 0 12px 26px rgba(109, 40, 217, 0.28);
+  transition: transform 0.2s var(--etn-ease), box-shadow 0.22s ease, opacity 0.2s ease;
+}
+
+.etn-signup-shell .etn-submit-btn::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -120%;
+  width: 55%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25), transparent);
+  transform: skewX(-18deg);
+  transition: left 0.6s var(--etn-ease);
+}
+
+.etn-signup-shell .etn-submit-btn:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+  box-shadow: 0 16px 32px rgba(109, 40, 217, 0.36);
+}
+
+.etn-signup-shell .etn-submit-btn:hover:not(:disabled)::after {
+  left: 140%;
+}
+
+.etn-signup-shell .etn-submit-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.etn-btn-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.etn-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2.5px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: etnSignupSpin 0.75s linear infinite;
+}
+
+@keyframes etnSignupSpin {
+  to { transform: rotate(360deg); }
+}
+
+/* Divider & Sign-In Strip */
+.etn-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 22px 0 14px;
+  color: #7b6d94;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.etn-divider::before,
+.etn-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #dfd2f7, transparent);
+}
+
+.etn-signin-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #f8f4ff 0%, #efe6ff 100%);
+  border: 1.5px solid #d5c2f7;
+  text-decoration: none;
+  transition: transform 0.2s var(--etn-ease), box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.etn-signin-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--etn-accent);
+  box-shadow: 0 12px 24px rgba(36, 7, 77, 0.11);
+}
+
+.etn-signin-title {
+  display: block;
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--etn-brand);
+}
+
+.etn-signin-sub {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--etn-muted);
+  margin-top: 2px;
+}
+
+.etn-signin-cta {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--etn-brand);
+  color: #ffffff;
+  font-size: 0.77rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* Recovery Questions */
+.etn-q-card-box {
+  background: #faf7ff;
+  border: 1.5px solid #e3d6f7;
+  border-radius: 18px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+
+.etn-q-num {
+  display: inline-block;
+  font-size: 0.69rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: var(--etn-brand);
+  color: #ffffff;
+  padding: 3px 10px;
+  border-radius: 999px;
+  margin-bottom: 8px;
+}
+
+.etn-select-clean {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--etn-border);
+  background: #ffffff;
+  color: var(--etn-ink);
+  font-size: 0.88rem;
+}
+
+.etn-q-answer {
+  margin-top: 10px;
+  background: #ffffff;
+  border: 1.5px solid var(--etn-border);
+  border-radius: 12px;
+  padding: 0 14px;
+  height: 44px;
+}
+
+/* Focus */
+/* .etn-signup-shell :focus-visible {
+  outline: 2.5px solid var(--etn-accent-bright);
+  outline-offset: 2px;
+} */
+
+/* Responsive */
+@media (max-width: 640px) {
+  .etn-choice-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .etn-signin-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .etn-signin-cta {
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .etn-orb,
+  .etn-choice-header,
+  .etn-choice-grid,
+  .etn-glass-panel,
+  .etn-stage-anim,
+  .etn-error-banner,
+  .etn-spinner {
+    animation: none !important;
+  }
+
+  .etn-signup-shell .etn-submit-btn::after {
+    display: none;
+  }
+}

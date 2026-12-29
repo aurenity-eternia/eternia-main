@@ -4,11 +4,13 @@ import { api } from "../../api";
 const TYPE_TABS = [
   { id: "ALL", label: "All" },
   { id: "APPOINTMENT", label: "Appointment" },
+  { id: "THURSDAY_CLINIC", label: "Thursday Clinic" },
   { id: "PEER", label: "Peer" },
   { id: "BLACKBOX", label: "BlackBox" },
 ];
 
 const TYPE_STYLES = {
+  THURSDAY_CLINIC: { label: "Thursday Clinic", bg: "#dcfce7", color: "#166534", icon: "●" },
   BLACKBOX: { label: "BlackBox", bg: "#ffedd5", color: "#c2410c", icon: "◯" },
   PEER: { label: "Peer", bg: "#ffe4e6", color: "#be123c", icon: "👥" },
   APPOINTMENT: { label: "Appointment", bg: "#ede9fe", color: "#5b21b6", icon: "📅" },
@@ -41,6 +43,7 @@ export default function SessionsTab({ notify }) {
   const [visibleCount, setVisibleCount] = useState(7);
   const [expandedId, setExpandedId] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [peerSettings, setPeerSettings] = useState({ session_minutes: 30, request_timeout_minutes: 5 });
 
   useEffect(() => {
     let active = true;
@@ -58,6 +61,14 @@ export default function SessionsTab({ notify }) {
       active = false;
     };
   }, []);
+
+  useEffect(() => { api("/admin/peer-connect/settings").then((res) => setPeerSettings(res.settings)).catch((err) => notify?.(err.message)); }, []);
+
+  async function savePeerSettings(e) {
+    e.preventDefault();
+    try { const res = await api("/admin/peer-connect/settings", { method: "PATCH", body: JSON.stringify(peerSettings) }); setPeerSettings(res.settings); notify?.("Peer Connect settings saved."); }
+    catch (err) { notify?.(err.message); }
+  }
 
   useEffect(() => {
     setVisibleCount(7);
@@ -106,6 +117,15 @@ export default function SessionsTab({ notify }) {
 
   return (
     <div className="ses-wrap">
+      <section style={{ background: "#fff", border: "1px solid #e7ddf7", borderRadius: 18, padding: 18 }}>
+        <h3 style={{ margin: "0 0 6px" }}>Peer Connect timing</h3>
+        <p style={{ margin: "0 0 14px", color: "#756887", fontSize: ".86rem" }}>Set accepted chat length and the peer response window.</p>
+        <form onSubmit={savePeerSettings} style={{ display: "flex", gap: 12, alignItems: "end", flexWrap: "wrap" }}>
+          <label>Chat length (minutes)<input type="number" min="5" max="180" value={peerSettings.session_minutes} onChange={(e) => setPeerSettings({ ...peerSettings, session_minutes: Number(e.target.value) })} /></label>
+          <label>Acceptance window (minutes)<input type="number" min="1" max="30" value={peerSettings.request_timeout_minutes} onChange={(e) => setPeerSettings({ ...peerSettings, request_timeout_minutes: Number(e.target.value) })} /></label>
+          <button type="submit" className="ses-filter-btn active">Save timing</button>
+        </form>
+      </section>
       <style>{`
         .ses-wrap {
           display: flex;

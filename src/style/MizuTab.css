@@ -1,0 +1,531 @@
+/* ================= MIZU AI COMPANION TAB ================= */
+.mizu-compact-wrap {
+  max-width: 720px;
+  margin: 0 auto;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.mizu-box {
+  position: relative;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.98) 0%, #f7f2ff 62%, #ece2ff 100%);
+  border: 1px solid #e3d6f7;
+  border-radius: 28px;
+  padding: 20px 24px 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  box-shadow: 0 18px 42px rgba(36, 7, 77, 0.09);
+}
+
+.mizu-box-top {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 18px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid #e8dcf9;
+  text-align: left;
+  flex-wrap: wrap;
+}
+
+.mizu-title {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: #160c28;
+  line-height: 1.15;
+}
+
+.mizu-box-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mizu-history-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #2b0f54;
+  border: 1px solid #dfd3f5;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.mizu-history-btn.active {
+  background: #2b0f54;
+  color: #ffffff;
+  border-color: #2b0f54;
+}
+
+.mizu-time-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: #f3ecfc;
+  border: 1px solid #e3d6f7;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #4c1d95;
+}
+
+/* Avatar */
+.mizu-svg-wrap {
+  width: 132px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  padding: 4px;
+  margin: 2px auto 10px;
+  background: linear-gradient(145deg, rgba(244, 114, 182, 0.55), rgba(139, 92, 246, 0.45));
+  box-shadow: 0 10px 24px rgba(91, 33, 182, 0.14);
+  animation: mizu-float 3.8s ease-in-out infinite;
+}
+
+.mizu-character-wrap {
+  position: relative;
+  isolation: isolate;
+  width: 224px;
+  padding: 5px;
+  margin: 6px auto 22px;
+  overflow: visible;
+  background: linear-gradient(135deg, #a855f7, #5c347d 52%, #c084fc);
+  box-shadow:
+    0 16px 36px rgba(91, 33, 182, 0.26),
+    0 0 0 6px rgba(192, 132, 252, 0.14);
+  animation: mizu-character-float 4s ease-in-out infinite;
+}
+
+.mizu-character-art {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 50%;
+  user-select: none;
+  filter: saturate(1.05);
+  transform-origin: 50% 68%;
+  animation: mizu-character-breathe 3.8s ease-in-out infinite;
+}
+
+.mizu-character-aura {
+  position: absolute;
+  z-index: -1;
+  inset: -14px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(168, 85, 247, 0.28), rgba(139, 92, 246, 0.08) 58%, transparent 72%);
+  animation: mizu-aura 3s ease-in-out infinite;
+}
+
+.mizu-character-ring {
+  position: absolute;
+  z-index: 1;
+  inset: -5px;
+  border: 2px solid rgba(216, 180, 254, 0.9);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: mizu-ring-glow 2.8s ease-in-out infinite;
+}
+
+.mizu-character-sparkle {
+  position: absolute;
+  z-index: 4;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 12px 4px rgba(216, 180, 254, 0.85);
+  pointer-events: none;
+  animation: mizu-sparkle 2.4s ease-in-out infinite;
+}
+
+.mizu-sparkle-one {
+  top: 16%;
+  right: 7%;
+}
+
+.mizu-sparkle-two {
+  bottom: 17%;
+  left: 5%;
+  width: 6px;
+  height: 6px;
+  animation-delay: 1.1s;
+}
+
+.mizu-character-speech-pulse {
+  position: absolute;
+  z-index: 1;
+  right: -13px;
+  top: 42%;
+  width: 25px;
+  height: 25px;
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  border-radius: 50%;
+  background: #a855f7;
+  opacity: 0;
+  transform: scale(0.65);
+  pointer-events: none;
+}
+
+.mizu-speaking-label {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: -17px;
+  transform: translateX(-50%);
+  padding: 5px 12px;
+  border-radius: 999px;
+  color: #ffffff;
+  background: #4c1d95;
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 6px 14px rgba(76, 29, 149, 0.28);
+}
+
+.mizu-thinking-dots {
+  position: absolute;
+  z-index: 5;
+  right: 2px;
+  top: 8%;
+  display: flex;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 4px 15px rgba(36, 7, 77, 0.15);
+}
+
+.mizu-thinking-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #7c3aed;
+  animation: mizu-dot-bounce 0.75s ease-in-out infinite;
+}
+
+.mizu-thinking-dots i:nth-child(2) {
+  animation-delay: 0.12s;
+}
+
+.mizu-thinking-dots i:nth-child(3) {
+  animation-delay: 0.24s;
+}
+
+.mizu-listening-dot {
+  position: absolute;
+  z-index: 5;
+  right: 9%;
+  bottom: 12%;
+  width: 13px;
+  height: 13px;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  background: #a78bfa;
+  animation: mizu-listen-ping 1.5s infinite;
+}
+
+.mizu-character-wrap.listening {
+  box-shadow: 0 14px 34px rgba(91, 33, 182, 0.3), 0 0 0 7px rgba(167, 139, 250, 0.16);
+}
+
+.mizu-character-wrap.thinking {
+  animation: mizu-character-think 1.4s ease-in-out infinite;
+}
+
+.mizu-character-wrap.thinking .mizu-character-art {
+  animation: mizu-character-think-art 1.4s ease-in-out infinite;
+}
+
+.mizu-character-wrap.speaking {
+  animation: mizu-character-speak 0.48s ease-in-out infinite alternate;
+}
+
+.mizu-character-wrap.speaking .mizu-character-art {
+  animation: mizu-character-speak-art 0.34s ease-in-out infinite alternate;
+}
+
+.mizu-character-wrap.speaking .mizu-character-speech-pulse {
+  animation: mizu-speech-pulse 0.55s ease-out infinite;
+  opacity: 1;
+}
+
+/* Status & Wave */
+.mizu-greeting {
+  margin: 0 0 8px;
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #160c28;
+}
+
+.mizu-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: #f3f0fa;
+  border: 1px solid #e3d6f7;
+  color: #4b5563;
+  font-size: 0.8rem;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.mizu-status-pill--active {
+  background: #ede9fe;
+  border-color: #c4b5fd;
+  color: #5b21b6;
+}
+
+.mizu-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #9ca3af;
+}
+
+.mizu-status-pill--active .mizu-status-dot {
+  background: #ec4899;
+}
+
+.mizu-wave-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid #e3d6f7;
+  margin: 6px 0 14px;
+}
+
+.mizu-wave-bar {
+  width: 3.5px;
+  height: 18px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ec4899 0%, #5c347d 100%);
+  transform-origin: center;
+  transition: transform 90ms ease, opacity 200ms ease;
+  animation: mizu-wave-idle 2.4s ease-in-out infinite;
+}
+
+.mizu-wave-box.listening .mizu-wave-bar {
+  animation: mizu-wave-listen 1.1s ease-in-out infinite;
+}
+
+.mizu-wave-box.thinking .mizu-wave-bar {
+  animation: mizu-wave-think 0.9s ease-in-out infinite;
+}
+
+.mizu-wave-box.speaking .mizu-wave-bar {
+  animation: none;
+}
+
+.mizu-desc {
+  max-width: 420px;
+  margin: 0 auto 18px;
+  color: #5b4d75;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.mizu-cta-btn {
+  width: 100%;
+  max-width: 260px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 24px;
+  border-radius: 999px;
+  border: none;
+  background: linear-gradient(135deg, #2b0f54 0%, #5c347d 100%);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.94rem;
+  cursor: pointer;
+  box-shadow: 0 10px 24px rgba(43, 15, 84, 0.25);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.mizu-cta-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 28px rgba(43, 15, 84, 0.3);
+}
+
+.mizu-cta-btn--stop {
+  background: linear-gradient(135deg, #b91c1c 0%, #dc2626 100%);
+  box-shadow: 0 10px 22px rgba(220, 38, 38, 0.24);
+}
+
+.mizu-cta-btn:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+
+.mizu-error {
+  color: #b91c1c;
+  font-size: 0.84rem;
+  font-weight: 600;
+  margin-top: 12px;
+}
+
+/* Transcript Drawer */
+.mizu-transcript {
+  margin-top: 14px;
+  background: #ffffff;
+  border: 1px solid #e3d6f7;
+  border-radius: 22px;
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 10px 26px rgba(36, 7, 77, 0.05);
+}
+
+.mizu-transcript-empty {
+  text-align: center;
+  color: #6b5e82;
+  font-size: 0.86rem;
+  padding: 10px 0;
+}
+
+.mizu-bubble {
+  max-width: 84%;
+  padding: 10px 14px;
+  font-size: 0.88rem;
+  line-height: 1.48;
+  word-break: break-word;
+}
+
+.mizu-bubble--user {
+  align-self: flex-end;
+  background: linear-gradient(135deg, #2b0f54 0%, #5c347d 100%);
+  color: #ffffff;
+  border-radius: 16px 16px 4px 16px;
+}
+
+.mizu-bubble--assistant {
+  align-self: flex-start;
+  background: #f5effd;
+  color: #160c28;
+  border: 1px solid #e6daf7;
+  border-radius: 16px 16px 16px 4px;
+}
+
+@keyframes mizu-character-float {
+  0%, 100% { transform: translateY(0) rotate(-0.5deg); }
+  50% { transform: translateY(-8px) rotate(0.5deg); }
+}
+
+@keyframes mizu-character-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.012); }
+}
+
+@keyframes mizu-aura {
+  0%, 100% { opacity: 0.55; transform: scale(0.96); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+
+@keyframes mizu-ring-glow {
+  0%, 100% { opacity: 0.65; box-shadow: 0 0 8px rgba(168, 85, 247, 0.35); }
+  50% { opacity: 1; box-shadow: 0 0 19px rgba(168, 85, 247, 0.7); }
+}
+
+@keyframes mizu-sparkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.55); }
+  50% { opacity: 1; transform: scale(1.25); }
+}
+
+@keyframes mizu-dot-bounce {
+  0%, 80%, 100% { transform: translateY(0); opacity: 0.5; }
+  40% { transform: translateY(-5px); opacity: 1; }
+}
+
+@keyframes mizu-listen-ping {
+  0% { box-shadow: 0 0 0 0 rgba(167, 139, 250, 0.7); }
+  70% { box-shadow: 0 0 0 10px rgba(167, 139, 250, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(167, 139, 250, 0); }
+}
+
+@keyframes mizu-character-think {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-4px) rotate(1.5deg); }
+}
+
+@keyframes mizu-character-think-art {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.025) rotate(1deg); }
+}
+
+@keyframes mizu-character-speak {
+  from { transform: translateY(0) scale(1); }
+  to { transform: translateY(-3px) scale(1.018); }
+}
+
+@keyframes mizu-character-speak-art {
+  from { transform: scale(1) translateY(0); }
+  to { transform: scale(calc(1 + var(--mizu-mouth-motion) * 0.012)) translateY(-2px); }
+}
+
+@keyframes mizu-speech-pulse {
+  0% { transform: scale(0.55); opacity: 0.9; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+
+@keyframes mizu-float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-3px); }
+}
+
+@keyframes mizu-wave-idle {
+  0%, 100% { transform: scaleY(0.28); opacity: 0.45; }
+  50% { transform: scaleY(0.5); opacity: 0.7; }
+}
+
+@keyframes mizu-wave-listen {
+  0%, 100% { transform: scaleY(0.32); opacity: 0.7; }
+  50% { transform: scaleY(0.88); opacity: 1; }
+}
+
+@keyframes mizu-wave-think {
+  0%, 100% { transform: scaleY(0.3); opacity: 0.55; }
+  50% { transform: scaleY(0.75); opacity: 0.95; }
+}
+
+@media (max-width: 600px) {
+  .mizu-box {
+    padding: 14px 14px 18px;
+    border-radius: 20px;
+  }
+
+  .mizu-character-wrap {
+    width: 186px;
+  }
+
+  .mizu-svg-wrap {
+    width: 116px;
+  }
+}

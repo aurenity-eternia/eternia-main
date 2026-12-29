@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Clock, MessageSquareText, Mic, Square } from "lucide-react";
 import { api } from "../../api";
 import MemoryConsentModal from "../../features/companion/MemoryConsentModal";
 import image from "../../assets/mizu-character.webp";
+import "../../style/MizuTab.css";
 
 const AUDIO_TYPES = [
   "audio/webm;codecs=opus",
@@ -1382,12 +1384,12 @@ export default function MizuTab({ user }) {
   const descriptionText = isSessionExpired
     ? DAILY_LIMIT_MSG
     : isSessionActive
-    ? saaraState === "thinking"
-      ? "Give me a moment. I'm thinking."
-      : saaraState === "speaking"
-      ? "I'm speaking. You can interrupt me."
-      : "Speak naturally. I'm listening and ready to respond."
-    : "Start a conversation with me. Just speak, and I'll respond.";
+      ? saaraState === "thinking"
+        ? "Give me a moment. I'm thinking."
+        : saaraState === "speaking"
+          ? "I'm speaking. You can interrupt me."
+          : "Speak naturally. I'm listening and ready to respond."
+      : "Start a conversation with me. Just speak, and I'll respond.";
 
   const remainingMins =
     remainingSeconds !== null ? Math.floor(remainingSeconds / 60) : null;
@@ -1396,264 +1398,34 @@ export default function MizuTab({ user }) {
     saaraState === "speaking"
       ? [0.45, 0.85, 1, 0.7, 0.95, 0.6, 0.4]
       : saaraState === "listening"
-      ? [0.3, 0.55, 0.4, 0.7, 0.45, 0.6, 0.3]
-      : saaraState === "thinking"
-      ? [0.25, 0.45, 0.65, 0.45, 0.65, 0.45, 0.25]
-      : [0.2, 0.3, 0.25, 0.35, 0.25, 0.3, 0.2];
+        ? [0.3, 0.55, 0.4, 0.7, 0.45, 0.6, 0.3]
+        : saaraState === "thinking"
+          ? [0.25, 0.45, 0.65, 0.45, 0.65, 0.45, 0.25]
+          : [0.2, 0.3, 0.25, 0.35, 0.25, 0.3, 0.2];
 
   return (
     <div className="usr-section mizu-compact-wrap">
-      <style>{`
-        .mizu-compact-wrap {
-          max-width: 680px;
-          margin: 0 auto;
-        }
-        .mizu-box {
-          background: radial-gradient(circle at 50% 0%, #ffffff 0%, #f6f1ff 68%, #ede3ff 100%);
-          border: 1px solid #e3d6f7;
-          border-radius: 24px;
-          padding: 18px 22px 22px;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          text-align: center;
-          box-shadow: 0 14px 36px rgba(36, 7, 77, 0.08);
-        }
-        .mizu-box-top {
-          width: 100%;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          gap: 12px;
-          padding-bottom: 12px;
-          margin-bottom: 12px;
-          border-bottom: 1px solid rgba(139, 92, 246, 0.14);
-          text-align: left;
-        }
-        .mizu-box-meta {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          flex-wrap: wrap;
-        }
-        .mizu-svg-wrap {
-          width: 132px;
-          aspect-ratio: 1;
-          border-radius: 50%;
-          padding: 4px;
-          margin: 2px auto 10px;
-          background: linear-gradient(145deg, rgba(244, 114, 182, 0.55), rgba(139, 92, 246, 0.45));
-          box-shadow: 0 10px 24px rgba(91, 33, 182, 0.14);
-          transition: transform 0.2s ease, box-shadow 0.2s ease;
-          animation: mizu-float 3.8s ease-in-out infinite;
-        }
-        .mizu-character-wrap {
-          position: relative;
-          isolation: isolate;
-          width: 230px;
-          padding: 5px;
-          margin: 8px auto 16px;
-          overflow: visible;
-          background: linear-gradient(135deg, #a855f7, #6d28d9 48%, #c084fc);
-          box-shadow: 0 14px 34px rgba(91, 33, 182, 0.28), 0 0 0 5px rgba(192, 132, 252, 0.13);
-          animation: mizu-character-float 4s ease-in-out infinite;
-        }
-        .mizu-character-art {
-          position: relative;
-          z-index: 2;
-          display: block;
-          width: 100%;
-          height: 100%;
-          aspect-ratio: 1;
-          object-fit: cover;
-          border-radius: 50%;
-          user-select: none;
-          filter: saturate(1.04);
-          transform-origin: 50% 68%;
-          animation: mizu-character-breathe 3.8s ease-in-out infinite;
-        }
-        .mizu-character-aura {
-          position: absolute;
-          z-index: -1;
-          inset: -13px;
-          border-radius: 50%;
-          background: radial-gradient(circle, rgba(168,85,247,.27), rgba(139,92,246,.08) 58%, transparent 72%);
-          animation: mizu-aura 3s ease-in-out infinite;
-        }
-        .mizu-character-ring {
-          position: absolute;
-          z-index: 1;
-          inset: -5px;
-          border: 2px solid rgba(192,132,252,.85);
-          border-radius: 50%;
-          pointer-events: none;
-          animation: mizu-ring-glow 2.8s ease-in-out infinite;
-        }
-        .mizu-character-sparkle {
-          position: absolute;
-          z-index: 4;
-          width: 9px;
-          height: 9px;
-          border-radius: 50%;
-          background: #fff;
-          box-shadow: 0 0 12px 4px rgba(216,180,254,.85);
-          pointer-events: none;
-          animation: mizu-sparkle 2.4s ease-in-out infinite;
-        }
-        .mizu-sparkle-one { top: 17%; right: 7%; }
-        .mizu-sparkle-two { bottom: 18%; left: 5%; width: 6px; height: 6px; animation-delay: 1.1s; }
-        .mizu-character-speech-pulse {
-          position: absolute;
-          z-index: 1;
-          right: -13px;
-          top: 42%;
-          width: 25px;
-          height: 25px;
-          border: 2px solid rgba(255,255,255,.95);
-          border-radius: 50%;
-          background: #a855f7;
-          opacity: .0;
-          transform: scale(.65);
-          pointer-events: none;
-        }
-        .mizu-speaking-label {
-          position: absolute;
-          z-index: 5;
-          left: 50%;
-          bottom: -17px;
-          transform: translateX(-50%);
-          padding: 5px 11px;
-          border-radius: 999px;
-          color: #fff;
-          background: #5b21b6;
-          font-size: 10px;
-          font-weight: 700;
-          white-space: nowrap;
-          box-shadow: 0 4px 12px rgba(91,33,182,.25);
-        }
-        .mizu-thinking-dots {
-          position: absolute;
-          z-index: 5;
-          right: 2px;
-          top: 8%;
-          display: flex;
-          gap: 4px;
-          padding: 8px 10px;
-          border-radius: 18px;
-          background: rgba(255,255,255,.94);
-          box-shadow: 0 4px 15px rgba(36,7,77,.15);
-        }
-        .mizu-thinking-dots i { width: 6px; height: 6px; border-radius: 50%; background: #7c3aed; animation: mizu-dot-bounce .75s ease-in-out infinite; }
-        .mizu-thinking-dots i:nth-child(2) { animation-delay: .12s; }
-        .mizu-thinking-dots i:nth-child(3) { animation-delay: .24s; }
-        .mizu-listening-dot {
-          position: absolute;
-          z-index: 5;
-          right: 9%;
-          bottom: 12%;
-          width: 13px;
-          height: 13px;
-          border: 3px solid #fff;
-          border-radius: 50%;
-          background: #a78bfa;
-          box-shadow: 0 0 0 0 rgba(167,139,250,.7);
-          animation: mizu-listen-ping 1.5s infinite;
-        }
-        .mizu-character-wrap.listening { box-shadow: 0 14px 34px rgba(91,33,182,.3), 0 0 0 7px rgba(167,139,250,.15); }
-        .mizu-character-wrap.thinking { animation: mizu-character-think 1.4s ease-in-out infinite; }
-        .mizu-character-wrap.thinking .mizu-character-art { animation: mizu-character-think-art 1.4s ease-in-out infinite; }
-        .mizu-character-wrap.speaking { animation: mizu-character-speak .48s ease-in-out infinite alternate; }
-        .mizu-character-wrap.speaking .mizu-character-art { animation: mizu-character-speak-art .34s ease-in-out infinite alternate; }
-        .mizu-character-wrap.speaking .mizu-character-speech-pulse { animation: mizu-speech-pulse .55s ease-out infinite; opacity: 1; }
-        .mizu-character-wrap.blinking .mizu-character-art { filter: brightness(.98) saturate(1.04); }
-        @keyframes mizu-character-float { 0%,100% { transform: translateY(0) rotate(-.5deg); } 50% { transform: translateY(-8px) rotate(.5deg); } }
-        @keyframes mizu-character-breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.012); } }
-        @keyframes mizu-aura { 0%,100% { opacity: .55; transform: scale(.96); } 50% { opacity: 1; transform: scale(1.06); } }
-        @keyframes mizu-ring-glow { 0%,100% { opacity: .65; box-shadow: 0 0 8px rgba(168,85,247,.35); } 50% { opacity: 1; box-shadow: 0 0 19px rgba(168,85,247,.7); } }
-        @keyframes mizu-sparkle { 0%,100% { opacity: .25; transform: scale(.55); } 50% { opacity: 1; transform: scale(1.25); } }
-        @keyframes mizu-dot-bounce { 0%,80%,100% { transform: translateY(0); opacity: .5; } 40% { transform: translateY(-5px); opacity: 1; } }
-        @keyframes mizu-listen-ping { 0% { box-shadow: 0 0 0 0 rgba(167,139,250,.7); } 70% { box-shadow: 0 0 0 10px rgba(167,139,250,0); } 100% { box-shadow: 0 0 0 0 rgba(167,139,250,0); } }
-        @keyframes mizu-character-think { 0%,100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-4px) rotate(1.5deg); } }
-        @keyframes mizu-character-think-art { 0%,100% { transform: scale(1); } 50% { transform: scale(1.025) rotate(1deg); } }
-        @keyframes mizu-character-speak { from { transform: translateY(0) scale(1); } to { transform: translateY(-3px) scale(1.018); } }
-        @keyframes mizu-character-speak-art { from { transform: scale(1) translateY(0); } to { transform: scale(calc(1 + var(--mizu-mouth-motion) * .012)) translateY(-2px); } }
-        @keyframes mizu-speech-pulse { 0% { transform: scale(.55); opacity: .9; } 100% { transform: scale(1.9); opacity: 0; } }
-        @media (max-width: 600px) { .mizu-character-wrap { width: 190px; } }
-        .mizu-wave-box {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 4px;
-          height: 28px;
-          padding: 0 14px;
-          border-radius: 999px;
-          background: rgba(255, 255, 255, 0.72);
-          border: 1px solid #e3d6f7;
-          margin: 6px 0 14px;
-        }
-        .mizu-wave-bar {
-          width: 3.5px;
-          height: 18px;
-          border-radius: 999px;
-          background: linear-gradient(180deg, #ec4899 0%, #6d28d9 100%);
-          transform-origin: center;
-          transition: transform 90ms ease, opacity 200ms ease;
-          animation: mizu-wave-idle 2.4s ease-in-out infinite;
-        }
-        .mizu-wave-box.listening .mizu-wave-bar { animation: mizu-wave-listen 1.1s ease-in-out infinite; }
-        .mizu-wave-box.thinking .mizu-wave-bar { animation: mizu-wave-think 0.9s ease-in-out infinite; }
-        .mizu-wave-box.speaking .mizu-wave-bar { animation: none; }
-        @keyframes mizu-float { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-3px); } }
-        @keyframes mizu-wave-idle { 0%, 100% { transform: scaleY(0.28); opacity: 0.45; } 50% { transform: scaleY(0.5); opacity: 0.7; } }
-        @keyframes mizu-wave-listen { 0%, 100% { transform: scaleY(0.32); opacity: 0.7; } 50% { transform: scaleY(0.88); opacity: 1; } }
-        @keyframes mizu-wave-think { 0%, 100% { transform: scaleY(0.3); opacity: 0.55; } 50% { transform: scaleY(0.75); opacity: 0.95; } }
-        @media (max-width: 600px) {
-          .mizu-box { padding: 14px 14px 18px; border-radius: 20px; }
-          .mizu-box-top { flex-direction: column; align-items: flex-start; }
-          .mizu-svg-wrap { width: 116px; }
-        }
-      `}</style>
-
       <div className="mizu-box">
         <div className="mizu-box-top">
           <div>
             <div className="usr-kicker">YOUR AI COMPANION</div>
-            <h1 style={{ margin: 0, fontSize: "1.45rem", color: "#160c28", lineHeight: 1.15 }}>
-              Mizu
-            </h1>
+            <h1 className="mizu-title">Mizu</h1>
           </div>
 
           <div className="mizu-box-meta">
             <button
               type="button"
+              className={`mizu-history-btn ${showTranscript ? "active" : ""}`}
               onClick={() => setShowTranscript((prev) => !prev)}
-              style={{
-                padding: "6px 12px",
-                borderRadius: "999px",
-                background: showTranscript ? "#24074d" : "#ffffff",
-                color: showTranscript ? "#ffffff" : "#24074d",
-                border: "1px solid #dfd3f5",
-                fontSize: "0.78rem",
-                fontWeight: 700,
-                cursor: "pointer",
-              }}
             >
-              {showTranscript ? "Hide History" : `History (${messages.length})`}
+              <MessageSquareText size={14} />
+              <span>{showTranscript ? "Hide History" : `History (${messages.length})`}</span>
             </button>
 
             {remainingMins !== null && (
-              <span
-                style={{
-                  padding: "6px 12px",
-                  borderRadius: "999px",
-                  background: "#ffffff",
-                  border: "1px solid #e3d6f7",
-                  fontSize: "0.78rem",
-                  fontWeight: 700,
-                  color: "#24074d",
-                }}
-              >
-                {remainingMins} mins left
+              <span className="mizu-time-pill">
+                <Clock size={14} />
+                <span>{remainingMins} mins left</span>
               </span>
             )}
           </div>
@@ -1665,38 +1437,16 @@ export default function MizuTab({ user }) {
           blinking={blinking}
         />
 
-        <h2 style={{ margin: "0 0 6px", fontSize: "1.45rem", color: "#160c28" }}>
-          I’m Mizu.
-        </h2>
+        <h2 className="mizu-greeting">I’m Mizu.</h2>
 
-        <div
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "7px",
-            padding: "4px 12px",
-            borderRadius: "999px",
-            background: isSessionActive ? "#ede9fe" : "#f3f4f6",
-            color: isSessionActive ? "#5b21b6" : "#4b5563",
-            fontSize: "0.8rem",
-            fontWeight: 700,
-            marginBottom: "6px",
-          }}
-        >
-          <span
-            style={{
-              width: "7px",
-              height: "7px",
-              borderRadius: "50%",
-              background: isSessionActive ? "#ec4899" : "#9ca3af",
-            }}
-          />
+        <div className={`mizu-status-pill ${isSessionActive ? "mizu-status-pill--active" : ""}`}>
+          <span className="mizu-status-dot" />
           <span>
             {isInitializing
               ? "Preparing your experience"
               : isSessionExpired
-              ? "Daily chat limit reached"
-              : stateLabel}
+                ? "Daily chat limit reached"
+                : stateLabel}
           </span>
         </div>
 
@@ -1721,95 +1471,34 @@ export default function MizuTab({ user }) {
           })}
         </div>
 
-        <p
-          style={{
-            maxWidth: "400px",
-            margin: "0 auto 14px",
-            color: "#5b4d75",
-            fontSize: "0.88rem",
-            lineHeight: 1.45,
-          }}
-        >
-          {descriptionText}
-        </p>
+        <p className="mizu-desc">{descriptionText}</p>
 
         <button
           type="button"
+          className={`mizu-cta-btn ${isSessionActive ? "mizu-cta-btn--stop" : ""}`}
           onClick={() => (isSessionActive ? stopVoiceSession() : void startVoiceSession())}
           disabled={isInitializing || !conversationId || isSessionExpired}
-          style={{
-            width: "100%",
-            maxWidth: "240px",
-            padding: "11px 24px",
-            borderRadius: "999px",
-            border: "none",
-            background: isSessionActive
-              ? "#dc2626"
-              : "linear-gradient(135deg, #24074d 0%, #5b21b6 100%)",
-            color: "#ffffff",
-            fontWeight: 700,
-            fontSize: "0.92rem",
-            cursor:
-              isInitializing || !conversationId || isSessionExpired
-                ? "not-allowed"
-                : "pointer",
-            opacity: isInitializing || !conversationId || isSessionExpired ? 0.6 : 1,
-            boxShadow: isSessionActive
-              ? "0 8px 20px rgba(220, 38, 38, 0.24)"
-              : "0 10px 24px rgba(91, 33, 182, 0.25)",
-          }}
         >
-          {isSessionActive ? "⏹ Stop Session" : "🎙️ Speak"}
+          {isSessionActive ? <Square size={16} /> : <Mic size={17} />}
+          <span>{isSessionActive ? "Stop Session" : "Speak"}</span>
         </button>
 
-        {error && (
-          <p
-            style={{
-              color: "#b91c1c",
-              fontSize: "0.84rem",
-              fontWeight: 600,
-              marginTop: "10px",
-            }}
-          >
-            {error}
-          </p>
-        )}
+        {error && <p className="mizu-error">{error}</p>}
       </div>
 
       {showTranscript && (
-        <div
-          style={{
-            marginTop: "12px",
-            background: "#ffffff",
-            border: "1px solid #e3d6f7",
-            borderRadius: "20px",
-            maxHeight: "260px",
-            overflowY: "auto",
-            padding: "14px 18px",
-            display: "flex",
-            flexDirection: "column",
-            gap: "10px",
-          }}
-        >
+        <div className="mizu-transcript">
           {messages.length === 0 ? (
-            <div style={{ textAlign: "center", color: "#6b5e82", fontSize: "0.85rem" }}>
+            <div className="mizu-transcript-empty">
               No messages yet. Click Speak and start talking naturally.
             </div>
           ) : (
             messages.map((m) => (
               <div
                 key={m.id}
-                style={{
-                  alignSelf: m.role === "user" ? "flex-end" : "flex-start",
-                  maxWidth: "84%",
-                  padding: "9px 13px",
-                  borderRadius: "14px",
-                  background: m.role === "user" ? "#24074d" : "#f5effd",
-                  color: m.role === "user" ? "#ffffff" : "#160c28",
-                  fontSize: "0.86rem",
-                  lineHeight: 1.45,
-                  wordBreak: "break-word",
-                }}
+                className={`mizu-bubble ${
+                  m.role === "user" ? "mizu-bubble--user" : "mizu-bubble--assistant"
+                }`}
               >
                 {m.text}
               </div>

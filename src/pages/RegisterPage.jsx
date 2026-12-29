@@ -9,7 +9,9 @@ export default function RegisterPage() {
   const [step, setStep] = useState(1); // Step 1: SPOC Code, Step 2: Username & Password
   const [spocCode, setSpocCode] = useState(searchParams.get("spoc") || "");
   const [verifiedSpoc, setVerifiedSpoc] = useState(null);
+  const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
+  const [emergencyContactNumber, setEmergencyContactNumber] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -52,8 +54,10 @@ export default function RegisterPage() {
         method: "POST",
         body: JSON.stringify({
           spocCode: verifiedSpoc.spoc_code,
+          fullName: fullName.trim(),
           username,
           password,
+          emergencyContactNumber: emergencyContactNumber.trim(),
         }),
       });
       // Redirect to login page with username prefilled so they enter password / sign in
@@ -124,6 +128,19 @@ export default function RegisterPage() {
               </button>
             </div>
 
+            <label htmlFor="register-full-name">Full name</label>
+            <input
+              id="register-full-name"
+              type="text"
+              className="usr-input"
+              placeholder="Enter your name"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              maxLength={100}
+              autoComplete="name"
+              required
+            />
+
             <label>Choose Username</label>
             <input
               type="text"
@@ -133,6 +150,22 @@ export default function RegisterPage() {
               onChange={(e) => setUsername(e.target.value)}
               required
             />
+
+            <label htmlFor="register-emergency-number">Emergency contact number (optional)</label>
+            <input
+              id="register-emergency-number"
+              className="usr-input"
+              type="tel"
+              autoComplete="tel"
+              inputMode="tel"
+              placeholder="Include country code if needed"
+              value={emergencyContactNumber}
+              onChange={(event) => setEmergencyContactNumber(event.target.value)}
+              maxLength={20}
+              pattern="[+]?[0-9 ().-]{7,20}"
+              title="Enter a valid phone number with 7 to 15 digits. Only you and admins can see it."
+            />
+            <small style={{ display: "block", color: "#786b89", margin: "-8px 0 14px" }}>Visible only to you and admins.</small>
 
             <label>Create Password</label>
             <input

@@ -389,6 +389,21 @@ export function EscalationsTab({ notify }) {
     }
   }
 
+  async function handleComplaintRefund(esc) {
+    const confirmed = window.confirm(`Issue a 100% refund for this session to ${esc.student?.username || "the user"}? This will return the payment to their original payment method or Eternia Money wallet.`);
+    if (!confirmed) return;
+    setUpdatingId(esc.id);
+    try {
+      const result = await api(`/admin/escalations/${esc.id}/refund`, { method: "POST" });
+      if (notify) notify(result.message || "Full refund issued.");
+      await loadEscalations(false);
+    } catch (err) {
+      if (notify) notify(err.message);
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
   return (
     <div className="saf-wrap">
       <style>{SHARED_SAFETY_STYLES}</style>
@@ -531,9 +546,22 @@ export function EscalationsTab({ notify }) {
                       </>
                     )}
                   </div>
+                  {esc.context_details && <p style={{ margin: "10px 0 0", color: "#514363", fontSize: ".78rem", whiteSpace: "pre-wrap" }}>{esc.context_details}</p>}
+                  {esc.evidence_data && <img src={esc.evidence_data} alt="Complaint evidence" style={{ display: "block", maxWidth: "100%", maxHeight: 260, objectFit: "contain", marginTop: 10, borderRadius: 12, border: "1px solid #e8def6" }} />}
                 </div>
 
                 <div style={{ display: "flex", gap: "8px", paddingTop: "10px", borderTop: "1px solid #f2ebfc" }}>
+                  {esc.category === "SESSION_COMPLAINT" && esc.session_id && (
+                    <button
+                      type="button"
+                      className="saf-primary-btn"
+                      style={{ flex: 1, padding: "9px 16px", fontSize: "0.8rem", background: "#a31938" }}
+                      disabled={isBusy}
+                      onClick={() => handleComplaintRefund(esc)}
+                    >
+                      {isBusy ? "Processing..." : "Confirm & issue full refund"}
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="saf-soft-btn"

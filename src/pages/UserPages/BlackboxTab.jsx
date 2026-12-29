@@ -3,6 +3,7 @@ import { api } from "../../api";
 import { createWebRTCSession } from "../../utils/webrtcRoom";
 import loadRazorpayScript from "../../utils/loadRazorpayScript";
 import { cancelUserSession } from "../../utils/cancelSession";
+import { raiseComplaint } from "../../utils/raiseComplaint";
 
 function formatBlackboxTime(value) {
   const [hours, minutes] = String(value || "").slice(0, 5).split(":").map(Number);
@@ -17,6 +18,7 @@ function formatBlackboxTime(value) {
 }
 
 export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) {
+  const usesWallet = String(user?.registration_type || "").toUpperCase() === "SPOC";
   const [requestingCall, setRequestingCall] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -163,6 +165,13 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
     return () => clearInterval(timer);
   }, [inCall]);
 
+  const callLimitSeconds = (Number(requestSession?.max_duration_minutes) || 20) * 60;
+  useEffect(() => {
+    if (!inCall || seconds < callLimitSeconds) return;
+    hangUp();
+    notify?.("Your BlackBox session time is complete.");
+  }, [inCall, seconds, callLimitSeconds, notify]);
+
   useEffect(() => {
     if (remoteAudioRef.current && remoteStream) {
       remoteAudioRef.current.srcObject = remoteStream;
@@ -213,11 +222,6 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
     setRequestingCall(true);
     setPaymentMessage("");
     try {
-      const sdkLoaded = await loadRazorpayScript();
-      if (!sdkLoaded || !window.Razorpay) {
-        throw new Error("Could not load Razorpay Checkout. Check your internet connection or ad-blocker.");
-      }
-
       let checkout = pendingCheckout;
       if (!checkout) {
         checkout = await api("/user/blackbox/payment/order", {
@@ -232,6 +236,11 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
           return;
         }
         setPendingCheckout(checkout);
+      }
+
+      const sdkLoaded = await loadRazorpayScript();
+      if (!sdkLoaded || !window.Razorpay) {
+        throw new Error("Could not load Razorpay Checkout. Check your internet connection or ad-blocker.");
       }
 
       const options = {
@@ -303,8 +312,9 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
     if (!quote) void loadQuote();
   }
 
-  const mins = String(Math.floor(seconds / 60)).padStart(2, "0");
-  const secs = String(seconds % 60).padStart(2, "0");
+  const remainingCallSeconds = Math.max(0, callLimitSeconds - seconds);
+  const mins = String(Math.floor(remainingCallSeconds / 60)).padStart(2, "0");
+  const secs = String(remainingCallSeconds % 60).padStart(2, "0");
   const voiceState = inCall
     ? "live"
     : waitingForMentor
@@ -560,10 +570,10 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
 
       {checkoutOpen && !inCall ? (
         <section className="bb-checkout-card" aria-live="polite">
-          <div className="usr-kicker">SECURE RAZORPAY CHECKOUT</div>
+          <div className="usr-kicker">{usesWallet ? "ETERNIA MONEY WALLET" : "SECURE RAZORPAY CHECKOUT"}</div>
           <h2>Speak to a mentor</h2>
           <p className="bb-checkout-desc">
-            {String(user?.registration_type || "").toUpperCase() === "SPOC"
+            {usesWallet
               ? "Pay with your Eternian Money wallet."
               : "Pay directly with Razorpay."}
           </p>
@@ -577,17 +587,17 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
 
           <div className="bb-checkout-total">
             <span>Session price</span>
-            <strong>{quoteLoading ? "Loading..." : `₹${Number(quote?.priceInr || 0).toFixed(2)}`}</strong>
+            <strong>{quoteLoading ? "Loading..." : usesWallet ? `${Math.ceil(Number(quote?.priceInr || 0))} Eternia Money` : `₹${Number(quote?.priceInr || 0).toFixed(2)}`}</strong>
           </div>
           {Number(quote?.discountPercent || 0) > 0 && (
             <div className="bb-checkout-total">
               <span>Referral discount ({quote.discountPercent}%)</span>
-              <strong>-₹{Number(quote.discountInr || 0).toFixed(2)}</strong>
+              <strong>{usesWallet ? `-${Math.ceil(Number(quote.discountInr || 0))} Eternia Money` : `-₹${Number(quote.discountInr || 0).toFixed(2)}`}</strong>
             </div>
           )}
           <div className="bb-checkout-total final">
             <span>Total to pay</span>
-            <strong>{quoteLoading ? "Loading..." : `₹${Number(quote?.payableInr || 0).toFixed(2)}`}</strong>
+            <strong>{quoteLoading ? "Loading..." : usesWallet ? `${Math.ceil(Number(quote?.payableInr || 0))} Eternia Money` : `₹${Number(quote?.payableInr || 0).toFixed(2)}`}</strong>
           </div>
 
           <label htmlFor="blackbox-referral" style={{ display: "block", marginTop: 20, color: "#3f2d5c", fontWeight: 700 }}>
@@ -641,13 +651,15 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
               onClick={() => void startRazorpayPayment()}
             >
               {requestingCall
-                ? "Opening Razorpay..."
+                ? usesWallet ? "Using wallet..." : "Opening Razorpay..."
                 : checkoutModalOpen
                 ? "Complete payment in Razorpay..."
                 : quote && !quote.available
                 ? `Available ${formatBlackboxTime(quote.availability.start)}–${formatBlackboxTime(quote.availability.end)} IST`
                 : Number(quote?.payableInr || 0) === 0
                 ? "Start free session"
+                : usesWallet
+                ? `Pay ${Math.ceil(Number(quote?.payableInr || 0))} Eternia Money`
                 : `Pay ₹${Number(quote?.payableInr || 0).toFixed(2)} with Razorpay`}
             </button>
             <button
@@ -658,7 +670,7 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
               Back
             </button>
           </div>
-          <p className="bb-call-note">Your call is audio-only and may last up to 30 minutes.</p>
+          <p className="bb-call-note">Your audio-only session can run for up to {quote?.sessionDurationMinutes || 20} minutes.</p>
         </section>
       ) : (
       <section className="bb-call-stage" aria-live="polite">
@@ -681,11 +693,14 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
 
           {inCall ? (
             <>
-              <div className="bb-call-timer">CALL IN PROGRESS · {mins}:{secs}</div>
+              <div className="bb-call-timer">TIME REMAINING · {mins}:{secs}</div>
               <div className="bb-call-actions">
                 <div className="bb-call-controls">
                 <button type="button" className="bb-call-control" onClick={toggleMute}>
                   {muted ? "Unmute microphone" : "Mute microphone"}
+                </button>
+                <button type="button" className="bb-call-control" onClick={() => raiseComplaint(requestSession?.id, notify)}>
+                  Raise complaint
                 </button>
                 <button type="button" className="bb-call-control end" onClick={hangUp}>
                   End call
@@ -735,7 +750,7 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
             </button>
           )}
 
-          {!inCall && <p className="bb-call-note">Your call is audio-only and may last up to 30 minutes.</p>}
+          {!inCall && <p className="bb-call-note">Your audio-only session can run for up to {requestSession?.max_duration_minutes || 20} minutes.</p>}
       </section>
       )}
     </div>

@@ -1,8 +1,20 @@
 import React, { useEffect, useRef, useState } from "react";
 import { io } from "socket.io-client";
+import {
+  Search,
+  Send,
+  Lock,
+  MessageCircle,
+  Users,
+  Wallet,
+  XCircle,
+  ArrowLeft,
+} from "lucide-react";
 import { api, SOCKET_BASE_URL } from "../../api";
 import { payForService } from "../../utils/servicePayment";
 import { cancelUserSession } from "../../utils/cancelSession";
+import { raiseComplaint } from "../../utils/raiseComplaint";
+import "../../style/PeerConnectTab.css";
 
 const AVATAR_GRADIENTS = [
   "linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)",
@@ -12,7 +24,7 @@ const AVATAR_GRADIENTS = [
 ];
 
 const ICEBREAKERS = [
-  "Hey! Just needed someone to talk to 👋",
+  "Hey! Just needed someone to talk to",
   "Feeling a bit overwhelmed lately",
   "Have a few minutes to chat?",
 ];
@@ -23,6 +35,15 @@ function isTrainedPeerAccount(account, currentUserId) {
   if (!account || account.id === currentUserId) return false;
   const role = String(account.role || "").trim().toUpperCase();
   return ALLOWED_PEER_ROLES.has(role);
+}
+
+function formatDateLabel(dateStr) {
+  if (!dateStr) return "Today";
+  const d = new Date(dateStr);
+  const now = new Date();
+  const isToday = d.toDateString() === now.toDateString();
+  if (isToday) return "Today";
+  return d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
 }
 
 export default function PeerConnectTab({
@@ -36,6 +57,7 @@ export default function PeerConnectTab({
 }) {
   const [search, setSearch] = useState("");
   const [selectedMember, setSelectedMember] = useState(null);
+  const [mobileView, setMobileView] = useState("LIST"); // "LIST" | "CHAT"
   const [session, setSession] = useState(null);
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState("");
@@ -45,6 +67,8 @@ export default function PeerConnectTab({
   const [loadingChat, setLoadingChat] = useState(false);
   const [unlocking, setUnlocking] = useState(false);
   const [cancellingSession, setCancellingSession] = useState(false);
+  const [requestSecondsLeft, setRequestSecondsLeft] = useState(300);
+  const [choosingReplacementPeer, setChoosingReplacementPeer] = useState(false);
 
   const socketRef = useRef(null);
   const bottomRef = useRef(null);
@@ -52,7 +76,6 @@ export default function PeerConnectTab({
   const unlockCost = pricing?.price ?? pricing?.price_eternian ?? 5;
   const isIndividual = String(user?.registration_type || "").toUpperCase() === "INDIVIDUAL";
 
-  // Strictly include ONLY PEER_TO_PEER / PEER accounts (never USER, ADMIN, MENTOR, BLACKBOX, or SPOC)
   const allMembers = React.useMemo(() => {
     const map = new Map();
     (peers || []).forEach((p) => {
@@ -75,18 +98,31 @@ export default function PeerConnectTab({
     return Array.from(map.values());
   }, [peers, sessions, user?.id]);
 
-  // Open chat with a verified PEER_TO_PEER supporter
-  async function openMemberChat(member = null) {
+  async function openMemberChat(member = null, switchToMobileChat = false) {
     if (!user?.id) return;
     if (member && !isTrainedPeerAccount(member, user.id)) {
       if (notify) notify("Peer chat is only available with trained Peer Supporters.");
       return;
     }
 
-    if (member) setSelectedMember(member);
+    setSelectedMember(member || null);
+    if (switchToMobileChat) setMobileView("CHAT");
     setLoadingChat(true);
 
     try {
+      const previous = (sessions || [])
+        .filter((item) => String(item.session_type || "").toUpperCase() === "PEER" && item.student_id === user.id && item.provider_id === member?.id)
+        .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))[0];
+      if (previous) {
+        const result = await api(`/user/sessions/${previous.id}/messages`);
+        const activePaid = previous.is_paid_unlocked && (!previous.paid_until || new Date(previous.paid_until) > new Date());
+        setSession(previous);
+        setFreeUsed(previous.free_messages_used || 0);
+        setIsUnlocked(Boolean(activePaid));
+        setShowPaywall(!activePaid && (previous.free_messages_used || 0) >= 5);
+        setMessages((result.messages || []).map((m) => ({ ...m, sender_name: m.sender?.username || member?.username || "Peer Supporter" })));
+        return;
+      }
       const res = await api("/user/peer/chat", {
         method: "POST",
         body: JSON.stringify(member ? { peerId: member.id } : {}),
@@ -119,15 +155,66 @@ export default function PeerConnectTab({
     }
   }
 
-  // Initial load: wait until `user?.id` is ready and open first verified peer if available
+  async function startNewPeerRequest() {
+    if (!user?.id) return;
+    setLoadingChat(true);
+    setSelectedMember(null);
+    setMobileView("CHAT");
+    try {
+      const res = await api("/user/peer/chat", { method: "POST", body: JSON.stringify({ newRequest: true }) });
+      setSession(res.session);
+      setMessages(res.messages || []);
+      setFreeUsed(res.session?.free_messages_used || 0);
+      setIsUnlocked(Boolean(res.session?.is_paid_unlocked && (!res.session?.paid_until || new Date(res.session.paid_until) > new Date())));
+      setShowPaywall(false);
+    } catch (err) { notify?.(err.message); }
+    finally { setLoadingChat(false); }
+  }
+
+  async function requestSpecificPeer(peer) {
+    setLoadingChat(true);
+    setSelectedMember(peer);
+    setMobileView("CHAT");
+    try {
+      let result;
+      if (session?.status === "EXPIRED" && isUnlocked) {
+        result = await api(`/user/peer/requests/${session.id}/change-peer`, { method: "POST", body: JSON.stringify({ peerId: peer.id }) });
+        notify?.(`Your paid request was sent to ${peer.username}.`);
+      } else {
+        result = await api("/user/peer/chat", { method: "POST", body: JSON.stringify({ peerId: peer.id, newRequest: true }) });
+        setIsUnlocked(false);
+      }
+      setSession(result.session);
+      setMessages(result.messages || []);
+      setShowPaywall(false);
+      setChoosingReplacementPeer(false);
+    } catch (err) { notify?.(err.message); }
+    finally { setLoadingChat(false); }
+  }
+
   useEffect(() => {
     if (!user?.id) return;
+    const latestPeerSession = (sessions || [])
+      .filter((item) => String(item.session_type || "").toUpperCase() === "PEER" && item.student_id === user.id)
+      .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))[0];
+    if (latestPeerSession) {
+      const peer = latestPeerSession.provider || latestPeerSession.requested_peer || null;
+      if (peer) setSelectedMember(peer);
+      setSession(latestPeerSession);
+      setFreeUsed(latestPeerSession.free_messages_used || 0);
+      const paid = latestPeerSession.is_paid_unlocked && (!latestPeerSession.paid_until || new Date(latestPeerSession.paid_until) > new Date());
+      setIsUnlocked(Boolean(paid));
+      setShowPaywall(!paid && (latestPeerSession.free_messages_used || 0) >= 5);
+      api(`/user/sessions/${latestPeerSession.id}/messages`)
+        .then((result) => setMessages((result.messages || []).map((m) => ({ ...m, sender_name: m.sender?.username || peer?.username || "Peer supporter" }))))
+        .catch(() => {});
+      return;
+    }
     if (allMembers.length > 0 && !selectedMember) {
-      openMemberChat(allMembers[0]);
+      openMemberChat(allMembers[0], false);
     }
   }, [allMembers.length, user?.id]);
 
-  // Connect Socket.IO whenever session.id and user.id are ready
   useEffect(() => {
     if (!session?.id || !user?.id) return;
 
@@ -161,6 +248,32 @@ export default function PeerConnectTab({
       socketRef.current = null;
     };
   }, [session?.id, user?.id]);
+
+  useEffect(() => {
+    if (!session?.id || !isUnlocked || session.provider_id || session.status !== "PENDING") return;
+    const started = new Date(session.created_at || Date.now()).getTime();
+    let timeoutMinutes = 5;
+    const poll = async () => {
+      try {
+        const result = await api(`/user/peer/requests/${session.id}`);
+        timeoutMinutes = result.requestTimeoutMinutes || timeoutMinutes;
+        setRequestSecondsLeft(Math.max(0, Math.ceil((started + timeoutMinutes * 60000 - Date.now()) / 1000)));
+        setSession(result.session);
+        if (result.session.provider_id) {
+          setSelectedMember(result.session.provider);
+          setMobileView("CHAT");
+        }
+      } catch { /* A cancelled or expired request is handled by the request window UI. */ }
+    };
+    setRequestSecondsLeft(300);
+    poll();
+    const timer = setInterval(poll, 15000);
+    return () => clearInterval(timer);
+  }, [session?.id, session?.provider_id, session?.status, isUnlocked]);
+
+  async function reportCurrentChat() {
+    await raiseComplaint(session?.id, notify);
+  }
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -201,7 +314,13 @@ export default function PeerConnectTab({
       setIsUnlocked(true);
       setShowPaywall(false);
       if (onRefresh) onRefresh();
-      if (notify) notify(isIndividual ? "Peer Connect unlocked. Payment completed with Razorpay." : `Unlocked 30 minutes of Peer Chat (${unlockCost} Eternian Money deducted)!`);
+      if (notify) {
+        notify(
+          isIndividual
+            ? "Peer Connect unlocked. Payment completed with Razorpay."
+            : `Unlocked 30 minutes of Peer Chat (${unlockCost} Eternian Money deducted)!`
+        );
+      }
     } catch (err) {
       if (notify) notify(err.message);
     } finally {
@@ -223,750 +342,356 @@ export default function PeerConnectTab({
 
   return (
     <div className="usr-section">
-      <style>{`
-        .peer-top-bar {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          gap: 16px;
-          margin-bottom: 1.15rem;
-          flex-wrap: wrap;
-        }
-        .peer-top-bar h1 {
-          margin: 2px 0 4px;
-          font-size: clamp(1.55rem, 4.2vw, 2rem);
-          font-weight: 800;
-          color: #160c28;
-          letter-spacing: -0.02em;
-        }
-        .peer-header-right {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          flex-wrap: wrap;
-        }
-        .peer-trial-pill {
-          display: inline-flex;
-          align-items: center;
-          gap: 10px;
-          background: #ffffff;
-          border: 1px solid #e4d8f8;
-          border-radius: 999px;
-          padding: 8px 16px;
-          font-size: 0.8rem;
-          font-weight: 700;
-          color: #24074d;
-          box-shadow: 0 6px 16px rgba(45, 16, 84, 0.05);
-        }
-        .peer-trial-bar {
-          width: 58px;
-          height: 6px;
-          border-radius: 999px;
-          background: #ece3fa;
-          overflow: hidden;
-        }
-        .peer-trial-fill {
-          height: 100%;
-          border-radius: 999px;
-          transition: width 0.3s ease;
-        }
-        .peer-shell {
-          display: grid;
-          grid-template-columns: 320px minmax(0, 1fr);
-          height: 630px;
-          background: #ffffff;
-          border-radius: 24px;
-          border: 1px solid #e4daf5;
-          overflow: hidden;
-          box-shadow: 0 18px 42px rgba(36, 7, 77, 0.08);
-        }
-
-        /* Sidebar */
-        .peer-sidebar {
-          display: flex;
-          flex-direction: column;
-          border-right: 1px solid #ece3fa;
-          background: #fcfaff;
-          height: 100%;
-          overflow: hidden;
-          min-width: 0;
-        }
-        .peer-sidebar-head {
-          padding: 16px 18px;
-          background: linear-gradient(135deg, #24074d 0%, #3b126e 100%);
-          color: #ffffff;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 10px;
-        }
-        .peer-search-box {
-          padding: 12px 14px;
-          border-bottom: 1px solid #efe7fb;
-          background: #ffffff;
-          position: relative;
-        }
-        .peer-search-box svg {
-          position: absolute;
-          left: 26px;
-          top: 50%;
-          transform: translateY(-50%);
-          color: #8b7ca6;
-          pointer-events: none;
-        }
-        .peer-search-input {
-          width: 100%;
-          padding: 9px 14px 9px 36px;
-          border-radius: 999px;
-          border: 1px solid #e2d6f5;
-          background: #f8f5fc;
-          font-size: 16px;
-          outline: none;
-          color: #160c28;
-          box-sizing: border-box;
-          transition: border-color 0.18s ease, background 0.18s ease;
-        }
-        .peer-search-input:focus {
-          border-color: #6d28d9;
-          background: #ffffff;
-        }
-        .peer-member-row {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          padding: 13px 16px;
-          cursor: pointer;
-          border-bottom: 1px solid #f4effc;
-          border-left: 3px solid transparent;
-          transition: background 0.16s ease, border-color 0.16s ease;
-        }
-        .peer-member-row:hover {
-          background: #f5effd;
-        }
-        .peer-member-row.active {
-          background: #efe7fb;
-          border-left-color: #24074d;
-        }
-
-        /* Conversation Pane */
-        .peer-chat-pane {
-          display: flex;
-          flex-direction: column;
-          height: 100%;
-          min-height: 0;
-          min-width: 0;
-          background-color: #f6f2fc;
-          background-image: radial-gradient(#dfd3f5 0.75px, transparent 0.75px);
-          background-size: 18px 18px;
-          overflow: hidden;
-        }
-        .peer-chat-topbar {
-          padding: 14px 20px;
-          background: rgba(255, 255, 255, 0.96);
-          backdrop-filter: blur(8px);
-          border-bottom: 1px solid #e8dff7;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 12px;
-          flex-wrap: wrap;
-        }
-        .peer-unlock-btn {
-          width: auto !important;
-          white-space: nowrap;
-          padding: 8px 16px;
-          border-radius: 999px;
-          border: none;
-          background: linear-gradient(90deg, #4c1d95 0%, #24074d 100%);
-          color: #ffffff;
-          font-size: 0.8rem;
-          font-weight: 700;
-          cursor: pointer;
-          box-shadow: 0 6px 14px rgba(36, 7, 77, 0.2);
-          transition: transform 0.18s ease, box-shadow 0.18s ease;
-        }
-        .peer-unlock-btn:hover {
-          transform: translateY(-1px);
-          box-shadow: 0 8px 18px rgba(36, 7, 77, 0.28);
-        }
-        .peer-icebreaker-btn {
-          width: auto !important;
-          max-width: 100%;
-          padding: 7px 14px;
-          border-radius: 999px;
-          border: 1px solid #dfd2f7;
-          background: #ffffff;
-          color: #24074d;
-          font-size: 0.8rem;
-          font-weight: 600;
-          cursor: pointer;
-          box-shadow: 0 3px 10px rgba(36, 7, 77, 0.04);
-          transition: all 0.18s ease;
-        }
-        .peer-icebreaker-btn:hover {
-          background: #24074d;
-          color: #ffffff;
-          border-color: #24074d;
-        }
-        .peer-send-btn {
-          width: 44px !important;
-          min-width: 44px;
-          height: 44px;
-          padding: 0;
-          border-radius: 50%;
-          border: none;
-          color: #ffffff;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          flex-shrink: 0;
-          transition: transform 0.16s ease, background 0.16s ease;
-        }
-        .peer-send-btn:not(:disabled):hover {
-          transform: scale(1.05);
-        }
-
-        @media (max-width: 820px) {
-          .peer-shell {
-            grid-template-columns: 1fr;
-            grid-template-rows: auto minmax(0, 1fr);
-            height: calc(100dvh - 190px);
-            min-height: 520px;
-            border-radius: 18px;
-          }
-          .peer-sidebar {
-            height: auto;
-            max-height: none;
-            border-right: none;
-            border-bottom: 1px solid #ece3fa;
-          }
-          .peer-sidebar-head {
-            padding: 10px 14px;
-          }
-          .peer-search-box {
-            padding: 8px 12px;
-          }
-          .peer-sidebar > div:last-child {
-            display: flex;
-            flex-direction: row;
-            overflow-x: auto;
-            overflow-y: hidden;
-            -webkit-overflow-scrolling: touch;
-          }
-          .peer-member-row {
-            min-width: 210px;
-            max-width: 240px;
-            flex-shrink: 0;
-            padding: 10px 12px;
-            border-bottom: 3px solid transparent;
-            border-right: 1px solid #f4effc;
-            border-left: none;
-          }
-          .peer-member-row.active {
-            border-left-color: transparent;
-            border-bottom-color: #24074d;
-          }
-          .peer-chat-topbar {
-            padding: 10px 14px;
-          }
-          .peer-chat-pane > div:nth-child(2) {
-            padding: 14px !important;
-          }
-          .peer-chat-pane form {
-            padding: 10px 12px !important;
-          }
-          .peer-chat-pane form input {
-            font-size: 16px !important;
-            padding: 10px 14px !important;
-          }
-        }
-      `}</style>
-
-      {/* HEADER + TRIAL PROGRESS + WALLET BALANCE */}
-      <div className="peer-top-bar">
-        <div>
-          <div className="usr-kicker">SAFE STUDENT COMMUNITY · PEER LISTENERS</div>
-          <h1>Peer Connect</h1>
-          <p className="usr-sub">Empathetic 1-on-1 text support with trained student peers</p>
-        </div>
-
-        <div className="peer-header-right">
-          <div className="peer-trial-pill">
-            <span>
-              {isUnlocked
-                ? "✓ 30-Min Session Unlocked"
-                : `${remainingFree} / 5 Free Messages`}
-            </span>
-            <div className="peer-trial-bar">
-              <div
-                className="peer-trial-fill"
-                style={{
-                  width: `${progressPct}%`,
-                  background: isUnlocked
-                    ? "#16a34a"
-                    : remainingFree <= 1
-                    ? "#d97706"
-                    : "#4c1d95",
-                }}
-              />
+      <div className="peer-wrapper">
+        {/* HERO HEADER */}
+        {/* <div className="peer-hero">
+          <div>
+            <div className="peer-badge">
+              <Users size={13} strokeWidth={2.2} />
+              <span>SAFE STUDENT COMMUNITY · PEER LISTENERS</span>
             </div>
+            <h1>Peer Connect</h1>
+            <p className="peer-hero-sub">
+              Empathetic 1-on-1 text support with trained student peers.
+            </p>
           </div>
 
-          {!isIndividual && <div className="peer-trial-pill">
-            <span>{balance} ETN</span>
-          </div>}
-        </div>
-      </div>
-
-      {/* SPLIT MESSENGER SHELL */}
-      <div className="peer-shell">
-        {/* LEFT SIDEBAR: Verified PEER_TO_PEER Listeners Only */}
-        <div className="peer-sidebar">
-          <div className="peer-sidebar-head">
-            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-              <div
-                style={{
-                  width: "38px",
-                  height: "38px",
-                  borderRadius: "50%",
-                  background: "#efe7fb",
-                  color: "#24074d",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontWeight: 800,
-                  fontSize: "0.86rem",
-                  flexShrink: 0,
-                }}
-              >
-                {(user?.username || "ME").slice(0, 2).toUpperCase()}
+          <div className="peer-header-right">
+            <div className="peer-trial-pill">
+              <span>
+                {isUnlocked
+                  ? "30-Min Session Unlocked"
+                  : `${remainingFree} / 5 Free Messages`}
+              </span>
+              <div className="peer-trial-bar">
+                <div
+                  className="peer-trial-fill"
+                  style={{
+                    width: `${progressPct}%`,
+                    background: isUnlocked
+                      ? "#16a34a"
+                      : remainingFree <= 1
+                        ? "#d97706"
+                        : "#5c347d",
+                  }}
+                />
               </div>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: "0.94rem" }}>{user?.username}</div>
-                <div style={{ fontSize: "0.73rem", opacity: 0.82 }}>
-                  {allMembers.length} Peer{allMembers.length === 1 ? "" : "s"} Online
+            </div>
+
+            {!isIndividual && (
+              <div className="peer-trial-pill">
+                <Wallet size={15} color="#5c347d" />
+                <span>{balance} ETN</span>
+              </div>
+            )}
+          </div>
+        </div> */}
+
+        {/* WHATSAPP-STYLE SPLIT MESSENGER SHELL */}
+        <div className={`peer-shell ${mobileView === "CHAT" ? "peer-shell--chat-open" : ""}`}>
+          {/* LEFT SIDEBAR: CHATS LIST */}
+          <div className="peer-sidebar">
+            <div className="peer-sidebar-head">
+              <div className="peer-sidebar-user">
+                <div className="peer-sidebar-avatar">
+                  {(user?.username || "ME").slice(0, 2).toUpperCase()}
                 </div>
-              </div>
-            </div>
-            <span
-              style={{
-                width: "9px",
-                height: "9px",
-                borderRadius: "50%",
-                background: "#4ade80",
-                boxShadow: "0 0 0 4px rgba(74, 222, 128, 0.22)",
-              }}
-            />
-          </div>
-
-          {/* Search Input */}
-          <div className="peer-search-box">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="11" cy="11" r="8" />
-              <path d="m21 21-4.3-4.3" />
-            </svg>
-            <input
-              type="text"
-              className="peer-search-input"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search peer listeners..."
-            />
-          </div>
-
-          {/* Scrollable Peer Contacts */}
-          <div style={{ flex: 1, overflowY: "auto" }}>
-            {filteredMembers.length === 0 ? (
-              <p
-                style={{
-                  textAlign: "center",
-                  color: "#6b5e82",
-                  fontSize: "0.85rem",
-                  padding: "2rem 1rem",
-                }}
-              >
-                No peer listeners available right now.
-              </p>
-            ) : (
-              filteredMembers.map((member, idx) => {
-                const isSelected =
-                  selectedMember?.id === member.id || session?.provider_id === member.id;
-                const avatarBg = AVATAR_GRADIENTS[idx % AVATAR_GRADIENTS.length];
-
-                return (
-                  <div
-                    key={member.id}
-                    className={`peer-member-row ${isSelected ? "active" : ""}`}
-                    onClick={() => openMemberChat(member)}
-                  >
-                    <div style={{ position: "relative", flexShrink: 0 }}>
-                      <div
-                        style={{
-                          width: "42px",
-                          height: "42px",
-                          borderRadius: "50%",
-                          background: isSelected ? "#24074d" : avatarBg,
-                          color: "#ffffff",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          fontWeight: 700,
-                          fontSize: "0.86rem",
-                          boxShadow: "0 4px 10px rgba(36, 7, 77, 0.14)",
-                        }}
-                      >
-                        {(member.username || "PR").slice(0, 2).toUpperCase()}
-                      </div>
-                      <span
-                        style={{
-                          position: "absolute",
-                          bottom: "1px",
-                          right: "1px",
-                          width: "10px",
-                          height: "10px",
-                          borderRadius: "50%",
-                          background: "#22c55e",
-                          border: "2px solid #ffffff",
-                        }}
-                      />
-                    </div>
-
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px" }}>
-                        <strong
-                          style={{
-                            fontSize: "0.92rem",
-                            color: "#160c28",
-                            whiteSpace: "nowrap",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                          }}
-                        >
-                          {member.username}
-                        </strong>
-                        <span
-                          style={{
-                            fontSize: "0.66rem",
-                            fontWeight: 700,
-                            padding: "2px 7px",
-                            borderRadius: "999px",
-                            background: isSelected ? "#24074d" : "#efe7fb",
-                            color: isSelected ? "#ffffff" : "#4c1d95",
-                            flexShrink: 0,
-                          }}
-                        >
-                          Peer
-                        </span>
-                      </div>
-                      <small
-                        style={{
-                          display: "block",
-                          color: "#6b5e82",
-                          fontSize: "0.78rem",
-                          marginTop: "2px",
-                          whiteSpace: "nowrap",
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                        }}
-                      >
-                        {member.bio || "Trained student listener · Tap to chat"}
-                      </small>
-                    </div>
+                <div style={{ minWidth: 0 }}>
+                  <div className="peer-sidebar-name">{user?.username}</div>
+                  <div className="peer-sidebar-count">
+                    {allMembers.length} Peer{allMembers.length === 1 ? "" : "s"} Online
                   </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-
-        {/* RIGHT PANE: Conversation View */}
-        <div className="peer-chat-pane">
-          {/* Chat Top Bar */}
-          <div className="peer-chat-topbar">
-            <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0 }}>
-              <div
-                style={{
-                  width: "42px",
-                  height: "42px",
-                  borderRadius: "50%",
-                  background: "linear-gradient(135deg, #24074d 0%, #5b21b6 100%)",
-                  color: "#ffffff",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontWeight: 700,
-                  fontSize: "0.9rem",
-                  flexShrink: 0,
-                }}
-              >
-                {activePartnerName.slice(0, 2).toUpperCase()}
-              </div>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                  <span style={{ fontWeight: 800, color: "#160c28", fontSize: "0.98rem" }}>
-                    {activePartnerName}
-                  </span>
-                  <span
-                    style={{
-                      fontSize: "0.68rem",
-                      fontWeight: 700,
-                      padding: "2px 8px",
-                      borderRadius: "999px",
-                      background: "#dcfce7",
-                      color: "#15803d",
-                    }}
-                  >
-                    ● Peer Listener
-                  </span>
-                </div>
-                <div style={{ fontSize: "0.77rem", color: "#6b5e82", marginTop: "1px" }}>
-                  {loadingChat ? "Syncing conversation..." : activePartnerBio}
                 </div>
               </div>
+              <span className="peer-online-dot" />
             </div>
 
-            {!isUnlocked && session && (
-              <button
-                type="button"
-                className="peer-unlock-btn"
-                disabled={unlocking}
-                onClick={handleUnlock}
-              >
-                {unlocking ? "Unlocking..." : `Unlock 30 Mins (${unlockCost} ${isIndividual ? "₹" : "ETN"})`}
-              </button>
-            )}
-            {session && session.status !== "CANCELLED" && session.status !== "COMPLETED" && (
-              <button
-                type="button"
-                className="peer-unlock-btn"
-                disabled={cancellingSession}
-                onClick={async () => {
-                  setCancellingSession(true);
-                  await cancelUserSession(session.id, {
-                    notify,
-                    onCancelled: async () => {
-                      setSession((current) => current ? { ...current, status: "CANCELLED" } : current);
-                      setIsUnlocked(false);
-                      socketRef.current?.disconnect();
-                      if (onRefresh) await onRefresh();
-                    },
-                  });
-                  setCancellingSession(false);
-                }}
-              >
-                {cancellingSession ? "Cancelling..." : "Cancel chat & request refund"}
-              </button>
-            )}
-          </div>
-
-          {/* Scrollable Chat Messages */}
-          <div
-            style={{
-              flex: 1,
-              overflowY: "auto",
-              padding: "20px 24px",
-              display: "flex",
-              flexDirection: "column",
-              gap: "10px",
-            }}
-          >
-            {!session && allMembers.length === 0 ? (
-              <div
-                style={{
-                  margin: "auto",
-                  textAlign: "center",
-                  maxWidth: "380px",
-                  background: "rgba(255, 255, 255, 0.92)",
-                  padding: "22px 20px",
-                  borderRadius: "20px",
-                  border: "1px solid #e6ddf5",
-                }}
-              >
-                <div style={{ fontSize: "1.6rem", marginBottom: "6px" }}>💬</div>
-                <strong style={{ display: "block", color: "#160c28", fontSize: "0.98rem" }}>
-                  No Peer Listeners Online
-                </strong>
-                <p style={{ color: "#6b5e82", fontSize: "0.82rem", margin: "4px 0 0" }}>
-                  Trained peer supporters will appear here once assigned by your admin.
-                </p>
-              </div>
-            ) : messages.length === 0 ? (
-              <div
-                style={{
-                  margin: "auto",
-                  textAlign: "center",
-                  maxWidth: "380px",
-                  background: "rgba(255, 255, 255, 0.92)",
-                  backdropFilter: "blur(6px)",
-                  padding: "22px 20px",
-                  borderRadius: "20px",
-                  border: "1px solid #e6ddf5",
-                  boxShadow: "0 10px 24px rgba(36, 7, 77, 0.05)",
-                }}
-              >
-                <div style={{ fontSize: "1.6rem", marginBottom: "6px" }}>💬</div>
-                <strong style={{ display: "block", color: "#160c28", fontSize: "0.98rem" }}>
-                  Start a conversation with {activePartnerName}
-                </strong>
-                <p style={{ color: "#6b5e82", fontSize: "0.82rem", margin: "4px 0 14px" }}>
-                  Your first 5 messages are free. Pick an icebreaker or type below:
-                </p>
-                <div style={{ display: "flex", flexDirection: "column", gap: "7px", alignItems: "center" }}>
-                  {ICEBREAKERS.map((prompt) => (
-                    <button
-                      key={prompt}
-                      type="button"
-                      className="peer-icebreaker-btn"
-                      onClick={() => sendContent(prompt)}
-                    >
-                      {prompt}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              messages.map((m, idx) => {
-                const isMine = m.sender_id === user?.id;
-                const timeStr = m.created_at
-                  ? new Date(m.created_at).toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })
-                  : "";
-
-                return (
-                  <div
-                    key={m.id || idx}
-                    style={{
-                      alignSelf: isMine ? "flex-end" : "flex-start",
-                      maxWidth: "82%",
-                      background: isMine
-                        ? "linear-gradient(135deg, #24074d 0%, #3b126e 100%)"
-                        : "#ffffff",
-                      color: isMine ? "#ffffff" : "#160c28",
-                      padding: "10px 15px",
-                      borderRadius: isMine ? "18px 18px 4px 18px" : "18px 18px 18px 4px",
-                      border: isMine ? "none" : "1px solid #ebe2fa",
-                      boxShadow: "0 3px 10px rgba(22, 12, 40, 0.06)",
-                      fontSize: "0.9rem",
-                      lineHeight: 1.45,
-                      wordBreak: "break-word",
-                    }}
-                  >
-                    {!isMine && (
-                      <small
-                        style={{
-                          display: "block",
-                          fontWeight: 700,
-                          fontSize: "0.72rem",
-                          color: "#5b21b6",
-                          marginBottom: "3px",
-                        }}
-                      >
-                        {m.sender_name || activePartnerName}
-                      </small>
-                    )}
-                    <div>{m.content}</div>
-                    <div
-                      style={{
-                        fontSize: "0.68rem",
-                        opacity: 0.72,
-                        textAlign: "right",
-                        marginTop: "4px",
-                      }}
-                    >
-                      {timeStr} {isMine ? "✓✓" : ""}
-                    </div>
-                  </div>
-                );
-              })
-            )}
-            <div ref={bottomRef} />
-          </div>
-
-          {/* Bottom Paywall or Message Input Bar */}
-          {showPaywall && !isUnlocked ? (
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: "12px",
-                flexWrap: "wrap",
-                padding: "14px 20px",
-                background: "#efe7fb",
-                borderTop: "1px solid #dfd3f5",
-              }}
-            >
-              <div style={{ fontSize: "0.86rem", color: "#160c28" }}>
-                <strong>You&apos;ve used your 5 free messages!</strong>{" "}
-                <span style={{ color: "#4b3b66" }}>
-                  Unlock 30 minutes of unlimited peer chat for {unlockCost} {isIndividual ? "INR via Razorpay" : "Eternian Money"}.
-                </span>
-              </div>
-              <button
-                type="button"
-                className="peer-unlock-btn"
-                disabled={unlocking}
-                onClick={handleUnlock}
-              >
-                {unlocking ? "Unlocking..." : `Unlock 30 Mins (${unlockCost} ${isIndividual ? "₹" : "ETN"})`}
-              </button>
-            </div>
-          ) : (
-            <form
-              onSubmit={sendMessage}
-              style={{
-                padding: "12px 18px",
-                background: "#ffffff",
-                borderTop: "1px solid #e6ddf5",
-                display: "flex",
-                alignItems: "center",
-                gap: "10px",
-              }}
-            >
+            <div className="peer-search-box">
+              <Search size={14} className="peer-search-icon" />
               <input
                 type="text"
-                placeholder={
-                  session
-                    ? `Message ${activePartnerName}...`
-                    : "Select a peer listener to start chatting..."
-                }
-                value={text}
-                disabled={!session}
-                onChange={(e) => setText(e.target.value)}
-                style={{
-                  flex: 1,
-                  minWidth: 0,
-                  padding: "11px 18px",
-                  borderRadius: "999px",
-                  border: "1px solid #dfd3f5",
-                  background: "#f8f5fc",
-                  fontSize: "16px",
-                  outline: "none",
-                  color: "#160c28",
-                }}
+                className="peer-search-input"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search or start new chat"
               />
-              <button
-                type="submit"
-                className="peer-send-btn"
-                disabled={!text.trim() || !session}
-                title="Send Message"
-                style={{
-                  background:
-                    !text.trim() || !session
-                      ? "#d5c8ec"
-                      : "linear-gradient(135deg, #24074d 0%, #4c1d95 100%)",
-                  cursor: !text.trim() || !session ? "not-allowed" : "pointer",
-                }}
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="m22 2-7 20-4-9-9-4Z" />
-                  <path d="M22 2 11 13" />
-                </svg>
-              </button>
-            </form>
-          )}
+            </div>
+
+            <button type="button" className="peer-request-all-btn" onClick={startNewPeerRequest}>
+              Request all peers
+            </button>
+            <small style={{ padding: "0 14px 8px", color: "#756887" }}>{choosingReplacementPeer ? "Choose a peer to receive your existing paid request." : "Or request one peer directly from the list below."}</small>
+
+            <div className="peer-member-list">
+              {filteredMembers.length === 0 ? (
+                <p className="peer-empty-sidebar">
+                  No peer listeners available right now.
+                </p>
+              ) : (
+                filteredMembers.map((member, idx) => {
+                  const memberName = member.username || member.full_name || member.name || member.public_id || "Peer supporter";
+                  const isSelected =
+                    selectedMember?.id === member.id || session?.provider_id === member.id;
+                  const avatarBg = AVATAR_GRADIENTS[idx % AVATAR_GRADIENTS.length];
+
+                  return (
+                    <div
+                      key={member.id}
+                      className={`peer-member-row ${isSelected ? "active" : ""}`}
+                      onClick={() => openMemberChat(member, true)}
+                    >
+                      <div className="peer-avatar-wrap">
+                        <div
+                          className="peer-member-avatar"
+                          style={{ background: isSelected ? "#5c347d" : avatarBg }}
+                        >
+                          {memberName.slice(0, 2).toUpperCase()}
+                        </div>
+                        <span className="peer-member-status-dot" />
+                      </div>
+
+                      <div className="peer-member-meta">
+                        <div className="peer-member-top">
+                          <strong className="peer-member-name">{memberName}</strong>
+                          <span className="peer-member-role">Peer supporter</span>
+                        </div>
+                        <small className="peer-member-bio">
+                          {member.bio || "Trained student listener"}
+                        </small>
+                      </div>
+                      <button type="button" className="peer-request-button" onClick={(event) => { event.stopPropagation(); requestSpecificPeer(member); }}>
+                        {choosingReplacementPeer ? "Choose" : "Request"}
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          {/* RIGHT PANE: CONVERSATION */}
+          <div className="peer-chat-pane">
+            <div className="peer-chat-topbar">
+              <div className="peer-partner-info">
+                <button
+                  type="button"
+                  className="peer-back-btn"
+                  aria-label="Back to chats"
+                  onClick={() => setMobileView("LIST")}
+                >
+                  <ArrowLeft size={17} />
+                </button>
+
+                <div className="peer-partner-avatar">
+                  {activePartnerName.slice(0, 2).toUpperCase()}
+                </div>
+
+                <div style={{ minWidth: 0 }}>
+                  <div className="peer-partner-title-row">
+                    <span className="peer-partner-name">{activePartnerName}</span>
+                    <span className="peer-listener-badge">online</span>
+                  </div>
+                  <div className="peer-partner-bio">
+                    {loadingChat ? "Syncing conversation..." : activePartnerBio}
+                  </div>
+                </div>
+              </div>
+
+              <div className="peer-topbar-actions">
+                {session?.provider_id && <button type="button" className="peer-cancel-btn" onClick={reportCurrentChat}>Report</button>}
+                {!isUnlocked && session && (
+                  <button
+                    type="button"
+                    className="peer-unlock-btn"
+                    disabled={unlocking}
+                    onClick={handleUnlock}
+                  >
+                    <Lock size={13} />
+                    <span>
+                      {unlocking
+                        ? "Unlocking..."
+                        : `Unlock 30m (${unlockCost} ${isIndividual ? "₹" : "ETN"})`}
+                    </span>
+                  </button>
+                )}
+
+                {session &&
+                  session.status !== "CANCELLED" &&
+                  session.status !== "COMPLETED" && (
+                    <button
+                      type="button"
+                      className="peer-cancel-btn"
+                      disabled={cancellingSession}
+                      onClick={async () => {
+                        setCancellingSession(true);
+                        await cancelUserSession(session.id, {
+                          notify,
+                          onCancelled: async () => {
+                            setSession((current) =>
+                              current ? { ...current, status: "CANCELLED" } : current
+                            );
+                            setIsUnlocked(false);
+                            socketRef.current?.disconnect();
+                            if (onRefresh) await onRefresh();
+                          },
+                        });
+                        setCancellingSession(false);
+                      }}
+                    >
+                      <XCircle size={14} />
+                      <span>{cancellingSession ? "Cancelling..." : "Cancel"}</span>
+                    </button>
+                  )}
+              </div>
+            </div>
+
+            {(["PENDING", "EXPIRED"].includes(session?.status)) && isUnlocked && !session.provider_id && (
+              <div className="peer-paywall">
+                <strong>{requestSecondsLeft > 0 ? "Finding a peer supporter…" : "No peer accepted this request."}</strong>
+                {requestSecondsLeft > 0 ? <span> Peers have {Math.floor(requestSecondsLeft / 60)}:{String(requestSecondsLeft % 60).padStart(2, "0")} to accept.</span> : <span> Choose a next step below.</span>}
+                {requestSecondsLeft === 0 && <button type="button" className="peer-cancel-btn" onClick={() => cancelUserSession(session.id, { notify, onCancelled: () => setSession({ ...session, status: "CANCELLED" }) })}>Request refund</button>}
+                {requestSecondsLeft === 0 && <button type="button" className="peer-unlock-btn" onClick={() => openMemberChat(null, false)}>Request again</button>}
+                {requestSecondsLeft === 0 && isUnlocked && <button type="button" className="peer-cancel-btn" onClick={() => { setChoosingReplacementPeer(true); setMobileView("LIST"); }}>Change peer</button>}
+                {requestSecondsLeft === 0 && <button type="button" className="peer-cancel-btn" onClick={() => { setSession(null); setSelectedMember(null); setMobileView("LIST"); }}>Come back later</button>}
+              </div>
+            )}
+            {session?.status === "CANCELLED" && (
+              <div className="peer-paywall">
+                <strong>This peer request was cancelled.</strong>
+                <span>{session.cancellation_reason || "You can start another request whenever you’re ready."}</span>
+                <button type="button" className="peer-request-all-btn" onClick={startNewPeerRequest}>Start a new request</button>
+              </div>
+            )}
+            <div className="peer-messages">
+              {!session && allMembers.length === 0 ? (
+                <div className="peer-empty-card">
+                  <div className="peer-empty-icon">
+                    <MessageCircle size={22} />
+                  </div>
+                  <strong className="peer-empty-title">No Peer Listeners Online</strong>
+                  <p className="peer-empty-copy">
+                    Trained peer supporters will appear here once assigned by your admin.
+                  </p>
+                </div>
+              ) : messages.length === 0 ? (
+                <div className="peer-empty-card">
+                  <div className="peer-empty-icon">
+                    <MessageCircle size={22} />
+                  </div>
+                  <strong className="peer-empty-title">
+                    Start a conversation with {activePartnerName}
+                  </strong>
+                  <p className="peer-empty-copy">
+                    Your first 5 messages are free. Pick an icebreaker or type below:
+                  </p>
+                  <div className="peer-icebreakers">
+                    {ICEBREAKERS.map((prompt) => (
+                      <button
+                        key={prompt}
+                        type="button"
+                        className="peer-icebreaker-btn"
+                        onClick={() => sendContent(prompt)}
+                      >
+                        {prompt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                messages.map((m, idx) => {
+                  const isMine = m.sender_id === user?.id;
+                  const prev = idx > 0 ? messages[idx - 1] : null;
+                  const isGroupedTop = prev && prev.sender_id === m.sender_id;
+
+                  const dateLabel = formatDateLabel(m.created_at);
+                  const prevDateLabel = prev ? formatDateLabel(prev.created_at) : null;
+                  const showDateDivider = idx === 0 || dateLabel !== prevDateLabel;
+
+                  const timeStr = m.created_at
+                    ? new Date(m.created_at).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })
+                    : "";
+
+                  return (
+                    <React.Fragment key={m.id || idx}>
+                      {showDateDivider && (
+                        <div className="peer-date-divider">{dateLabel}</div>
+                      )}
+                      <div
+                        className={`peer-bubble ${
+                          isMine ? "peer-bubble--mine" : "peer-bubble--other"
+                        } ${isGroupedTop ? "peer-bubble--grouped-top" : ""}`}
+                      >
+                        {!isMine && !isGroupedTop && (
+                          <small className="peer-bubble-sender">
+                            {m.sender_name || activePartnerName}
+                          </small>
+                        )}
+                        <span>{m.content}</span>
+                        <span className="peer-bubble-meta">
+                          <span>{timeStr}</span>
+                          {isMine && (
+                            <span className="peer-bubble-ticks--read">✓✓</span>
+                          )}
+                        </span>
+                      </div>
+                    </React.Fragment>
+                  );
+                })
+              )}
+              <div ref={bottomRef} />
+            </div>
+
+            {showPaywall && !isUnlocked ? (
+              <div className="peer-paywall">
+                <div className="peer-paywall-copy">
+                  <Lock size={16} color="#5c347d" />
+                  <div>
+                    <strong>You&apos;ve used your 5 free messages.</strong>{" "}
+                    <span style={{ color: "#514b61" }}>
+                      Unlock 30 minutes of unlimited peer chat for {unlockCost}{" "}
+                      {isIndividual ? "INR via Razorpay" : "Eternian Money"}.
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="peer-unlock-btn"
+                  disabled={unlocking}
+                  onClick={handleUnlock}
+                >
+                  {unlocking
+                    ? "Unlocking..."
+                    : `Unlock 30 Mins (${unlockCost} ${isIndividual ? "₹" : "ETN"})`}
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={sendMessage} className="peer-composer">
+                <input
+                  type="text"
+                  className="peer-composer-input"
+                  placeholder={
+                    session
+                      ? "Type a message"
+                      : "Select a peer listener to start chatting..."
+                  }
+                  value={text}
+                  disabled={!session}
+                  onChange={(e) => setText(e.target.value)}
+                />
+                <button
+                  type="submit"
+                  className="peer-send-btn"
+                  disabled={!text.trim() || !session}
+                  title="Send Message"
+                >
+                  <Send size={18} strokeWidth={2.2} />
+                </button>
+              </form>
+            )}
+          </div>
         </div>
       </div>
     </div>

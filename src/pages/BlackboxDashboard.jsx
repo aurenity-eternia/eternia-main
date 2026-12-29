@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../api";
+import { raiseComplaint } from "../utils/raiseComplaint";
 import { createWebRTCSession } from "../utils/webrtcRoom";
 import "../style/UserDashboard.css";
 
@@ -8,6 +9,7 @@ export default function BlackboxDashboard() {
   const { user, logout } = useAuth();
   const [sessions, setSessions] = useState([]);
   const [acceptingSessionId, setAcceptingSessionId] = useState(null);
+  const [activeCallDuration, setActiveCallDuration] = useState(20);
 
   const [activeRoom, setActiveRoom] = useState(null);
   const [activePeerLabel, setActivePeerLabel] = useState("");
@@ -21,6 +23,7 @@ export default function BlackboxDashboard() {
   const remoteAudioRef = useRef(null);
   const sessionRef = useRef(null);
   const seenIncomingRequestIdsRef = useRef(new Set());
+  const autoCompletedCallRef = useRef(null);
 
   const notify = useCallback((msg) => {
     setToast(msg);
@@ -81,6 +84,13 @@ export default function BlackboxDashboard() {
   }, [activeRoom]);
 
   useEffect(() => {
+    if (!activeRoom || seconds < activeCallDuration * 60 || autoCompletedCallRef.current === activeRoom) return;
+    autoCompletedCallRef.current = activeRoom;
+    notify("BlackBox session time is complete.");
+    void markSessionComplete(activeRoom);
+  }, [activeRoom, activeCallDuration, seconds]);
+
+  useEffect(() => {
     if (remoteAudioRef.current && remoteStream) {
       remoteAudioRef.current.srcObject = remoteStream;
       remoteAudioRef.current.play().catch((err) => {
@@ -118,7 +128,7 @@ export default function BlackboxDashboard() {
   }
 
   async function cancelBlackboxSession(sessionId) {
-    if (!window.confirm("Cancel this BlackBox session? A refund request will go to admin for review.")) return;
+    if (!window.confirm("End this BlackBox session? If you end it during the configured early-end refund window, the user receives a full refund. After that window, no refund is due.")) return;
     try {
       const result = await api(`/blackbox/sessions/${sessionId}/cancel`, {
         method: "POST",
@@ -147,6 +157,8 @@ export default function BlackboxDashboard() {
       });
 
       setSeconds(0);
+      setActiveCallDuration(Number(session.max_duration_minutes) || 20);
+      autoCompletedCallRef.current = null;
       setMuted(false);
       setActivePeerLabel(
         session.student?.username ? `@${session.student.username}` : session.caller_label || "Student"
@@ -166,9 +178,16 @@ export default function BlackboxDashboard() {
       s.provider_id === user?.id &&
       !s.slot_id
   );
+  const mentorSessions = sessions
+    .filter((session) => session.provider_id === user?.id && !session.slot_id)
+    .sort((a, b) => new Date(b.started_at || b.created_at) - new Date(a.started_at || a.created_at));
+  const todaySessionCount = mentorSessions.filter((session) =>
+    new Date(session.started_at || session.created_at).toDateString() === new Date().toDateString()
+  ).length;
 
-  const mins = String(Math.floor(seconds / 60)).padStart(2, "0");
-  const secs = String(seconds % 60).padStart(2, "0");
+  const blackboxSecondsLeft = Math.max(0, activeCallDuration * 60 - seconds);
+  const callMins = String(Math.floor(blackboxSecondsLeft / 60)).padStart(2, "0");
+  const callSecs = String(blackboxSecondsLeft % 60).padStart(2, "0");
 
   return (
     <div className="bbx-shell">
@@ -263,6 +282,23 @@ export default function BlackboxDashboard() {
           grid-template-columns: repeat(2, minmax(0, 1fr));
           gap: 18px;
         }
+        .bbx-stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+        .bbx-request-queue { order: 1; }
+        .bbx-stat-grid { order: 2; }
+        .bbx-audio-element { order: 3; }
+        .bbx-active-call { order: 4; }
+        .bbx-session-history { order: 5; }
+        .bbx-assigned-calls { order: 6; }
+        .bbx-stat-card { min-width: 0; padding: 16px 18px; border: 1px solid #e8def6; border-radius: 18px; background: #fff; box-shadow: 0 8px 22px rgba(45, 16, 84, .035); }
+        .bbx-stat-label { color: #746486; font-size: .74rem; font-weight: 750; letter-spacing: .04em; }
+        .bbx-stat-value { color: #24074d; font-size: 1.55rem; font-weight: 850; margin-top: 5px; line-height: 1.1; }
+        .bbx-stat-note { color: #8b7ca6; font-size: .73rem; margin-top: 5px; }
+        .bbx-table-wrap { overflow-x: auto; }
+        .bbx-session-table { width: 100%; border-collapse: collapse; text-align: left; }
+        .bbx-session-table th { padding: 10px 12px; color: #817392; font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; border-bottom: 1px solid #eee6f8; }
+        .bbx-session-table td { padding: 13px 12px; color: #342448; font-size: .82rem; border-bottom: 1px solid #f2edf8; }
+        .bbx-session-table tr:last-child td { border-bottom: 0; }
+        .bbx-session-status { display: inline-block; padding: 4px 9px; border-radius: 999px; background: #f2ebfc; color: #5b21b6; font-size: .68rem; font-weight: 750; }
         .bbx-card {
           background: rgba(255, 255, 255, 0.97);
           border-radius: 24px;
@@ -488,8 +524,10 @@ export default function BlackboxDashboard() {
           .bbx-grid-2 {
             grid-template-columns: 1fr;
           }
+          .bbx-stat-grid { grid-template-columns: 1fr 1fr; }
         }
         @media (max-width: 600px) {
+          .bbx-stat-grid { grid-template-columns: 1fr; }
           .bbx-request-row {
             align-items: flex-start;
             flex-wrap: wrap;
@@ -531,7 +569,25 @@ export default function BlackboxDashboard() {
           </p>
         </div>
 
-        <audio ref={remoteAudioRef} autoPlay playsInline />
+        <section className="bbx-stat-grid" aria-label="BlackBox session overview">
+          <article className="bbx-stat-card">
+            <div className="bbx-stat-label">TOTAL SESSIONS</div>
+            <div className="bbx-stat-value">{mentorSessions.length}</div>
+            <div className="bbx-stat-note">Calls assigned to you</div>
+          </article>
+          <article className="bbx-stat-card">
+            <div className="bbx-stat-label">TODAY</div>
+            <div className="bbx-stat-value">{todaySessionCount}</div>
+            <div className="bbx-stat-note">Sessions started today</div>
+          </article>
+          <article className="bbx-stat-card">
+            <div className="bbx-stat-label">ACTIVE CALLS</div>
+            <div className="bbx-stat-value">{assignedCalls.length}</div>
+            <div className="bbx-stat-note">Accepted or live now</div>
+          </article>
+        </section>
+
+        <audio className="bbx-audio-element" ref={remoteAudioRef} autoPlay playsInline />
 
         {/* LIVE AUDIO ROOM BANNER */}
         {activeRoom && (
@@ -549,7 +605,7 @@ export default function BlackboxDashboard() {
                 marginBottom: "6px",
               }}
             >
-              ● AUDIO-ONLY CALL LIVE · {mins}:{secs}
+              ● AUDIO-ONLY CALL LIVE · {callMins}:{callSecs} LEFT
             </span>
             <h3 style={{ margin: 0, fontSize: "1.18rem", fontWeight: 800 }}>
               Connected with {activePeerLabel} (Camera Disabled)
@@ -568,12 +624,47 @@ export default function BlackboxDashboard() {
               >
                 {muted ? "🔇 Unmute Mic" : "🎙️ Mute Mic"}
               </button>
-              <button type="button" className="bbx-btn-danger" onClick={hangUp}>
-                End Audio Call
+              <button type="button" className="bbx-btn-soft" onClick={() => raiseComplaint(activeRoom, notify)}>
+                Raise complaint
+              </button>
+              <button type="button" className="bbx-btn-danger" onClick={() => cancelBlackboxSession(activeRoom)}>
+                End Audio Call &amp; check refund
               </button>
             </div>
           </div>
         )}
+
+        <section className="bbx-card bbx-session-history">
+          <div className="bbx-queue-heading">
+            <div>
+              <div className="bbx-kicker">SESSION HISTORY</div>
+              <h2 className="bbx-section-title">Session time table</h2>
+            </div>
+            <span className="bbx-queue-count">{mentorSessions.length}</span>
+          </div>
+          {mentorSessions.length === 0 ? (
+            <p className="bbx-muted-copy">Accepted calls will appear here with their date, time, and duration.</p>
+          ) : (
+            <div className="bbx-table-wrap">
+              <table className="bbx-session-table">
+                <thead><tr><th>Student</th><th>Date</th><th>Session time</th><th>Duration</th><th>Status</th></tr></thead>
+                <tbody>
+                  {mentorSessions.slice(0, 12).map((session) => {
+                    const stamp = new Date(session.started_at || session.created_at);
+                    const duration = session.duration_minutes != null ? `${session.duration_minutes} min` : session.status === "ACTIVE" ? "In progress" : "—";
+                    return <tr key={session.id}>
+                      <td>{session.student?.username ? `@${session.student.username}` : session.caller_label}</td>
+                      <td>{stamp.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })}</td>
+                      <td>{stamp.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</td>
+                      <td>{duration}</td>
+                      <td><span className="bbx-session-status">{session.status}</span></td>
+                    </tr>;
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
 
         <section className="bbx-card bbx-request-queue">
           <div className="bbx-queue-heading">
@@ -617,7 +708,7 @@ export default function BlackboxDashboard() {
           )}
         </section>
 
-        <section className="bbx-card">
+        <section className="bbx-card bbx-assigned-calls">
           <div className="bbx-queue-heading">
             <div>
               <div className="bbx-kicker">CALLS YOU ACCEPTED</div>
