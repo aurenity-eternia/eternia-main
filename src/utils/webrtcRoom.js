@@ -11,6 +11,7 @@ export async function createWebRTCSession({
   onRemoteStream,
   onFlagged,
   onError,
+  onPeerLeft,
 }) {
   const iceConfiguration = await api("/rtc/ice-servers");
 
@@ -135,6 +136,8 @@ export async function createWebRTCSession({
     reconnection: true,
   });
 
+  if (onPeerLeft) socket.on("peer-left", onPeerLeft);
+
   socket.on("connect_error", (error) => {
     console.error("Socket connection error:", error);
     onError?.("Could not connect to the call server.");
@@ -249,6 +252,7 @@ export async function createWebRTCSession({
     cleanup() {
       localStream.getTracks().forEach((track) => track.stop());
       pc.close();
+      socket.emit("leave-room", { roomId: String(roomId) });
       socket.disconnect();
     },
   };

@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../api";
+import CallWindow from "../../components/CallWindow";
+import CallEndedNotice from "../../components/CallEndedNotice";
+import SessionRecordingConsent from "../../components/SessionRecordingConsent";
 import { createWebRTCSession } from "../../utils/webrtcRoom";
 import loadRazorpayScript from "../../utils/loadRazorpayScript";
 import { cancelUserSession } from "../../utils/cancelSession";
@@ -35,6 +38,8 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
   const [requestSessionId, setRequestSessionId] = useState(null);
   const [cancellingSession, setCancellingSession] = useState(false);
   const [inCall, setInCall] = useState(false);
+  const [peerLeftName, setPeerLeftName] = useState("");
+  const [callWindowOpen, setCallWindowOpen] = useState(false);
   const [muted, setMuted] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [localStream, setLocalStream] = useState(null);
@@ -42,9 +47,16 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
 
   const remoteAudioRef = useRef(null);
   const sessionRef = useRef(null);
+  const callWindowRef = useRef(null);
   const onRefreshRef = useRef(onRefresh);
   const pendingRequestIdsRef = useRef(new Set());
   const autoJoinSessionIdRef = useRef(null);
+
+  useEffect(() => () => {
+    sessionRef.current?.cleanup();
+    sessionRef.current = null;
+    callWindowRef.current?.close();
+  }, []);
 
   const blackboxSessions = sessions
     .filter((session) => session.session_type === "BLACKBOX" && !session.slot_id)
@@ -62,7 +74,7 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
   const waitingForMentor =
     requestingCall ||
     (requestSessionId && !blackboxSessions.some((s) => s.id === requestSessionId)) ||
-    (requestSession?.status === "PENDING" && !requestSession.provider_id);
+    requestSession?.status === "PENDING";
 
   useEffect(() => {
     onRefreshRef.current = onRefresh;
@@ -81,7 +93,7 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
     } catch (err) {
       setQuote(null);
       setAppliedCode("");
-      setQuoteError(err.message || "Could not load the BlackBox price.");
+      setQuoteError(err.message || "Could not load the BlackRoom price.");
     } finally {
       setQuoteLoading(false);
     }
@@ -89,6 +101,7 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
 
   const connectAudioRoom = useCallback(async (roomId) => {
     setConnecting(true);
+    setPeerLeftName("");
     try {
       sessionRef.current?.cleanup();
       sessionRef.current = await createWebRTCSession({
@@ -99,6 +112,13 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
         onLocalStream: setLocalStream,
         onRemoteStream: setRemoteStream,
         onError: notify,
+        onPeerLeft: () => {
+          sessionRef.current?.cleanup();
+          sessionRef.current = null;
+          setLocalStream(null);
+          setRemoteStream(null);
+          setPeerLeftName("Your BlackRoom mentor");
+        },
       });
 
       setSeconds(0);
@@ -106,8 +126,9 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
       setInCall(true);
     } catch (err) {
       if (notify) {
-        notify(err.message || "Microphone permission is required for the BlackBox call.");
+        notify(err.message || "Microphone permission is required for the BlackRoom call.");
       }
+      callWindowRef.current?.close();
     } finally {
       setConnecting(false);
     }
@@ -116,10 +137,7 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
   useEffect(() => {
     if (!requestSession) return;
 
-    if (
-      requestSession.status === "PENDING" &&
-      !requestSession.provider_id
-    ) {
+    if (requestSession.status === "PENDING") {
       pendingRequestIdsRef.current.add(requestSession.id);
       return;
     }
@@ -130,7 +148,7 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
       pendingRequestIdsRef.current.has(requestSession.id)
     ) {
       pendingRequestIdsRef.current.delete(requestSession.id);
-      if (notify) notify("A BlackBox mentor accepted. Connecting your call...");
+      if (notify) notify("A BlackRoom mentor accepted. Connecting your call...");
     }
   }, [requestSession, notify]);
 
@@ -159,18 +177,18 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
   }, [waitingForMentor]);
 
   useEffect(() => {
-    if (!inCall) return undefined;
+    if (!inCall || peerLeftName) return undefined;
 
     const timer = setInterval(() => setSeconds((value) => value + 1), 1000);
     return () => clearInterval(timer);
-  }, [inCall]);
+  }, [inCall, peerLeftName]);
 
   const callLimitSeconds = (Number(requestSession?.max_duration_minutes) || 20) * 60;
   useEffect(() => {
-    if (!inCall || seconds < callLimitSeconds) return;
+    if (!inCall || peerLeftName || seconds < callLimitSeconds) return;
     hangUp();
-    notify?.("Your BlackBox session time is complete.");
-  }, [inCall, seconds, callLimitSeconds, notify]);
+    notify?.("Your BlackRoom session time is complete.");
+  }, [inCall, peerLeftName, seconds, callLimitSeconds, notify]);
 
   useEffect(() => {
     if (remoteAudioRef.current && remoteStream) {
@@ -197,7 +215,7 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
         setCheckoutOpen(false);
         setPaymentMessage("Payment confirmed. Your mentor request is being sent.");
         if (onRefreshRef.current) await onRefreshRef.current();
-        if (notify) notify("Payment confirmed. Your BlackBox mentor request is ready.");
+        if (notify) notify("Payment confirmed. Your BlackRoom mentor request is ready.");
       } else {
         setPaymentMessage("Payment received. The mentor request is still being confirmed.");
       }
@@ -210,7 +228,7 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
 
   async function startRazorpayPayment() {
     if (quote && !quote.available) {
-      setPaymentMessage("BlackBox mentors are currently outside their availability hours.");
+      setPaymentMessage("BlackRoom mentors are currently outside their availability hours.");
       return;
     }
     const cleanCode = referralCode.trim().toUpperCase();
@@ -232,7 +250,7 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
           setRequestSessionId(checkout.session.id);
           setCheckoutOpen(false);
           if (onRefreshRef.current) await onRefreshRef.current();
-          if (notify) notify("Your BlackBox mentor request is ready.");
+          if (notify) notify("Your BlackRoom mentor request is ready.");
           return;
         }
         setPendingCheckout(checkout);
@@ -248,7 +266,7 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
         amount: checkout.order.amount,
         currency: checkout.order.currency || "INR",
         name: "Eternia Wellbeing",
-        description: "BlackBox mentor session",
+        description: "BlackRoom mentor session",
         order_id: checkout.order.id,
         handler: (response) => {
           setPendingPaymentResponse(response);
@@ -285,12 +303,14 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
   }
 
   function hangUp() {
+    callWindowRef.current?.close();
     sessionRef.current?.cleanup();
     sessionRef.current = null;
     setLocalStream(null);
     setRemoteStream(null);
     setInCall(false);
     setMuted(false);
+    setPeerLeftName("");
   }
 
   function toggleMute() {
@@ -302,6 +322,7 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
   }
 
   function handleCallAction() {
+    callWindowRef.current?.open();
     if (mentorAccepted && requestSession) {
       void connectAudioRoom(requestSession.id);
       return;
@@ -330,15 +351,15 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
     ? "Connecting your call"
     : "Ready to connect";
   const description = inCall
-    ? "Your private, audio-only BlackBox conversation is live."
+    ? "Your private, audio-only BlackRoom conversation is live."
     : waitingForMentor
-    ? "Your request has been sent to BlackBox mentors. We’ll connect you as soon as one accepts."
+    ? "Your request has been sent to BlackRoom mentors. We’ll connect you as soon as one accepts."
     : connecting
     ? "Your mentor accepted. Please allow microphone access to join the call."
-    : "Connect with the first available BlackBox mentor for a private audio conversation.";
+    : "Connect with the first available BlackRoom mentor for a private audio conversation.";
 
   return (
-    <div className="usr-section">
+    <div className="usr-section blackroom-theme">
       <style>{`
         .bb-call-header {
           display: flex;
@@ -557,6 +578,97 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
           .bb-call-stage button { width: 100%; max-width: 280px; }
           .bb-checkout-card { padding: 22px 18px; border-radius: 20px; }
         }
+        .blackroom-theme {
+          width: 100%;
+          max-width: 720px;
+          margin: 0 auto;
+          min-height: calc(100dvh - 8rem);
+          padding: 1.5rem;
+          border: 1px solid #282333;
+          border-radius: 28px;
+          background:
+            radial-gradient(ellipse at 50% 0%, rgba(84, 55, 127, 0.2), transparent 55%),
+            #121018;
+          color: #f3efff;
+        }
+        .blackroom-theme .usr-kicker { color: #b6a4d6; }
+        .blackroom-theme .bb-call-title,
+        .blackroom-theme .bb-call-stage h2 { color: #f6f1ff !important; }
+        .blackroom-theme .bb-call-stage {
+          min-height: min(620px, calc(100dvh - 12rem));
+          border-color: #342b45;
+          background:
+            radial-gradient(circle at 50% 35%, #211a2d 0%, #17131f 68%, #110f17 100%);
+          box-shadow: 0 24px 60px rgba(0, 0, 0, 0.38);
+        }
+        .blackroom-theme .bb-call-visual .bb-call-ripple {
+          border-color: rgba(192, 154, 255, 0.26);
+        }
+        .blackroom-theme .bb-call-orb {
+          background: radial-gradient(circle at 34% 28%, #eee4ff 0%, #b18bdf 30%, #7040a6 62%, #26133d 100%);
+          box-shadow: 0 0 36px rgba(156, 110, 220, 0.34), 0 0 80px rgba(91, 33, 182, 0.2), inset -15px -18px 30px rgba(18, 9, 31, 0.4), inset 10px 12px 24px rgba(255,255,255,.62);
+        }
+        .blackroom-theme .bb-call-status {
+          background: #292333;
+          color: #d7cce8;
+        }
+        .blackroom-theme .bb-call-status.is-active {
+          background: #3a2a50;
+          color: #e7d8ff;
+        }
+        .blackroom-theme .bb-call-status.is-active .bb-call-status-dot { background: #bd8cff; }
+        .blackroom-theme .bb-call-description,
+        .blackroom-theme .bb-call-note { color: #b9aecb; }
+        .blackroom-theme .bb-call-timer {
+          border-color: #453752;
+          background: #211b2b;
+          color: #e9dcff;
+        }
+        .blackroom-theme .bb-call-control,
+        .blackroom-theme .bb-checkout-secondary {
+          border-color: #4a3c5b;
+          background: #25202f;
+          color: #e8def5;
+        }
+        .blackroom-theme .bb-call-control:hover,
+        .blackroom-theme .bb-checkout-secondary:hover {
+          background: #342a43;
+        }
+        .blackroom-theme .bb-checkout-card {
+          border-color: #342b45;
+          background: #191621;
+          box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+          color: #f3efff;
+        }
+        .blackroom-theme .bb-checkout-card h2 { color: #f6f1ff; }
+        .blackroom-theme .bb-checkout-desc { color: #b9aecb; }
+        .blackroom-theme .bb-checkout-total {
+          border-color: #342b45;
+          color: #c9bfd8;
+        }
+        .blackroom-theme .bb-checkout-total.final { color: #e8d9ff; }
+        .blackroom-theme .bb-checkout-input {
+          border-color: #453752;
+          background: #100e15;
+          color: #f3efff;
+        }
+        .blackroom-theme .bb-checkout-input::placeholder { color: #8e829f; }
+        .blackroom-theme .bb-checkout-card label { color: #e1d5f0 !important; }
+        .blackroom-theme .bb-checkout-error { color: #ff9aab; }
+        .blackroom-theme .bb-checkout-card > div[style] {
+          border-color: #44334a !important;
+          background: #29202e !important;
+          color: #e5d5ef !important;
+        }
+        .blackroom-theme .bb-call-actions span[style] { color: #c8bdd5 !important; }
+        @media (max-height: 720px) {
+          .blackroom-theme { padding: 1rem; }
+          .blackroom-theme .bb-call-stage { min-height: 0; padding: 18px 20px; }
+          .blackroom-theme .bb-call-visual { width: min(44vh, 220px); margin-bottom: 0.7rem; }
+        }
+        @media (max-width: 600px) {
+          .blackroom-theme { min-height: calc(100dvh - 7rem); padding: 0.75rem; border-radius: 22px; }
+        }
       `}</style>
 
       <audio ref={remoteAudioRef} autoPlay playsInline />
@@ -564,11 +676,11 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
       <header className="bb-call-header">
         <div>
           <div className="usr-kicker">PRIVATE MENTOR SUPPORT</div>
-          <h1 className="bb-call-title">BlackBox</h1>
+          <h1 className="bb-call-title">BlackRoom</h1>
         </div>
       </header>
 
-      {checkoutOpen && !inCall ? (
+      {checkoutOpen && !inCall && (
         <section className="bb-checkout-card" aria-live="polite">
           <div className="usr-kicker">{usesWallet ? "ETERNIA MONEY WALLET" : "SECURE RAZORPAY CHECKOUT"}</div>
           <h2>Speak to a mentor</h2>
@@ -665,15 +777,38 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
             <button
               type="button"
               className="bb-checkout-secondary"
-              onClick={() => setCheckoutOpen(false)}
+              onClick={() => {
+                callWindowRef.current?.close();
+                setCheckoutOpen(false);
+              }}
             >
               Back
             </button>
           </div>
           <p className="bb-call-note">Your audio-only session can run for up to {quote?.sessionDurationMinutes || 20} minutes.</p>
         </section>
+      )}
+      {!checkoutOpen && requestSession && !callWindowOpen && (
+        <button type="button" className="bb-call-control" onClick={() => callWindowRef.current?.open()}>
+          Open call in a separate window
+        </button>
+      )}
+      <CallWindow
+        ref={callWindowRef}
+        title="Eternia BlackRoom call"
+        wrapperClassName="blackroom-theme"
+        onOpenChange={setCallWindowOpen}
+        onBlocked={() => notify("Allow pop-ups to open the call in a separate window. The call will continue here.")}
+      >
+      {checkoutOpen && !inCall ? (
+      <div className="bb-call-stage">
+        <p>Complete checkout in the dashboard. The call will open in this window when your mentor is ready.</p>
+      </div>
       ) : (
       <section className="bb-call-stage" aria-live="polite">
+        {peerLeftName && (
+          <CallEndedNotice participantName={peerLeftName} onClose={hangUp} />
+        )}
         <div className={`bb-call-visual ${voiceState}`} aria-hidden="true">
           <div className="bb-call-ripple" />
           <div className="bb-call-ripple" />
@@ -690,6 +825,17 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
           <span>{stateLabel}</span>
         </div>
           <p className="bb-call-description">{description}</p>
+
+          {inCall && (
+            <SessionRecordingConsent
+              sessionId={requestSession?.id}
+              active={inCall}
+              isSessionMember
+              localStream={localStream}
+              remoteStream={remoteStream}
+              notify={notify}
+            />
+          )}
 
           {inCall ? (
             <>
@@ -753,6 +899,7 @@ export default function BlackboxTab({ user, sessions = [], onRefresh, notify }) 
           {!inCall && <p className="bb-call-note">Your audio-only session can run for up to {requestSession?.max_duration_minutes || 20} minutes.</p>}
       </section>
       )}
+      </CallWindow>
     </div>
   );
 }

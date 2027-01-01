@@ -1,17 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
+import ProfileMenu from "../components/ProfileMenu";
+import CallWindow from "../components/CallWindow";
+import CallEndedNotice from "../components/CallEndedNotice";
+import SessionRecordingConsent from "../components/SessionRecordingConsent";
 import { api } from "../api";
 import { raiseComplaint } from "../utils/raiseComplaint";
 import { createWebRTCSession } from "../utils/webrtcRoom";
 import "../style/UserDashboard.css";
+import eterniaLogo from "../assets/logo.png";
 
 export default function BlackboxDashboard() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const [sessions, setSessions] = useState([]);
+  const [clockNow, setClockNow] = useState(0);
+  const [bundleOffers, setBundleOffers] = useState([]);
+  const [bundleOfferTimes, setBundleOfferTimes] = useState({});
+  const [acceptingBundleId, setAcceptingBundleId] = useState("");
   const [acceptingSessionId, setAcceptingSessionId] = useState(null);
   const [activeCallDuration, setActiveCallDuration] = useState(20);
 
   const [activeRoom, setActiveRoom] = useState(null);
+  const [peerLeftName, setPeerLeftName] = useState("");
+  const [callWindowOpen, setCallWindowOpen] = useState(false);
   const [activePeerLabel, setActivePeerLabel] = useState("");
   const [muted, setMuted] = useState(false);
   const [seconds, setSeconds] = useState(0);
@@ -22,7 +33,9 @@ export default function BlackboxDashboard() {
 
   const remoteAudioRef = useRef(null);
   const sessionRef = useRef(null);
+  const callWindowRef = useRef(null);
   const seenIncomingRequestIdsRef = useRef(new Set());
+  const seenBundleOfferIdsRef = useRef(new Set());
   const autoCompletedCallRef = useRef(null);
 
   const notify = useCallback((msg) => {
@@ -32,15 +45,24 @@ export default function BlackboxDashboard() {
 
   const loadDashboard = useCallback(async (silent = false) => {
     try {
-      const res = await api("/blackbox/dashboard");
+      const [res, offersResponse] = await Promise.all([
+        api("/blackbox/dashboard"),
+        api("/blackbox/session-bundles/offers"),
+      ]);
       const nextSessions = res.sessions || [];
+      const nextOffers = offersResponse.offers || [];
       const incomingRequests = nextSessions.filter(
         (session) =>
-          session.status === "PENDING" && !session.provider_id && !session.slot_id
+          session.status === "PENDING" &&
+          (!session.provider_id || session.provider_id === user?.id) &&
+          !session.slot_id
       );
       if (silent) {
         const newRequests = incomingRequests.filter(
           (session) => !seenIncomingRequestIdsRef.current.has(session.id)
+        );
+        const newBundleOffers = nextOffers.filter(
+          (offer) => !seenBundleOfferIdsRef.current.has(offer.id)
         );
         if (newRequests.length > 0) {
           notify(
@@ -49,23 +71,37 @@ export default function BlackboxDashboard() {
               : `${newRequests.length} new instant BlackBox call requests.`
           );
         }
+        if (newBundleOffers.length > 0) {
+          notify(
+            newBundleOffers.length === 1
+              ? "New BlackBox bundle request. Choose a time to accept it."
+              : `${newBundleOffers.length} new BlackBox bundle requests are waiting.`
+          );
+        }
       }
       incomingRequests.forEach((session) =>
         seenIncomingRequestIdsRef.current.add(session.id)
       );
+      nextOffers.forEach((offer) => seenBundleOfferIdsRef.current.add(offer.id));
       setSessions(nextSessions);
+      setClockNow(Date.now());
+      setBundleOffers(nextOffers);
+      return nextSessions;
     } catch (err) {
       if (!silent) notify(err.message);
+      return [];
     }
-  }, [notify]);
+  }, [notify, user?.id]);
 
   function hangUp() {
+    callWindowRef.current?.close();
     sessionRef.current?.cleanup();
     sessionRef.current = null;
     setLocalStream(null);
     setRemoteStream(null);
     setActiveRoom(null);
     setActivePeerLabel("");
+    setPeerLeftName("");
   }
 
   useEffect(() => {
@@ -78,17 +114,17 @@ export default function BlackboxDashboard() {
   }, [loadDashboard]);
 
   useEffect(() => {
-    if (!activeRoom) return;
+    if (!activeRoom || peerLeftName) return;
     const t = setInterval(() => setSeconds((s) => s + 1), 1000);
     return () => clearInterval(t);
-  }, [activeRoom]);
+  }, [activeRoom, peerLeftName]);
 
   useEffect(() => {
-    if (!activeRoom || seconds < activeCallDuration * 60 || autoCompletedCallRef.current === activeRoom) return;
+    if (!activeRoom || peerLeftName || seconds < activeCallDuration * 60 || autoCompletedCallRef.current === activeRoom) return;
     autoCompletedCallRef.current = activeRoom;
     notify("BlackBox session time is complete.");
     void markSessionComplete(activeRoom);
-  }, [activeRoom, activeCallDuration, seconds]);
+  }, [activeRoom, activeCallDuration, peerLeftName, seconds]);
 
   useEffect(() => {
     if (remoteAudioRef.current && remoteStream) {
@@ -116,6 +152,48 @@ export default function BlackboxDashboard() {
     }
   }
 
+  async function acceptBundleOffer(offer) {
+    const scheduledAt = bundleOfferTimes[offer.id];
+    if (!scheduledAt || Number.isNaN(new Date(scheduledAt).getTime())) {
+      notify("Choose a date and time for this session.");
+      return;
+    }
+    setAcceptingBundleId(offer.id);
+    try {
+      const result = await api(`/blackbox/session-bundles/offers/${offer.id}/accept`, {
+        method: "POST",
+        body: JSON.stringify({ scheduledAt: new Date(scheduledAt).toISOString() }),
+      });
+      notify(result.message || "Session accepted and scheduled.");
+      setBundleOfferTimes((current) => {
+        const next = { ...current };
+        delete next[offer.id];
+        return next;
+      });
+      await loadDashboard();
+    } catch (err) {
+      notify(err.message);
+      await loadDashboard(true);
+    } finally {
+      setAcceptingBundleId("");
+    }
+  }
+
+  async function startScheduledBundleSession(session) {
+    setAcceptingSessionId(session.id);
+    try {
+      await api(`/blackbox/sessions/${session.id}/start`, { method: "PATCH" });
+      const refreshedSessions = await loadDashboard();
+      const activeSession = refreshedSessions.find((item) => item.id === session.id) || session;
+      await joinVoiceRoom(activeSession);
+    } catch (err) {
+      notify(err.message);
+      await loadDashboard(true);
+    } finally {
+      setAcceptingSessionId(null);
+    }
+  }
+
   async function markSessionComplete(sessionId) {
     try {
       await api(`/blackbox/sessions/${sessionId}/complete`, { method: "PATCH" });
@@ -128,7 +206,11 @@ export default function BlackboxDashboard() {
   }
 
   async function cancelBlackboxSession(sessionId) {
-    if (!window.confirm("End this BlackBox session? If you end it during the configured early-end refund window, the user receives a full refund. After that window, no refund is due.")) return;
+    const session = sessions.find((item) => item.id === sessionId);
+    const isBundleSession = String(session?.notes || "").startsWith("Accepted from session bundle");
+    if (!window.confirm(isBundleSession
+      ? "Return this bundle session to the provider request pool?"
+      : "End this BlackBox session? If you end it during the configured early-end refund window, the user receives a full refund. After that window, no refund is due.")) return;
     try {
       const result = await api(`/blackbox/sessions/${sessionId}/cancel`, {
         method: "POST",
@@ -136,7 +218,9 @@ export default function BlackboxDashboard() {
       });
       if (activeRoom === sessionId) hangUp();
       await loadDashboard();
-      notify(result.message || "Session cancelled. Refund pending admin review.");
+      notify(result.message || (isBundleSession
+        ? "Bundle session returned to the provider request pool."
+        : "Session cancelled. Refund pending admin review."));
     } catch (err) {
       notify(err.message);
     }
@@ -144,6 +228,8 @@ export default function BlackboxDashboard() {
 
   async function joinVoiceRoom(session) {
     const roomId = session.id;
+    callWindowRef.current?.open();
+    setPeerLeftName("");
     try {
       sessionRef.current?.cleanup();
       sessionRef.current = await createWebRTCSession({
@@ -154,6 +240,13 @@ export default function BlackboxDashboard() {
         onLocalStream: setLocalStream,
         onRemoteStream: setRemoteStream,
         onError: notify,
+        onPeerLeft: () => {
+          sessionRef.current?.cleanup();
+          sessionRef.current = null;
+          setLocalStream(null);
+          setRemoteStream(null);
+          setPeerLeftName(session.student?.username ? `@${session.student.username}` : session.caller_label || "The caller");
+        },
       });
 
       setSeconds(0);
@@ -166,11 +259,18 @@ export default function BlackboxDashboard() {
       setActiveRoom(roomId);
     } catch (err) {
       notify(err.message || "Microphone permission required for audio call.");
+      callWindowRef.current?.close();
     }
   }
 
   const incomingRequests = sessions.filter(
     (s) => s.status === "PENDING" && !s.provider_id && !s.slot_id
+  );
+  const scheduledBundleSessions = sessions.filter(
+    (s) =>
+      s.status === "PENDING" &&
+      s.provider_id === user?.id &&
+      String(s.notes || "").startsWith("Accepted from session bundle")
   );
   const assignedCalls = sessions.filter(
     (s) =>
@@ -217,10 +317,12 @@ export default function BlackboxDashboard() {
           flex-wrap: wrap;
         }
         .bbx-brand {
-          font-weight: 800;
-          font-size: 1.18rem;
-          color: #24074d;
-          letter-spacing: -0.02em;
+          display: block;
+          width: auto;
+          height: 38px;
+          max-width: 140px;
+          object-fit: contain;
+          flex-shrink: 0;
         }
         .bbx-id-chip {
           padding: 6px 13px;
@@ -548,12 +650,10 @@ export default function BlackboxDashboard() {
       {/* TOP NAVBAR */}
       <div className="bbx-topbar-wrap">
         <header className="bbx-topbar">
-          <div className="bbx-brand">Eternia · BlackBox Audio Counseling</div>
+          <img src={eterniaLogo} alt="Eternia" className="bbx-brand" />
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
             {user?.publicId && <span className="bbx-id-chip">{user.publicId}</span>}
-            <button className="bbx-avatar-btn" onClick={logout} title="Sign out">
-              {user?.username?.slice(0, 2).toUpperCase() || "BB"}
-            </button>
+            <ProfileMenu />
           </div>
         </header>
       </div>
@@ -563,7 +663,7 @@ export default function BlackboxDashboard() {
       <main className="bbx-container">
         <div>
           <div className="bbx-kicker">BLACKBOX MENTOR CALL DESK</div>
-          <h1 className="bbx-title">Welcome, {user?.username}</h1>
+          <h1 className="bbx-title">Welcome, {user?.fullName || user?.username}</h1>
           <p className="bbx-sub">
             Accept an incoming request to connect with a user. The first mentor to accept gets the call.
           </p>
@@ -590,8 +690,22 @@ export default function BlackboxDashboard() {
         <audio className="bbx-audio-element" ref={remoteAudioRef} autoPlay playsInline />
 
         {/* LIVE AUDIO ROOM BANNER */}
+        {activeRoom && !callWindowOpen && (
+          <button type="button" className="bbx-btn-soft" onClick={() => callWindowRef.current?.open()}>
+            Open call in a separate window
+          </button>
+        )}
+        <CallWindow
+          ref={callWindowRef}
+          title="Eternia BlackRoom call"
+          onOpenChange={setCallWindowOpen}
+          onBlocked={() => notify("Allow pop-ups to open the call in a separate window. The call will continue here.")}
+        >
         {activeRoom && (
           <div className="bbx-active-call">
+            {peerLeftName && (
+              <CallEndedNotice participantName={peerLeftName} onClose={hangUp} />
+            )}
             <div className="bbx-voice-orb">🎙️</div>
             <span
               style={{
@@ -610,6 +724,14 @@ export default function BlackboxDashboard() {
             <h3 style={{ margin: 0, fontSize: "1.18rem", fontWeight: 800 }}>
               Connected with {activePeerLabel} (Camera Disabled)
             </h3>
+            <SessionRecordingConsent
+              sessionId={activeRoom}
+              active={Boolean(activeRoom)}
+              isSessionMember={false}
+              localStream={localStream}
+              remoteStream={remoteStream}
+              notify={notify}
+            />
             <div className="bbx-call-controls">
               <button
                 type="button"
@@ -633,6 +755,7 @@ export default function BlackboxDashboard() {
             </div>
           </div>
         )}
+        </CallWindow>
 
         <section className="bbx-card bbx-session-history">
           <div className="bbx-queue-heading">
@@ -650,7 +773,7 @@ export default function BlackboxDashboard() {
                 <thead><tr><th>Student</th><th>Date</th><th>Session time</th><th>Duration</th><th>Status</th></tr></thead>
                 <tbody>
                   {mentorSessions.slice(0, 12).map((session) => {
-                    const stamp = new Date(session.started_at || session.created_at);
+                    const stamp = new Date(session.scheduled_at || session.started_at || session.created_at);
                     const duration = session.duration_minutes != null ? `${session.duration_minutes} min` : session.status === "ACTIVE" ? "In progress" : "—";
                     return <tr key={session.id}>
                       <td>{session.student?.username ? `@${session.student.username}` : session.caller_label}</td>
@@ -662,6 +785,75 @@ export default function BlackboxDashboard() {
                   })}
                 </tbody>
               </table>
+            </div>
+          )}
+        </section>
+
+        <section className="bbx-card bbx-request-queue">
+          <div className="bbx-queue-heading">
+            <div>
+              <div className="bbx-kicker">BUNDLE REQUESTS</div>
+              <h2 className="bbx-section-title">BlackBox sessions available</h2>
+            </div>
+            <span className="bbx-queue-count">{bundleOffers.length}</span>
+          </div>
+          <p className="bbx-muted-copy">Accept a request and choose a future call time. The first eligible mentor to accept claims each session.</p>
+          {bundleOffers.length === 0 ? (
+            <p className="bbx-muted-copy">No BlackBox bundle requests are waiting.</p>
+          ) : (
+            <div className="bbx-request-list">
+              {bundleOffers.map((offer) => (
+                <form key={offer.id} className="bbx-request-row" onSubmit={(event) => { event.preventDefault(); acceptBundleOffer(offer); }}>
+                  <div className="bbx-request-details">
+                    <strong>{offer.user?.username ? `@${offer.user.username}` : offer.user?.public_id || "Student"}</strong>
+                    <span>Bundle request · {new Date(offer.created_at).toLocaleDateString()}</span>
+                  </div>
+                  <div className="bbx-row-actions">
+                    <input type="datetime-local" value={bundleOfferTimes[offer.id] || ""} onChange={(event) => setBundleOfferTimes((current) => ({ ...current, [offer.id]: event.target.value }))} required aria-label="Choose the BlackBox session time" />
+                    <button type="submit" className="bbx-btn-primary" disabled={Boolean(acceptingBundleId)}>
+                      {acceptingBundleId === offer.id ? "Accepting…" : "Accept & schedule"}
+                    </button>
+                  </div>
+                </form>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="bbx-card bbx-assigned-calls">
+          <div className="bbx-queue-heading">
+            <div>
+              <div className="bbx-kicker">SCHEDULED BUNDLE SESSIONS</div>
+              <h2 className="bbx-section-title">Upcoming calls you accepted</h2>
+            </div>
+            <span className="bbx-queue-count">{scheduledBundleSessions.length}</span>
+          </div>
+          {scheduledBundleSessions.length === 0 ? (
+            <p className="bbx-muted-copy">Accepted BlackBox bundle sessions will appear here.</p>
+          ) : (
+            <div className="bbx-request-list">
+              {scheduledBundleSessions.map((session) => {
+                const canStart = new Date(session.scheduled_at).getTime() <= clockNow;
+                return (
+                  <article key={session.id} className="bbx-request-row">
+                    <div className="bbx-request-details">
+                      <strong>{session.student?.username ? `@${session.student.username}` : session.caller_label}</strong>
+                      <span>{new Date(session.scheduled_at).toLocaleString()}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="bbx-btn-primary"
+                      disabled={!canStart || acceptingSessionId !== null || Boolean(activeRoom)}
+                      onClick={() => startScheduledBundleSession(session)}
+                    >
+                      {canStart ? "Start scheduled call" : "Starts at scheduled time"}
+                    </button>
+                    <button type="button" className="bbx-btn-soft" onClick={() => cancelBlackboxSession(session.id)}>
+                      Return to request pool
+                    </button>
+                  </article>
+                );
+              })}
             </div>
           )}
         </section>

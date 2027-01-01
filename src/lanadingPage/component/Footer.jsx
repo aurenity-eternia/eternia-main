@@ -30,13 +30,14 @@ export default function Footer({ logoSrc = eterniaLogo }) {
         .ftr-section {
           position: relative;
           width: 100%;
-          padding: 4.25rem 1.5rem 2.25rem;
+          padding: 4.25rem 1.5rem 0;
           background:
             radial-gradient(circle at 14% 25%, rgba(88, 28, 135, 0.2) 0%, transparent 45%),
             radial-gradient(circle at 86% 80%, rgba(76, 29, 149, 0.16) 0%, transparent 50%),
             linear-gradient(180deg, #0b0514 0%, #0e0619 55%, #08030f 100%);
           border-top: 1px solid rgba(196, 168, 255, 0.12);
           color: #ffffff;
+          overflow: hidden;
           box-sizing: border-box;
           font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         }
@@ -132,14 +133,14 @@ export default function Footer({ logoSrc = eterniaLogo }) {
 
         /* Bottom Bar */
         .ftr-bottom {
-          padding-top: 1.65rem;
+          padding: 1.65rem 0 1.5rem;
           display: flex;
           align-items: center;
           justify-content: space-between;
           gap: 1rem;
           flex-wrap: wrap;
-          font-size: 0.8rem;
-          color: #84769e;
+          font-size: 0.82rem;
+          color: #9e91b8;
         }
         .ftr-helpline {
           padding: 0.4rem 0.95rem;
@@ -152,6 +153,34 @@ export default function Footer({ logoSrc = eterniaLogo }) {
         .ftr-helpline strong {
           color: #e9d5ff;
           font-weight: 700;
+        }
+
+        /* Giant Masked Wordmark */
+        .ftr-wordmark-wrap {
+          margin-top: 0.5rem;
+          padding-bottom: 0.75rem;
+          overflow: hidden;
+          text-align: center;
+          user-select: none;
+        }
+        .ftr-wordmark {
+          margin: 0;
+          font-size: clamp(3.1rem, 12.2vw, 10.5rem);
+          font-weight: 900;
+          letter-spacing: 0.06em;
+          line-height: 0.88;
+          text-transform: uppercase;
+          background: linear-gradient(
+            180deg,
+            rgba(233, 213, 255, 0.72) 0%,
+            rgba(169, 139, 203, 0.36) 52%,
+            rgba(244, 196, 48, 0.08) 100%
+          );
+          -webkit-background-clip: text;
+          background-clip: text;
+          -webkit-text-fill-color: transparent;
+          mask-image: linear-gradient(180deg, #000 35%, transparent 100%);
+          -webkit-mask-image: linear-gradient(180deg, #000 35%, transparent 100%);
         }
 
         @media (max-width: 900px) {
@@ -185,10 +214,10 @@ export default function Footer({ logoSrc = eterniaLogo }) {
               wellbeing sanctuary. Talk, share, and heal without fear.
             </p>
 
-            <div className="ftr-trust-pill">
+            {/* <div className="ftr-trust-pill">
               <span className="ftr-trust-dot" />
               <span>DPDP 2023 Compliant · AES-256</span>
-            </div>
+            </div> */}
           </div>
 
           {/* Column 2: Wellness Modules */}
@@ -243,6 +272,11 @@ export default function Footer({ logoSrc = eterniaLogo }) {
             24/7 India Crisis Helpline: <strong>Tele-MANAS 14416</strong> ·{" "}
             <strong>KIRAN 1800-599-0019</strong>
           </div>
+        </div>
+
+        {/* Oversized Bottom-Fading Wordmark */}
+        <div className="ftr-wordmark-wrap" aria-hidden="true">
+          <div className="ftr-wordmark">ETERNIA</div>
         </div>
       </div>
     </footer>

@@ -1,7 +1,9 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import QRScanner from "../components/QRScanner";
 import { api } from "../api";
+import { useAuth } from "../context/AuthContext";
+import { roleRoutes } from "../routeConfig";
 // import "../style/Auth.css";
 import "../style/Signup.css";
 import eterniaLogo from "../assets/logo.png";
@@ -84,7 +86,7 @@ function extractInstituteCodeFromQR(rawValue) {
 
 function getPasswordStrength(pw) {
   if (!pw) return { label: "", color: "#e2d6f8", width: "0%" };
-  if (pw.length < 6) return { label: "Too short", color: "#ef4444", width: "30%" };
+  if (pw.length < 8) return { label: "Too short", color: "#ef4444", width: "30%" };
   const hasNumOrSym = /[\d!@#$%^&*]/.test(pw);
   if (pw.length >= 8 && hasNumOrSym) {
     return { label: "Strong", color: "#10b981", width: "100%" };
@@ -95,6 +97,7 @@ function getPasswordStrength(pw) {
 export default function Signup() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const { login } = useAuth();
 
   // "" (Mode Choice) | "INDIVIDUAL" | "SPOC" | "QUESTIONS"
   const [step, setStep] = useState("");
@@ -107,7 +110,8 @@ export default function Signup() {
   // Account fields
   const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
-  const [emergencyContactNumber, setEmergencyContactNumber] = useState("");
+  const [email, setEmail] = useState("");
+  const [emergencyContact, setEmergencyContact] = useState("");
   const [usernameStatus, setUsernameStatus] = useState(null); // null | "available" | "taken" | "checking"
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -312,8 +316,8 @@ export default function Signup() {
     if (cleanUsername.length < 3) {
       return showError("Username must be at least 3 characters.");
     }
-    if (password.length < 6) {
-      return showError("Password must be at least 6 characters.");
+    if (password.length < 8) {
+      return showError("Password must be at least 8 characters.");
     }
     if (password !== confirm) {
       return showError("Passwords do not match.");
@@ -336,7 +340,8 @@ export default function Signup() {
                 fullName: fullName.trim(),
                 username: cleanUsername,
                 password,
-                emergencyContactNumber: emergencyContactNumber.trim(),
+                email: email.trim(),
+                emergencyContact: emergencyContact.trim(),
               }),
             })
           : await api("/auth/register", {
@@ -346,7 +351,8 @@ export default function Signup() {
                 password,
                 method: "INDIVIDUAL",
                 fullName: fullName.trim(),
-                emergencyContactNumber: emergencyContactNumber.trim(),
+                email: email.trim(),
+                emergencyContact: emergencyContact.trim(),
               }),
             });
 
@@ -391,9 +397,19 @@ export default function Signup() {
         }),
       });
       writeSignupDraft(null);
-      navigate(`/login?username=${encodeURIComponent(username)}&registered=1`, {
-        replace: true,
-      });
+      try {
+        const user = await login(username, password);
+        navigate(
+          user.mustChangePassword
+            ? "/change-password"
+            : roleRoutes[user.role] || "/unauthorized",
+          { replace: true }
+        );
+      } catch {
+        navigate(`/login?username=${encodeURIComponent(username)}&registered=1`, {
+          replace: true,
+        });
+      }
     } catch (e) {
       showError(e.message);
     } finally {
@@ -420,15 +436,32 @@ export default function Signup() {
     </>
   );
 
+  const renderAuthModeToggle = () => (
+    <div className="login-mode-switch" role="tablist" aria-label="Account access">
+      <button
+        type="button"
+        role="tab"
+        aria-selected="false"
+        onClick={() => navigate("/login")}
+      >
+        Sign In
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected="true"
+        className="is-active"
+      >
+        Sign Up
+      </button>
+    </div>
+  );
+
   // SCREEN 1: Choose Signup Mode
   if (!step) {
     return (
       <div className="etn-signup-shell">
-        {renderChrome(
-          <Link to="/login" className="etn-signin-chip">
-            Sign In <span className="etn-arrow" aria-hidden="true">→</span>
-          </Link>
-        )}
+        {renderChrome(renderAuthModeToggle())}
 
         <div className="etn-choice-header">
           <span className="etn-kicker-badge">✦ Wellbeing Sanctuary</span>
@@ -496,16 +529,15 @@ export default function Signup() {
 
     return (
       <div className="etn-signup-shell">
-        {renderChrome(
-          <span className="etn-kicker-badge etn-progress-pill">
-            {answeredCount} / 3 Completed
-          </span>
-        )}
+        {renderChrome(renderAuthModeToggle())}
 
         <div className="etn-card-container etn-card-container--wide">
           <form className="etn-glass-panel" onSubmit={submitRecoveryQuestions}>
             <div className="etn-card-top-bar">
               <span className="etn-kicker-badge">✦ Final Step · Recovery</span>
+              <span className="etn-kicker-badge etn-progress-pill">
+                {answeredCount} / 3 Completed
+              </span>
             </div>
 
             <h2 className="etn-card-title">Set 3 Security Questions</h2>
@@ -573,7 +605,7 @@ export default function Signup() {
                 </span>
               ) : (
                 <>
-                  Finish &amp; Go to Sign In{" "}
+                  Finish &amp; Go to Dashboard{" "}
                   <span className="etn-arrow" aria-hidden="true">→</span>
                 </>
               )}
@@ -590,11 +622,7 @@ export default function Signup() {
 
   return (
     <div className="etn-signup-shell">
-      {renderChrome(
-        <Link to="/login" className="etn-signin-chip">
-          Sign In <span className="etn-arrow" aria-hidden="true">→</span>
-        </Link>
-      )}
+      {renderChrome(renderAuthModeToggle())}
 
       <div className="etn-card-container">
         <div className="etn-glass-panel">
@@ -835,22 +863,36 @@ export default function Signup() {
               </div>
 
               <div className="etn-form-group">
-                <label className="etn-field-label" htmlFor="etn-signup-emergency-number">
-                  <span>Emergency contact number</span>
-                  <span className="etn-field-hint">Optional · visible only to you and admins</span>
+                <label className="etn-field-label" htmlFor="etn-signup-email">
+                  <span>Email address</span>
+                  <span className="etn-field-hint">Optional · for account contact</span>
                 </label>
                 <input
-                  id="etn-signup-emergency-number"
+                  id="etn-signup-email"
                   className="etn-input-clean"
-                  type="tel"
-                  autoComplete="tel"
-                  inputMode="tel"
-                  placeholder="Include country code if needed"
-                  value={emergencyContactNumber}
-                  onChange={(e) => setEmergencyContactNumber(e.target.value)}
-                  maxLength={20}
-                  pattern="[+]?[0-9 ().-]{7,20}"
-                  title="Enter a valid phone number with 7 to 15 digits."
+                  type="email"
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  maxLength={254}
+                />
+              </div>
+
+              <div className="etn-form-group">
+                <label className="etn-field-label" htmlFor="etn-signup-emergency-contact">
+                  <span>Emergency contact</span>
+                  <span className="etn-field-hint">Optional · mobile number or email</span>
+                </label>
+                <input
+                  id="etn-signup-emergency-contact"
+                  className="etn-input-clean"
+                  type="text"
+                  autoComplete="off"
+                  placeholder="Mobile number or email address"
+                  value={emergencyContact}
+                  onChange={(e) => setEmergencyContact(e.target.value)}
+                  maxLength={254}
                 />
               </div>
 
@@ -858,7 +900,7 @@ export default function Signup() {
                 <label className="etn-field-label" htmlFor="etn-signup-pass">
                   <span>Password</span>
                   <span className="etn-field-hint">
-                    {password ? pwStrength.label : "Min 6 characters"}
+                  {password ? pwStrength.label : "Min 8 characters"}
                   </span>
                 </label>
                 <div className="etn-input-shell">
@@ -870,7 +912,7 @@ export default function Signup() {
                     placeholder="Create password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    minLength={6}
+                    minLength={8}
                     required
                   />
                   <button
@@ -917,7 +959,7 @@ export default function Signup() {
                     placeholder="Re-enter password"
                     value={confirm}
                     onChange={(e) => setConfirm(e.target.value)}
-                    minLength={6}
+                    minLength={8}
                     required
                   />
                   <button
@@ -963,17 +1005,6 @@ export default function Signup() {
             </div>
           )}
 
-          <div className="etn-divider">Already registered?</div>
-
-          <Link to="/login" className="etn-signin-card">
-            <div>
-              <span className="etn-signin-title">Have an account?</span>
-              <span className="etn-signin-sub">
-                Sign in to enter your wellbeing dashboard
-              </span>
-            </div>
-            <span className="etn-signin-cta">Sign In →</span>
-          </Link>
         </div>
       </div>
     </div>

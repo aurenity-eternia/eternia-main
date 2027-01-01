@@ -1,0 +1,77 @@
+.call-ended-backdrop {
+  position: fixed;
+  z-index: 10000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(13, 9, 20, 0.72);
+  backdrop-filter: blur(5px);
+}
+
+.call-ended-dialog {
+  width: min(100%, 430px);
+  padding: 28px;
+  border: 1px solid #e6dcf6;
+  border-radius: 20px;
+  background: #fff;
+  color: #241536;
+  text-align: center;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.3);
+}
+
+.call-ended-icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 14px;
+  place-items: center;
+  border-radius: 50%;
+  background: #fce8e8;
+  color: #a4262c;
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.call-ended-eyebrow {
+  margin: 0 0 8px;
+  color: #756887;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.call-ended-dialog h2 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+
+.call-ended-dialog p:not(.call-ended-eyebrow) {
+  margin: 10px 0 20px;
+  color: #6d5b82;
+}
+
+.call-ended-dialog button {
+  border: 0;
+  border-radius: 999px;
+  padding: 11px 20px;
+  background: #542b85;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.blackroom-theme .call-ended-dialog {
+  border-color: #4a3c5b;
+  background: #191621;
+  color: #f3efff;
+}
+
+.blackroom-theme .call-ended-dialog p:not(.call-ended-eyebrow) {
+  color: #c9bfd8;
+}
+
+.blackroom-theme .call-ended-eyebrow {
+  color: #b9aecb;
+}

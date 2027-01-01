@@ -1,20 +1,25 @@
-import React from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  Shield,
-  Star,
-  AudioLines,
-  Play,
-  ArrowRight,
-  Sparkles,
-} from "lucide-react";
-import heroVideo from "../assest/hero-video.mp4"; // Update with your video filename in src/assest/
-import heroImg from "../assest/image1.png"; // Fallback poster while video loads
+import { Play, ArrowRight, Sparkles } from "lucide-react";
+import heroVideo from "../assest/hero-video.mp4";
+import heroImg from "../assest/image1.png";
 import heroMobileImg from "../assest/mobile-hero.png";
-import "../style/Hero.css";
+import clientLogo from "../../assets/logo.png";
 import { usePageSeo } from "../../hooks/usePageSeo";
 
+const FLIP_WORDS = ["CAMPUS", "UNIVERSITY", "SCHOOL"];
+
+const PARTNERS = [
+  { name: "Partner 1", logo: clientLogo },
+  { name: "Partner 2", logo: clientLogo },
+  { name: "Partner 3", logo: clientLogo },
+  { name: "Partner 4", logo: clientLogo },
+  { name: "Partner 5", logo: clientLogo },
+];
+
 const Hero = () => {
+  const [wordIndex, setWordIndex] = useState(0);
+
   usePageSeo({
     title: "Eternia - Anonymous Emotional Support & Student Wellbeing Platform",
     description:
@@ -24,31 +29,18 @@ const Hero = () => {
     path: "/",
   });
 
-  const trustItems = [
-    {
-      icon: Shield,
-      label: "DPDP Compliant",
-      className: "trust-shield",
-    },
-    {
-      icon: Star,
-      label: "4.9/5 Rating",
-      className: "trust-star",
-    },
-    {
-      icon: AudioLines,
-      label: "5 min setup",
-      className: "trust-audio",
-    },
-  ];
+  useEffect(() => {
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReduced) return;
 
-  const partners = [
-    "Parul University",
-    "IIT Bombay Wellness",
-    "NMIMS Campus Care",
-    "Symbiosis Student Cell",
-    "Manipal Wellbeing",
-  ];
+    const timer = setInterval(() => {
+      setWordIndex((prev) => (prev + 1) % FLIP_WORDS.length);
+    }, 2400);
+
+    return () => clearInterval(timer);
+  }, []);
 
   return (
     <section
@@ -78,7 +70,6 @@ const Hero = () => {
           box-sizing: border-box;
         }
 
-        /* Desktop & Tablet Background Video */
         .hero-enhanced .hero-video-bg {
           position: absolute;
           inset: 0;
@@ -90,7 +81,6 @@ const Hero = () => {
           pointer-events: none;
         }
 
-        /* Desktop fallback background (hidden behind video, shown on mobile) */
         .hero-enhanced .hero-background {
           display: none;
           position: absolute;
@@ -109,12 +99,6 @@ const Hero = () => {
           inset: 0;
           z-index: 1;
           pointer-events: none;
-          // background: linear-gradient(
-          //   90deg,
-          //   rgba(255, 255, 255, 0.88) 0%,
-          //   rgba(255, 255, 255, 0.62) 48%,
-          //   rgba(255, 255, 255, 0.12) 100%
-          // );
         }
 
         .hero-enhanced .hero-vignette {
@@ -124,10 +108,12 @@ const Hero = () => {
           z-index: 2;
           pointer-events: none;
           background: linear-gradient(
-            0deg,
-            rgba(255, 255, 255, 0.88) 0%,
-            rgba(255, 255, 255, 0.2) 22%,
-            transparent 50%
+            180deg,
+            transparent 0%,
+            transparent 62%,
+            rgba(255, 255, 255, 0.35) 80%,
+            rgba(255, 255, 255, 0.92) 95%,
+            #ffffff 100%
           );
         }
 
@@ -145,7 +131,7 @@ const Hero = () => {
         }
 
         .hero-enhanced .hero-content {
-          max-width: 560px;
+          max-width: 580px;
           width: 100%;
           display: flex;
           flex-direction: column;
@@ -156,7 +142,7 @@ const Hero = () => {
         .hero-enhanced .hero-eyebrow {
           display: inline-flex;
           align-items: center;
-          gap: 0.45rem;
+          gap: 0.4rem;
           padding: 0.45rem 1.05rem;
           border-radius: 999px;
           background: rgba(255, 255, 255, 0.94);
@@ -171,6 +157,27 @@ const Hero = () => {
           text-transform: uppercase;
           color: #462c63;
           margin: 0 0 1.25rem;
+          perspective: 600px;
+        }
+
+        .hero-flip-word {
+          display: inline-block;
+          color: #24074d;
+          font-weight: 800;
+          transform-origin: 50% 60%;
+          transform-style: preserve-3d;
+          animation: wordFlipIn 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        @keyframes wordFlipIn {
+          0% {
+            opacity: 0;
+            transform: rotateX(-85deg) translateY(4px);
+          }
+          100% {
+            opacity: 1;
+            transform: rotateX(0deg) translateY(0);
+          }
         }
 
         .hero-enhanced .hero-title {
@@ -212,7 +219,6 @@ const Hero = () => {
           justify-content: flex-start;
           gap: 0.85rem;
           flex-wrap: wrap;
-          margin-bottom: 2rem;
           width: 100%;
         }
 
@@ -277,55 +283,25 @@ const Hero = () => {
           box-shadow: 0 2px 8px rgba(244, 196, 48, 0.45);
         }
 
-        .hero-enhanced .trust-indicators {
-          display: inline-flex;
-          align-items: center;
-          justify-content: flex-start;
-          gap: 1.5rem;
-          padding: 0.75rem 1.45rem;
-          border-radius: 999px;
-          background: rgba(255, 255, 255, 0.94);
-          border: 1px solid rgba(169, 139, 203, 0.4);
-          backdrop-filter: blur(14px);
-          -webkit-backdrop-filter: blur(14px);
-          box-shadow: 0 10px 28px rgba(169, 139, 203, 0.18);
-        }
-
-        .hero-enhanced .trust-item {
-          display: inline-flex;
-          flex-direction: row;
-          align-items: center;
-          gap: 0.45rem;
-          font-size: 0.84rem;
-          font-weight: 600;
-          color: #160e21;
-        }
-
-        .hero-enhanced .trust-item span {
-          font-size: 0.84rem;
-          font-weight: 600;
-          color: #160e21;
-          white-space: nowrap;
-        }
-
-        .hero-enhanced .trust-shield { color: #7a58a1; }
-        .hero-enhanced .trust-star { color: #e5b318; }
-        .hero-enhanced .trust-audio { color: #7a58a1; }
-
-        /* Desktop Partners Section */
+        /* Static Partners Circular Logo Row */
         .hero-enhanced .partners-section {
           position: relative;
           z-index: 3;
-          max-width: 1200px;
           width: 100%;
-          margin: 0 auto;
-          padding: 1.5rem clamp(1.25rem, 6.5vw, 5rem) 2.5rem;
-          border-top: 1px solid rgba(169, 139, 203, 0.25);
+          max-width: none;
+          margin: 0;
+          padding: 1.4rem 1.25rem 2rem;
+          background: linear-gradient(
+            180deg,
+            rgba(255, 255, 255, 0) 0%,
+            rgba(255, 255, 255, 0.72) 45%,
+            #ffffff 100%
+          );
           text-align: center;
         }
 
         .hero-enhanced .partners-section h2 {
-          margin: 0 0 1rem;
+          margin: 0 0 0.95rem;
           font-size: 0.72rem;
           font-weight: 700;
           letter-spacing: 0.14em;
@@ -333,91 +309,65 @@ const Hero = () => {
           color: #462c63;
         }
 
-        .hero-enhanced .partners-list {
-          display: flex;
+        .hero-enhanced .partners-static-row,
+        .hero-enhanced .partners-static-row * {
+          animation: none !important;
+          transition: none !important;
+        }
+
+        .hero-enhanced .partners-static-row {
+          position: static !important;
+          display: flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+          flex-wrap: wrap !important;
+          gap: 1.35rem !important;
+          width: 100% !important;
+          transform: none !important;
+        }
+
+        .hero-enhanced .partner-logo-item {
+          position: static !important;
+          display: inline-flex;
           align-items: center;
           justify-content: center;
-          gap: 0.65rem;
-          flex-wrap: wrap;
-        }
-
-        .hero-enhanced .partner-item {
-          padding: 0.5rem 1.05rem;
-          border-radius: 999px;
+          width: 64px;
+          height: 64px;
+          padding: 6px;
+          border-radius: 50%;
           background: rgba(255, 255, 255, 0.94);
-          border: 1px solid rgba(169, 139, 203, 0.35);
-          backdrop-filter: blur(10px);
-          -webkit-backdrop-filter: blur(10px);
-          color: #221830;
-          font-size: 0.82rem;
-          font-weight: 600;
-          letter-spacing: 0.01em;
-          box-shadow: 0 4px 14px rgba(169, 139, 203, 0.1);
-          transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+          border: 1px solid rgba(169, 139, 203, 0.42);
+          box-shadow: 0 6px 18px rgba(46, 26, 71, 0.1);
+          overflow: hidden;
+          flex-shrink: 0;
+          transform: none !important;
         }
 
-        .hero-enhanced .partner-item:hover {
-          color: #160e21;
-          border-color: #825eaa;
-          background: #ffffff;
-          transform: translateY(-1px);
+        .hero-enhanced .partner-logo-img {
+          width: 100%;
+          height: 100%;
+          object-fit: contain;
+          border-radius: 50%;
+          display: block;
+          transform: none !important;
         }
 
-        /* =====================================
-           TABLET (<= 900px) — KEEPS VIDEO
-        ===================================== */
-        @media (max-width: 900px) {
-          .hero-enhanced .hero-content {
-            max-width: 480px;
-          }
-          .hero-enhanced .hero-overlay {
-            // background: linear-gradient(
-            //   90deg,
-            //   rgba(255, 255, 255, 0.86) 0%,
-            //   rgba(255, 255, 255, 0.62) 55%,
-            //   rgba(169, 139, 203, 0.14) 100%
-            // );
+        @media (prefers-reduced-motion: reduce) {
+          .hero-flip-word {
+            animation: none !important;
           }
         }
 
-        /* =====================================
-           MOBILE (<= 680px) — HIDES VIDEO & USES MOBILE IMAGE
-        ===================================== */
         @media (max-width: 680px) {
-          .hero-enhanced {
-            min-height: 100dvh;
-            min-height: 100svh;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-          }
-
-          /* Disable video on mobile */
           .hero-enhanced .hero-video-bg {
             display: none !important;
           }
 
-          /* Use static portrait image on mobile */
           .hero-enhanced .hero-background {
             display: block !important;
-            inset: 0 !important;
-            width: 100% !important;
-            height: 100% !important;
             background-image: var(--mobile-bg) !important;
             background-size: cover !important;
             background-position: center bottom !important;
-            background-repeat: no-repeat !important;
-          }
-
-          .hero-enhanced .hero-overlay {
-            display: block !important;
-            // background: linear-gradient(
-            //   180deg,
-            //   rgba(250, 246, 254, 0.84) 0%,
-            //   rgba(250, 246, 254, 0.62) 48%,
-            //   rgba(250, 246, 254, 0.52) 78%,
-            //   rgba(255, 255, 255, 0.88) 100%
-            // ) !important;
           }
 
           .hero-enhanced .hero-vignette {
@@ -426,142 +376,57 @@ const Hero = () => {
 
           .hero-enhanced .hero-container {
             flex: 1;
-            display: flex !important;
-            flex-direction: column !important;
             justify-content: center !important;
-            padding: 5.5rem 1.35rem 1.25rem !important;
+            padding: 5.5rem 1.25rem 1.25rem !important;
             align-items: center !important;
             text-align: center !important;
           }
 
           .hero-enhanced .hero-content {
-            flex: 1;
-            max-width: 100% !important;
-            width: 100% !important;
-            padding: 0 !important;
-            border-radius: 0 !important;
-            background: transparent !important;
-            backdrop-filter: none !important;
-            -webkit-backdrop-filter: none !important;
-            border: none !important;
-            box-shadow: none !important;
-            display: flex !important;
-            flex-direction: column !important;
-            justify-content: space-evenly !important;
             align-items: center !important;
             text-align: center !important;
           }
 
           .hero-enhanced .hero-eyebrow {
+            flex-wrap: wrap;
+            justify-content: center;
             font-size: 0.68rem !important;
-            padding: 0.44rem 1rem !important;
-            margin: 0 !important;
-            background: rgba(255, 255, 255, 0.92) !important;
-            box-shadow: 0 4px 16px rgba(46, 26, 71, 0.1) !important;
           }
 
           .hero-enhanced .hero-title {
             font-size: 2.35rem !important;
-            line-height: 1.08 !important;
-            margin: 0 !important;
-            text-shadow: 0 2px 18px rgba(255, 255, 255, 0.95);
-          }
-
-          .hero-enhanced .hero-description {
-            font-size: 0.94rem !important;
-            line-height: 1.55 !important;
-            margin: 0 !important;
-            color: #160e21 !important;
-            text-shadow: 0 1px 16px rgba(255, 255, 255, 0.98) !important;
           }
 
           .hero-enhanced .hero-buttons {
-            display: flex !important;
             flex-direction: column !important;
             align-items: stretch !important;
-            width: 100% !important;
-            gap: 0.7rem !important;
-            margin: 0 !important;
           }
 
           .hero-enhanced .primary-cta,
           .hero-enhanced .secondary-cta {
             width: 100% !important;
             min-height: 48px !important;
-            padding: 0.75rem 1.2rem !important;
             justify-content: center !important;
-            font-size: 0.95rem !important;
-          }
-
-          .hero-enhanced .play-icon {
-            width: 28px !important;
-            height: 28px !important;
-          }
-
-          .hero-enhanced .trust-indicators {
-            display: grid !important;
-            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-            width: 100% !important;
-            gap: 0.25rem !important;
-            padding: 0.75rem 0.5rem !important;
-            border-radius: 18px !important;
-            background: rgba(255, 255, 255, 0.9) !important;
-            backdrop-filter: blur(12px) !important;
-            -webkit-backdrop-filter: blur(12px) !important;
-            border: 1px solid rgba(169, 139, 203, 0.4) !important;
-            box-shadow: 0 8px 24px rgba(46, 26, 71, 0.12) !important;
-            margin: 0 !important;
-          }
-
-          .hero-enhanced .trust-item {
-            display: flex !important;
-            flex-direction: column !important;
-            align-items: center !important;
-            justify-content: center !important;
-            gap: 0.28rem !important;
-            min-width: 0 !important;
-          }
-
-          .hero-enhanced .trust-item span {
-            font-size: 0.72rem !important;
-            font-weight: 700 !important;
-            white-space: nowrap !important;
           }
 
           .hero-enhanced .partners-section {
-            width: 100% !important;
-            padding: 0.9rem 1.25rem 1.35rem !important;
-            border-top: 1px solid rgba(169, 139, 203, 0.28) !important;
-            background: rgba(255, 255, 255, 0.78) !important;
+            padding: 0.9rem 1rem 1.35rem !important;
+            background: linear-gradient(
+              180deg,
+              rgba(255, 255, 255, 0.25) 0%,
+              rgba(255, 255, 255, 0.92) 55%,
+              #ffffff 100%
+            ) !important;
             backdrop-filter: blur(12px) !important;
-            -webkit-backdrop-filter: blur(12px) !important;
           }
 
-          .hero-enhanced .partners-section h2 {
-            font-size: 0.65rem !important;
-            letter-spacing: 0.13em !important;
-            margin-bottom: 0.65rem !important;
-            color: #3a2257 !important;
-          }
-
-          .hero-enhanced .partners-list {
-            display: flex !important;
-            flex-wrap: wrap !important;
-            justify-content: center !important;
-            gap: 0.45rem !important;
-          }
-
-          .hero-enhanced .partner-item {
-            font-size: 0.73rem !important;
-            padding: 0.38rem 0.85rem !important;
-            background: rgba(255, 255, 255, 0.94) !important;
-            border: 1px solid rgba(169, 139, 203, 0.38) !important;
-            box-shadow: 0 2px 8px rgba(46, 26, 71, 0.06) !important;
+          .hero-enhanced .partner-logo-item {
+            width: 56px;
+            height: 56px;
           }
         }
       `}</style>
 
-      {/* Desktop & Tablet Background Video */}
       <video
         className="hero-video-bg"
         src={heroVideo}
@@ -572,17 +437,19 @@ const Hero = () => {
         playsInline
       />
 
-      {/* Mobile Background Image */}
       <div className="hero-background" />
       <div className="hero-overlay" />
       <div className="hero-vignette" />
 
-      {/* Hero Content */}
       <div className="hero-container">
         <div className="hero-content">
           <p className="hero-eyebrow">
             <Sparkles size={14} color="#f4c430" />
-            <span>YOUR SAFE SPACE IN CAMPUS...</span>
+            <span>YOUR SAFE SPACE IN</span>
+            <span key={FLIP_WORDS[wordIndex]} className="hero-flip-word">
+              {FLIP_WORDS[wordIndex]}
+            </span>
+            <span>...</span>
           </p>
 
           <h1 className="hero-title">
@@ -596,7 +463,7 @@ const Hero = () => {
           </p>
 
           <div className="hero-buttons">
-            <Link to="/register" className="primary-cta">
+            <Link to="/inquiry" className="primary-cta">
               Find My Space
               <ArrowRight size={16} />
             </Link>
@@ -608,32 +475,27 @@ const Hero = () => {
               See How It Works
             </Link>
           </div>
-
-          <div className="trust-indicators">
-            {trustItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <div className="trust-item" key={item.label}>
-                  <Icon
-                    className={item.className}
-                    size={17}
-                    strokeWidth={2}
-                  />
-                  <span>{item.label}</span>
-                </div>
-              );
-            })}
-          </div>
         </div>
       </div>
 
-      {/* Partners (Desktop & Mobile) */}
       <div className="partners-section">
         <h2>Our Partners &amp; Clients</h2>
-        <div className="partners-list">
-          {partners.map((partner, index) => (
-            <div className="partner-item" key={index}>
-              {partner}
+        <div
+          className="partners-static-row"
+          style={{ animation: "none", transform: "none" }}
+        >
+          {PARTNERS.map((partner) => (
+            <div
+              className="partner-logo-item"
+              key={partner.name}
+              title={partner.name}
+              style={{ animation: "none", transform: "none" }}
+            >
+              <img
+                src={partner.logo}
+                alt={partner.name}
+                className="partner-logo-img"
+              />
             </div>
           ))}
         </div>

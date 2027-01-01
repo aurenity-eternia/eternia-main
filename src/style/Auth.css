@@ -400,3 +400,417 @@
     padding: 2.5rem 1.5rem;
   }
 }
+
+/* ================= SANCTUARY CARD AUTH (FORGOT PASSWORD) ================= */
+.sanc-auth-shell {
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+  font-family: "Poppins", "Inter", sans-serif;
+  background:
+    linear-gradient(to right, rgba(139, 92, 246, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(139, 92, 246, 0.08) 1px, transparent 1px),
+    radial-gradient(circle at 50% 0%, #f3e8ff 0%, #e9dcff 52%, #ddd0fb 100%);
+  background-size: 44px 44px, 44px 44px, 100% 100%;
+  box-sizing: border-box;
+}
+
+.sanc-auth-shell *,
+.sanc-auth-shell *::before,
+.sanc-auth-shell *::after {
+  box-sizing: border-box;
+}
+
+.sanc-auth-card {
+  width: 100%;
+  max-width: 440px;
+  background: #fdfcff;
+  border: 1px solid #e7dcfb;
+  border-radius: 28px;
+  padding: 1.75rem 2rem 1.65rem;
+  box-shadow: 0 24px 60px rgba(76, 29, 149, 0.14);
+}
+
+.sanc-mode-pill {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  align-items: stretch;
+  gap: 4px;
+  padding: 4px !important;
+  width: 100% !important;
+  border-radius: 999px;
+  border: 1px solid #e4d8f8;
+  background: #f5effe;
+  margin-bottom: 1.35rem;
+}
+
+.sanc-mode-pill button {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  flex: none !important;
+  margin: 0 !important;
+  height: 38px !important;
+  padding: 0 12px !important;
+  border: 0;
+  border-radius: 999px !important;
+  background: transparent;
+  color: #4c3b6b;
+  font-size: 0.86rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.sanc-mode-pill button.is-active {
+  background: #6d28d9;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(109, 40, 217, 0.28);
+}
+
+.sanc-meta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.sanc-kicker {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: #4c3b6b;
+}
+
+.sanc-step-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #6d28d9;
+  background: #f1e8fe;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.sanc-title {
+  margin: 0 0 0.45rem;
+  font-size: clamp(1.85rem, 4.5vw, 2.3rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #160c28;
+  line-height: 1.1;
+}
+
+.sanc-title span {
+  color: #7c3aed;
+}
+
+.sanc-subtitle {
+  margin: 0 0 1.25rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: #6b5e82;
+}
+
+.sanc-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.sanc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.48rem;
+}
+
+.sanc-field label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #1e1333;
+}
+
+.sanc-input-shell {
+  position: relative;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  align-items: center;
+  gap: 8px;
+  width: 100% !important;
+  padding-right: 8px;
+  overflow: hidden;
+  border: 1.5px solid #dfd3f5;
+  border-radius: 16px;
+  background: #ffffff;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.sanc-input-shell:not(:has(.sanc-show-btn)) {
+  grid-template-columns: minmax(0, 1fr) !important;
+  padding-right: 0;
+}
+
+.sanc-input-shell:focus-within {
+  border-color: #7c3aed;
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.12);
+}
+
+.sanc-input-shell input {
+  width: 100% !important;
+  min-width: 0 !important;
+  flex: none !important;
+  margin: 0 !important;
+  height: 48px !important;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: #1e1333;
+  font-size: 0.95rem;
+  outline: none;
+}
+
+.sanc-input-shell input::placeholder {
+  color: #9b8fb0;
+}
+
+.sanc-code-input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-align: center;
+}
+
+.sanc-show-btn {
+  position: static !important;
+  transform: none !important;
+  width: auto !important;
+  min-width: 64px !important;
+  max-width: none !important;
+  flex: none !important;
+  margin: 0 !important;
+  height: 34px !important;
+  padding: 0 12px !important;
+  border: 1px solid #dfd3f5;
+  border-radius: 10px !important;
+  background: #f5effe;
+  color: #5b21b6;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.sanc-show-btn:hover {
+  background: #ebe0fc;
+}
+
+.sanc-match-note {
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+
+.sanc-match-note.is-ok {
+  color: #15803d;
+}
+
+.sanc-match-note.is-warn {
+  color: #b91c1c;
+}
+
+.sanc-q-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.sanc-q-card {
+  padding: 0.85rem 0.95rem;
+  border-radius: 16px;
+  border: 1px solid #e6dbf8;
+  background: #faf7ff;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.sanc-q-tag {
+  align-self: flex-start;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #6d28d9;
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.sanc-q-prompt {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 650;
+  color: #1e1333;
+  line-height: 1.4;
+}
+
+.sanc-verify-box {
+  padding: 0.85rem 1rem;
+  border-radius: 16px;
+  border: 1px solid #dfd3f5;
+  background: #f8f4fe;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.83rem;
+}
+
+.sanc-verify-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #15803d;
+  font-weight: 750;
+}
+
+.sanc-verify-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  color: #5b4d75;
+}
+
+.sanc-verify-row strong {
+  color: #1e1333;
+  text-align: right;
+}
+
+.sanc-verify-box small {
+  color: #7c748c;
+  font-size: 0.74rem;
+}
+
+.sanc-alert {
+  padding: 0.72rem 0.9rem;
+  border-radius: 13px;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.sanc-alert.is-error {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+}
+
+.sanc-alert.is-ok {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+}
+
+.sanc-submit-btn {
+  width: 100%;
+  height: 50px;
+  margin-top: 0.25rem;
+  border: 0;
+  border-radius: 16px;
+  background: linear-gradient(90deg, #6d28d9 0%, #5b21b6 100%);
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  cursor: pointer;
+  box-shadow: 0 12px 26px rgba(109, 40, 217, 0.28);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.sanc-submit-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.04);
+}
+
+.sanc-submit-btn:disabled {
+  opacity: 0.55;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.sanc-ghost-btn {
+  width: 100%;
+  height: 42px;
+  border: 1px solid #e2d6f5;
+  border-radius: 14px;
+  background: transparent;
+  color: #4c3b6b;
+  font-size: 0.85rem;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  cursor: pointer;
+}
+
+.sanc-ghost-btn:hover {
+  background: #f5effe;
+}
+
+.sanc-done {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+}
+
+.sanc-done-icon {
+  width: 50px;
+  height: 50px;
+  border-radius: 16px;
+  background: #dcfce7;
+  color: #15803d;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.4rem;
+}
+
+.sanc-footer {
+  margin-top: 1.35rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid #efe8fa;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+}
+
+.sanc-footer a {
+  color: #6d28d9;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.sanc-shield-note {
+  color: #7d7093;
+  font-size: 0.76rem;
+}
+
+@media (max-width: 480px) {
+  .sanc-auth-card {
+    padding: 1.35rem 1.15rem;
+    border-radius: 22px;
+  }
+}

@@ -84,7 +84,12 @@ export default function PeerConnectTab({
       }
     });
     (sessions || [])
-      .filter((s) => String(s.session_type || "").toUpperCase() === "PEER")
+      .filter(
+        (s) =>
+          String(s.session_type || "").toUpperCase() === "PEER" &&
+          s.student_id === user?.id &&
+          s.provider_id
+      )
       .forEach((s) => {
         const provider = s.provider;
         if (
@@ -420,16 +425,16 @@ export default function PeerConnectTab({
             <button type="button" className="peer-request-all-btn" onClick={startNewPeerRequest}>
               Request all peers
             </button>
-            <small style={{ padding: "0 14px 8px", color: "#756887" }}>{choosingReplacementPeer ? "Choose a peer to receive your existing paid request." : "Or request one peer directly from the list below."}</small>
+            <small style={{ padding: "0 14px 8px", color: "#756887" }}>{choosingReplacementPeer ? "Choose a peer to receive your existing paid request." : "Only peers you have already talked to appear here."}</small>
 
             <div className="peer-member-list">
               {filteredMembers.length === 0 ? (
                 <p className="peer-empty-sidebar">
-                  No peer listeners available right now.
+                  No previous peer conversations yet. Request all peers to start a chat.
                 </p>
               ) : (
                 filteredMembers.map((member, idx) => {
-                  const memberName = member.username || member.full_name || member.name || member.public_id || "Peer supporter";
+                  const memberName = member.full_name || member.username || member.name || member.public_id || "Peer supporter";
                   const isSelected =
                     selectedMember?.id === member.id || session?.provider_id === member.id;
                   const avatarBg = AVATAR_GRADIENTS[idx % AVATAR_GRADIENTS.length];
@@ -445,7 +450,9 @@ export default function PeerConnectTab({
                           className="peer-member-avatar"
                           style={{ background: isSelected ? "#5c347d" : avatarBg }}
                         >
-                          {memberName.slice(0, 2).toUpperCase()}
+                          {member.profile_photo_url
+                            ? <img src={member.profile_photo_url} alt="" style={{ width: "100%", height: "100%", borderRadius: "inherit", objectFit: "cover" }} />
+                            : memberName.slice(0, 2).toUpperCase()}
                         </div>
                         <span className="peer-member-status-dot" />
                       </div>
@@ -456,8 +463,14 @@ export default function PeerConnectTab({
                           <span className="peer-member-role">Peer supporter</span>
                         </div>
                         <small className="peer-member-bio">
-                          {member.bio || "Trained student listener"}
+                          {member.specialty ? `${member.specialty} · ` : ""}{member.bio || "Trained student listener"}
+                          {Number(member.experience_years) > 0 ? ` · ${member.experience_years} years' experience` : ""}
                         </small>
+                        {Array.isArray(member.skills) && member.skills.length > 0 && (
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 5 }}>
+                            {member.skills.slice(0, 5).map((skill) => <span key={skill} style={{ borderRadius: 999, padding: "3px 7px", background: "#f3edf9", color: "#5b3b76", fontSize: ".68rem" }}>{skill}</span>)}
+                          </div>
+                        )}
                       </div>
                       <button type="button" className="peer-request-button" onClick={(event) => { event.stopPropagation(); requestSpecificPeer(member); }}>
                         {choosingReplacementPeer ? "Choose" : "Request"}

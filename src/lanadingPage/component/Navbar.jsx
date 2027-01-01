@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { ArrowRight } from "lucide-react";
 import "../style/Navbar.css";
-import eterniaLogo from "../../assets/logo.png"; // Or "/eternia-logo.png" if placed in public/
+import eterniaLogo from "../../assets/logo.png";
 
 const Navbar = () => {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -15,9 +15,9 @@ const Navbar = () => {
     { name: "About", href: "#about" },
     { name: "FAQ", href: "#faq" },
     { name: "Testimonials", href: "#testimonials" },
+    { name: "Gallery", href: "#gallery" },
   ];
 
-  // Add subtle elevation when scrolled
   useEffect(() => {
     const handleScroll = () => {
       setScrolled(window.scrollY > 18);
@@ -27,7 +27,6 @@ const Navbar = () => {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // Close mobile menu on outside click or Escape key
   useEffect(() => {
     if (!menuOpen) return;
 
@@ -62,11 +61,7 @@ const Navbar = () => {
       <nav className="navbar" aria-label="Primary Navigation">
         {/* Left: Eternia Logo */}
         <a href="/" className="navbar-logo" aria-label="Eternia Home">
-          <img
-            src={eterniaLogo}
-            alt="Eternia"
-            className="navbar-logo-img"
-          />
+          <img src={eterniaLogo} alt="Eternia" className="navbar-logo-img" />
         </a>
 
         {/* Center: Navigation Links */}
@@ -113,9 +108,9 @@ const Navbar = () => {
           aria-label="Toggle navigation"
           aria-expanded={menuOpen}
         >
-          <span></span>
-          <span></span>
-          <span></span>
+          <span />
+          <span />
+          <span />
         </button>
       </nav>
     </header>

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Video,
   Search,
@@ -18,6 +18,9 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { api } from "../../api";
+import CallWindow from "../../components/CallWindow";
+import CallEndedNotice from "../../components/CallEndedNotice";
+import SessionRecordingConsent from "../../components/SessionRecordingConsent";
 import { createWebRTCSession } from "../../utils/webrtcRoom";
 import { payForService } from "../../utils/servicePayment";
 import { cancelUserSession } from "../../utils/cancelSession";
@@ -71,21 +74,6 @@ function getApptCardVariant(status = "") {
   };
 }
 
-function getProviderSessionStats(sessions = [], providerId) {
-  const providerAppts = (sessions || []).filter(
-    (s) => s.provider_id === providerId && s.session_type === "APPOINTMENT"
-  );
-
-  const completed = providerAppts.filter((s) => s.status === "COMPLETED").length;
-  const nonCancelled = providerAppts.filter((s) => s.status !== "CANCELLED").length;
-
-  return {
-    completed,
-    nonCancelled,
-    total: providerAppts.length,
-  };
-}
-
 export default function ExpertConnectTab({
   user,
   sessions = [],
@@ -105,8 +93,12 @@ export default function ExpertConnectTab({
   const [selectedSlotId, setSelectedSlotId] = useState(null);
   const [bookingId, setBookingId] = useState(null);
   const [cancellingId, setCancellingId] = useState(null);
+  const [ratingDrafts, setRatingDrafts] = useState({});
+  const [ratingBusyId, setRatingBusyId] = useState(null);
 
   const [activeCallRoom, setActiveCallRoom] = useState(null);
+  const [peerLeftName, setPeerLeftName] = useState("");
+  const [callWindowOpen, setCallWindowOpen] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(MAX_SECONDS);
   const [muted, setMuted] = useState(false);
   const [cameraOff, setCameraOff] = useState(false);
@@ -117,11 +109,22 @@ export default function ExpertConnectTab({
   const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
   const sessionRef = useRef(null);
+  const callWindowRef = useRef(null);
 
   const sessionCost = pricing?.price ?? 10;
   const isIndividual = String(user?.registration_type || "").toUpperCase() === "INDIVIDUAL";
   const currencyLabel = isIndividual ? "INR" : "ETN";
   const activeAppointment = (sessions || []).find((session) => session.id === activeCallRoom);
+
+  function endCall() {
+    callWindowRef.current?.close();
+    sessionRef.current?.cleanup();
+    sessionRef.current = null;
+    setLocalStream(null);
+    setRemoteStream(null);
+    setActiveCallRoom(null);
+    setPeerLeftName("");
+  }
 
   useEffect(() => {
     api("/user/experts")
@@ -131,7 +134,7 @@ export default function ExpertConnectTab({
   }, []);
 
   useEffect(() => {
-    if (!activeCallRoom) return;
+    if (!activeCallRoom || peerLeftName) return;
     const timer = setInterval(() => {
       setSecondsLeft((prev) => {
         if (prev <= 1) {
@@ -143,20 +146,20 @@ export default function ExpertConnectTab({
       });
     }, 1000);
     return () => clearInterval(timer);
-  }, [activeCallRoom]);
+  }, [activeCallRoom, peerLeftName]);
 
   useEffect(() => {
     if (localVideoRef.current && localStream) {
       localVideoRef.current.srcObject = localStream;
     }
-  }, [localStream, activeCallRoom]);
+  }, [localStream, activeCallRoom, callWindowOpen]);
 
   useEffect(() => {
     if (remoteVideoRef.current && remoteStream) {
       remoteVideoRef.current.srcObject = remoteStream;
       remoteVideoRef.current.play().catch(() => {});
     }
-  }, [remoteStream, activeCallRoom]);
+  }, [remoteStream, activeCallRoom, callWindowOpen]);
 
   async function openBookingModal(exp) {
     setSelectedExpert(exp);
@@ -175,7 +178,31 @@ export default function ExpertConnectTab({
     }
   }
 
+  async function submitExpertRating(sessionId) {
+    const rating = Number(ratingDrafts[sessionId]);
+    if (!rating) {
+      notify("Choose a rating from 1 to 5 stars.");
+      return;
+    }
+    setRatingBusyId(sessionId);
+    try {
+      await api(`/user/experts/sessions/${sessionId}/rating`, {
+        method: "POST",
+        body: JSON.stringify({ rating }),
+      });
+      await onRefresh?.();
+      const { experts: updatedExperts = [] } = await api("/user/experts");
+      setExperts(updatedExperts);
+      notify("Thanks for rating your Expert session.");
+    } catch (error) {
+      notify(error.message || "Could not submit your rating.");
+    } finally {
+      setRatingBusyId(null);
+    }
+  }
+
   async function startVideoCall(roomId) {
+    callWindowRef.current?.open();
     try {
       sessionRef.current?.cleanup();
       const session = (sessions || []).find((item) => item.id === roomId);
@@ -183,6 +210,7 @@ export default function ExpertConnectTab({
       setMuted(false);
       setCameraOff(false);
       setActiveCallRoom(roomId);
+      setPeerLeftName("");
 
       sessionRef.current = await createWebRTCSession({
         roomId,
@@ -192,19 +220,19 @@ export default function ExpertConnectTab({
         onLocalStream: setLocalStream,
         onRemoteStream: setRemoteStream,
         onError: notify,
+        onPeerLeft: () => {
+          sessionRef.current?.cleanup();
+          sessionRef.current = null;
+          setLocalStream(null);
+          setRemoteStream(null);
+          setPeerLeftName(session?.provider?.username || "The expert");
+        },
       });
     } catch (err) {
       notify(err.message || "Camera/Mic permission required for video call.");
       setActiveCallRoom(null);
+      callWindowRef.current?.close();
     }
-  }
-
-  function endCall() {
-    sessionRef.current?.cleanup();
-    sessionRef.current = null;
-    setLocalStream(null);
-    setRemoteStream(null);
-    setActiveCallRoom(null);
   }
 
   async function handleConfirmSlotBooking() {
@@ -293,8 +321,22 @@ export default function ExpertConnectTab({
         </div>
 
         {/* ACTIVE 30-MIN WEBRTC VIDEO CALL STUDIO ROOM */}
+        {activeCallRoom && !callWindowOpen && (
+          <button type="button" className="usr-btn-soft" onClick={() => callWindowRef.current?.open()}>
+            Open call in a separate window
+          </button>
+        )}
+        <CallWindow
+          ref={callWindowRef}
+          title="Eternia Expert Connect call"
+          onOpenChange={setCallWindowOpen}
+          onBlocked={() => notify("Allow pop-ups to open the call in a separate window. The call will continue here.")}
+        >
         {activeCallRoom && (
           <div className="exp-studio-box">
+            {peerLeftName && (
+              <CallEndedNotice participantName={peerLeftName} onClose={endCall} />
+            )}
             <div className="exp-studio-head">
               <span className="exp-timer-badge">
                 <span className="exp-live-dot" />
@@ -304,6 +346,15 @@ export default function ExpertConnectTab({
                 End-to-end encrypted WebRTC video room
               </small>
             </div>
+
+            <SessionRecordingConsent
+              sessionId={activeAppointment?.id || activeCallRoom}
+              active={Boolean(activeCallRoom)}
+              isSessionMember
+              localStream={localStream}
+              remoteStream={remoteStream}
+              notify={notify}
+            />
 
             <div className="usr-video-grid">
               <div className="usr-video-tile">
@@ -362,6 +413,7 @@ export default function ExpertConnectTab({
             </div>
           </div>
         )}
+        </CallWindow>
 
         {/* MY APPOINTMENTS */}
         <div className="exp-appt-box">
@@ -419,7 +471,7 @@ export default function ExpertConnectTab({
                         </div>
                         <div style={{ minWidth: 0 }}>
                           <strong className="exp-appt-name">
-                            {apt.provider?.username || "Assigned Counselor"}
+                            {apt.provider?.full_name || apt.provider?.username || "Assigned Counselor"}
                           </strong>
                           <span className="exp-appt-sub">{apt.session_type === "THURSDAY_CLINIC" ? "Free Thursday Clinic" : "1-on-1 Video Counseling"}</span>
                         </div>
@@ -471,9 +523,32 @@ export default function ExpertConnectTab({
                           </button>
                         </div>
                       ) : (
-                        <span className="exp-appt-sub" style={{ margin: 0 }}>
-                          Session record
-                        </span>
+                        apt.status === "COMPLETED" && apt.session_type === "APPOINTMENT" ? (
+                          apt.expert_rating ? (
+                            <span className="exp-appt-sub" style={{ margin: 0 }}>
+                              Your rating: {apt.expert_rating}/5
+                            </span>
+                          ) : (
+                            <div className="exp-appt-actions">
+                              <label style={{ display: "inline-flex", alignItems: "center", gap: 7, color: "#60576d", fontSize: ".82rem" }}>
+                                Rate this session
+                                <select
+                                  value={ratingDrafts[apt.id] || ""}
+                                  onChange={(event) => setRatingDrafts((current) => ({ ...current, [apt.id]: event.target.value }))}
+                                  aria-label="Rate your Expert session from one to five stars"
+                                >
+                                  <option value="">Stars</option>
+                                  {[5, 4, 3, 2, 1].map((stars) => <option key={stars} value={stars}>{stars} / 5</option>)}
+                                </select>
+                              </label>
+                              <button type="button" className="usr-btn-soft" disabled={ratingBusyId === apt.id} onClick={() => submitExpertRating(apt.id)}>
+                                {ratingBusyId === apt.id ? "Submitting…" : "Submit rating"}
+                              </button>
+                            </div>
+                          )
+                        ) : (
+                          <span className="exp-appt-sub" style={{ margin: 0 }}>Session record</span>
+                        )
                       )}
                     </div>
                   </div>
@@ -522,13 +597,6 @@ export default function ExpertConnectTab({
             {filteredExperts.map((exp, idx) => {
               const avatarBg = AVATAR_GRADIENTS[idx % AVATAR_GRADIENTS.length];
               const accentBg = CARD_ACCENTS[idx % CARD_ACCENTS.length];
-              const stats = getProviderSessionStats(sessions, exp.id);
-              const expertSessionsCount =
-                typeof exp.completed_sessions_count === "number"
-                  ? exp.completed_sessions_count
-                  : typeof exp.sessions_count === "number"
-                    ? exp.sessions_count
-                    : stats.completed;
               const hasRating = typeof exp.rating === "number" && !Number.isNaN(exp.rating);
 
               return (
@@ -539,8 +607,8 @@ export default function ExpertConnectTab({
                 >
                   <div>
                     <div className="exp-card-top">
-                      <div className="exp-avatar-square" style={{ background: avatarBg }}>
-                        <UserRound size={22} strokeWidth={2.1} />
+                      <div className="exp-avatar-square" style={{ background: avatarBg, overflow: "hidden" }}>
+                        {exp.profile_photo_url ? <img src={exp.profile_photo_url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <UserRound size={22} strokeWidth={2.1} />}
                       </div>
                       <span className="exp-avail-pill">
                         <span className="exp-avail-dot" />
@@ -548,7 +616,7 @@ export default function ExpertConnectTab({
                       </span>
                     </div>
 
-                    <h4 className="exp-name">{exp.username}</h4>
+                    <h4 className="exp-name">{exp.full_name || exp.username}</h4>
                     <p className="exp-role">
                       {exp.specialty || "Mental Health Professional"}
                     </p>
@@ -564,9 +632,18 @@ export default function ExpertConnectTab({
                         </>
                       )}
                       <span style={{ fontWeight: 600, color: "#514b61" }}>
-                        {expertSessionsCount} {expertSessionsCount === 1 ? "session" : "sessions"}
+                        {Number(exp.experience_years) || 0} years experience
+                      </span>
+                      <span style={{ opacity: 0.45 }}>·</span>
+                      <span style={{ fontWeight: 600, color: "#514b61" }}>
+                        {hasRating ? `${Number(exp.rating_count) || 0} ${Number(exp.rating_count) === 1 ? "review" : "reviews"}` : "No ratings yet"}
                       </span>
                     </div>
+                    {Array.isArray(exp.skills) && exp.skills.length > 0 && (
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 10 }}>
+                        {exp.skills.slice(0, 5).map((skill) => <span key={skill} style={{ borderRadius: 999, padding: "4px 8px", background: "#f4eff9", color: "#58416f", fontSize: ".7rem" }}>{skill}</span>)}
+                      </div>
+                    )}
                   </div>
 
                   <div className="exp-card-footer">
@@ -615,13 +692,13 @@ export default function ExpertConnectTab({
                 <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                   <div
                     className="exp-avatar-square"
-                    style={{ background: AVATAR_GRADIENTS[0] }}
+                    style={{ background: AVATAR_GRADIENTS[0], overflow: "hidden" }}
                   >
-                    <UserRound size={22} strokeWidth={2.1} />
+                    {selectedExpert.profile_photo_url ? <img src={selectedExpert.profile_photo_url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <UserRound size={22} strokeWidth={2.1} />}
                   </div>
                   <div>
                     <h3 style={{ margin: 0, color: "#242039", fontSize: "1.18rem", fontWeight: 800 }}>
-                      {selectedExpert.username}
+                      {selectedExpert.full_name || selectedExpert.username}
                     </h3>
                     <small style={{ color: "#60576d", fontSize: "0.84rem" }}>
                       {selectedExpert.specialty || "Mental Health Professional"}
@@ -641,6 +718,11 @@ export default function ExpertConnectTab({
               <div className="exp-modal-bio">
                 {selectedExpert.bio ||
                   "Certified wellbeing counselor offering confidential 1-on-1 video guidance for stress, anxiety, academic pressure, and personal growth."}
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, margin: "10px 0 16px", color: "#60576d", fontSize: ".82rem" }}>
+                <span>{Number(selectedExpert.experience_years) || 0} years experience</span>
+                {typeof selectedExpert.rating === "number" && <span>· {selectedExpert.rating.toFixed(1)} / 5 ({selectedExpert.rating_count || 0} reviews)</span>}
+                {Array.isArray(selectedExpert.skills) && selectedExpert.skills.map((skill) => <span key={skill} style={{ borderRadius: 999, padding: "4px 8px", background: "#f4eff9", color: "#58416f", fontSize: ".72rem" }}>{skill}</span>)}
               </div>
 
               <div style={{ marginBottom: "16px" }}>

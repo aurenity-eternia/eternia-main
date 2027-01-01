@@ -1,18 +1,61 @@
 import React from "react";
-import {
-  AudioLines,
-  Users,
-  Stethoscope,
-  Music,
-  Sparkles,
-  ArrowRight,
-} from "lucide-react";
+import { Sparkles, ArrowRight } from "lucide-react";
 
 import blackboxImg from "../../lanadingPage/assest/blackbox.png";
 import peerImg from "../../lanadingPage/assest/peer.png";
 import expertImg from "../../lanadingPage/assest/mentor.png";
 import soundImg from "../../lanadingPage/assest/sound.png";
 import saraImg from "../../lanadingPage/assest/saraimage.png";
+
+const PORTAL_CARDS = [
+  {
+    id: "sara",
+    area: "mizu",
+    title: "Mizu",
+    tag: "AI Companion • Always With You",
+    description:
+      "Your always-available wellbeing companion for late night overthinking, emotion, and gentle guidance.",
+    image: saraImg,
+    alt: "Mizu AI wellbeing companion",
+    showSparkle: true,
+  },
+  {
+    id: "blackbox",
+    area: "blackbox",
+    title: "BlackBox",
+    tag: "Anonymous • Safe",
+    description: "A judgement-free voice space to talk, vent, or just be heard.",
+    image: blackboxImg,
+    alt: "BlackBox voice space",
+  },
+  {
+    id: "expert-connect",
+    area: "expert",
+    title: "Expert Connect",
+    tag: "Certified • Trusted",
+    description: "Book a session with certified mental health experts.",
+    image: expertImg,
+    alt: "Expert Connect therapy room",
+  },
+  {
+    id: "sound-therapy",
+    area: "sounds",
+    title: "Sound Therapy",
+    tag: "Relax • Focus",
+    description: "Heal, focus, and feel calmer with curated sound journeys.",
+    image: soundImg,
+    alt: "Sound Therapy calming space",
+  },
+  {
+    id: "peer-connect",
+    area: "peer",
+    title: "Peer Connect",
+    tag: "Share • Heal",
+    description: "Talk to trained student peers who truly understand.",
+    image: peerImg,
+    alt: "Peer Connect lounge",
+  },
+];
 
 export default function ServicesSection({ onSelectService }) {
   const handleSelect = (serviceId) => {
@@ -24,434 +67,464 @@ export default function ServicesSection({ onSelectService }) {
       <style>{`
         .srv-section {
           width: 100%;
-          min-height: 100vh;
-          padding: 5.5rem 1.5rem 6rem;
-          background: #ffffff;
-          color: #221830;
+          height: 100dvh;
+          min-height: 640px;
+          padding: clamp(14px, 2vh, 22px) clamp(12px, 2vw, 24px);
+          // background: linear-gradient(180deg, #f7f4fc 0%, #f3eef2 100%);
+          // color: #1c1930;
           box-sizing: border-box;
-          font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-          position: relative;
+          font-family: "Inter", "Poppins", -apple-system, BlinkMacSystemFont, sans-serif;
+          display: flex;
+          align-items: center;
+          justify-content: center;
           overflow: hidden;
+        }
+
+        .srv-section *,
+        .srv-section *::before,
+        .srv-section *::after {
+          box-sizing: border-box;
         }
 
         .srv-container {
-          max-width: 1180px;
+          width: 100%;
+          max-width: 1240px;
+          height: 100%;
           margin: 0 auto;
-          position: relative;
-          z-index: 2;
+          display: flex;
+          min-height: 0;
         }
 
-        /* Header */
-        .srv-header {
-          text-align: center;
-          max-width: 680px;
-          margin: 0 auto 3.5rem;
-        }
-        .srv-title {
-          margin: 0 0 0.65rem;
-          font-size: clamp(2rem, 3.5vw, 2.65rem);
-          font-weight: 800;
-          letter-spacing: -0.025em;
-          color: #221830;
-        }
-        .srv-title span {
-          color: #f4c430;
-        }
-        .srv-subtitle {
-          margin: 0 0 0.45rem;
-          font-size: 0.85rem;
-          font-weight: 700;
-          text-transform: uppercase;
-          letter-spacing: 0.15em;
-          color: #8c6bb1;
-        }
-        .srv-tagline {
-          margin: 0;
-          font-size: 0.95rem;
-          line-height: 1.6;
-          color: #5b4d70;
+        .srv-mp-shell {
+          width: 100%;
+          height: 100%;
+          min-height: 0;
+          padding: clamp(18px, 2.4vh, 32px);
+          // border-radius: 28px;
+          // background:
+          //   radial-gradient(circle at 96% 6%, rgba(216, 198, 245, 0.42) 0%, transparent 32%),
+          //   linear-gradient(180deg, #faf9fc 0%, #f3eff9 100%);
+          // border: 1px solid #e7e1f0;
+          // box-shadow: 0 16px 40px rgba(24, 14, 46, 0.06);
+          display: flex;
+          flex-direction: column;
+          // margin-: clamp(2.5rem, 4vw, 3.5rem);
         }
 
-        /* 3-Column Bento Grid */
-        .srv-bento {
+        .srv-mp-grid {
+          flex: 1 1 auto;
+          min-height: 0;
+          height: 100%;
           display: grid;
           grid-template-columns: repeat(3, minmax(0, 1fr));
-          gap: 1.35rem;
+          grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
+          grid-template-areas:
+            "mizu header header"
+            "mizu blackbox expert"
+            "sounds peer peer";
+          gap: clamp(12px, 1.5vh, 20px);
           align-items: stretch;
         }
 
-        .srv-col {
+        .srv-mp-header {
+          grid-area: header;
           display: flex;
           flex-direction: column;
-          gap: 1.35rem;
+          justify-content: center;
+          padding: 4px 14px;
+          min-height: 0;
         }
 
-        /* Base Image Card with Blackish Backdrop */
-        .srv-card {
+        .srv-mp-title {
+          margin: 0;
+          font-family: "Barlow Condensed", "Oswald", "Arial Narrow", "Impact", sans-serif;
+          font-size: clamp(2.1rem, 4.2vh, 3.45rem);
+          font-weight: 900;
+          line-height: 0.94;
+          letter-spacing: -0.01em;
+          text-transform: uppercase;
+          color: #141218;
+        }
+
+        .srv-mp-subtitle {
+          margin: 6px 0 0;
+          font-size: clamp(0.72rem, 1.05vh, 0.84rem);
+          font-weight: 600;
+          letter-spacing: 0.14em;
+          text-transform: uppercase;
+          color: #8f8a9d;
+        }
+
+        .srv-mp-tagline {
+          margin: 6px 0 0;
+          max-width: 62ch;
+          font-size: clamp(0.78rem, 1.15vh, 0.88rem);
+          line-height: 1.4;
+          color: #5b5070;
+        }
+
+        .srv-mp-card {
           position: relative;
-          border-radius: 24px;
-          overflow: hidden;
-          border: 1px solid rgba(255, 255, 255, 0.14);
-          background-color: #08060c;
-          padding: 1.65rem;
           display: flex;
           flex-direction: column;
-          justify-content: space-between;
-          cursor: pointer;
+          background: #ffffff;
+          border: 1px solid #e6e2ec;
+          border-radius: 22px;
+          padding: clamp(9px, 1.1vh, 12px) clamp(9px, 1.1vh, 12px) clamp(11px, 1.4vh, 16px);
           text-align: left;
-          color: #ffffff;
-          box-shadow: 0 16px 38px rgba(8, 6, 14, 0.24);
-          transition: transform 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease;
+          cursor: pointer;
+          overflow: hidden;
+          min-height: 0;
+          height: 100%;
+          box-shadow: 0 10px 26px rgba(24, 14, 46, 0.05);
+          transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
         }
 
-        .srv-card:hover {
+        .srv-mp-card:hover {
           transform: translateY(-4px);
-          border-color: #f4c430;
-          box-shadow: 0 22px 46px rgba(8, 6, 14, 0.34);
+          border-color: #c7b6e8;
+          box-shadow: 0 18px 36px rgba(36, 7, 77, 0.11);
         }
 
-        /* Blurred & Dimmed Background Image Layer */
-        .srv-card-bg {
-          position: absolute;
-          inset: 0;
+        .srv-mp-card--mizu { grid-area: mizu; }
+        .srv-mp-card--blackbox { grid-area: blackbox; }
+        .srv-mp-card--expert { grid-area: expert; }
+        .srv-mp-card--sounds { grid-area: sounds; }
+        .srv-mp-card--peer {
+          grid-area: peer;
+          flex-direction: row;
+          align-items: stretch;
+          gap: 18px;
+          padding: clamp(9px, 1.1vh, 12px) clamp(14px, 1.8vh, 20px) clamp(9px, 1.1vh, 12px) clamp(9px, 1.1vh, 12px);
+        }
+
+        .srv-mp-media-shell {
+          position: relative;
+          width: 100%;
+          flex: 1 1 auto;
+          min-height: 0;
+          border-radius: 16px;
+          overflow: hidden;
+          background: #ede6fa;
+        }
+
+        .srv-mp-card--peer .srv-mp-media-shell {
+          width: 57%;
+          flex: 0 0 57%;
+          height: 100%;
+        }
+
+        .srv-mp-media-img {
           width: 100%;
           height: 100%;
           object-fit: cover;
-          z-index: 0;
-          filter: blur(1px) brightness(1);
-          transform: scale(1.06);
-          transition: transform 0.45s ease, filter 0.35s ease;
+          display: block;
+          transition: transform 0.35s ease;
         }
 
-        .srv-card:hover .srv-card-bg {
-          filter: blur(0.5px) brightness(0.82);
-          transform: scale(1.1);
+        .srv-mp-card:hover .srv-mp-media-img {
+          transform: scale(1.03);
         }
 
-        /* Deep Blackish Gradient Overlay */
-        .srv-card-scrim {
+        .srv-mp-media-shell::after {
+          content: "";
           position: absolute;
-          inset: 0;
-          z-index: 1;
-          background: linear-gradient(
-            180deg,
-            rgba(7, 5, 11, 0.66) 0%,
-            rgba(9, 7, 14, 0.49) 50%,
-            rgba(6, 4, 10, 0.59) 100%
-          );
+          left: -10%;
+          right: -10%;
+          bottom: -20px;
+          height: 32px;
+          background: #f5c400;
+          transform: rotate(-8.5deg);
+          pointer-events: none;
+          z-index: 2;
+        }
+
+        .srv-mp-notch {
+          position: absolute;
+          right: 0;
+          top: 24%;
+          width: 13px;
+          height: 52%;
+          background: #f5c400;
+          clip-path: polygon(0 14%, 100% 0, 100% 100%, 0 86%);
+          z-index: 3;
           pointer-events: none;
         }
 
-        /* Card Heights */
-        .srv-card-blackbox {
-          min-height: 245px;
-        }
-
-        .srv-card-peer {
-          min-height: 285px;
-          flex: 1;
-        }
-
-        .srv-card-expert {
-          min-height: 315px;
-          flex: 1;
-        }
-
-        .srv-card-sound {
-          min-height: 215px;
-        }
-
-        .srv-card-sara {
-          min-height: 550px;
-          height: 100%;
-          border: 1.5px solid rgba(255, 255, 255, 0.2);
-        }
-
-        /* Crisp Unboxed Card Typography */
-        .srv-card-top {
+        .srv-mp-body {
           position: relative;
-          z-index: 2;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          flex: 0 0 auto;
+          padding: clamp(8px, 1.2vh, 14px) 6px 2px;
+          min-width: 0;
         }
 
-        .srv-card-heading {
+        .srv-mp-card--peer .srv-mp-body {
+          flex: 1 1 auto;
+          padding: 8px 4px;
+          justify-content: center;
+        }
+
+        .srv-mp-sparkle {
+          color: #6d4aff;
+          margin-bottom: 4px;
+        }
+
+        .srv-mp-heading-row {
           display: flex;
           align-items: center;
-          gap: 0.6rem;
-          margin: 0 0 0.55rem;
-          font-size: 1.3rem;
-          font-weight: 700;
-          color: #ffffff;
-          letter-spacing: -0.015em;
-          text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
+          justify-content: space-between;
+          gap: 10px;
         }
 
-        .srv-icon {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          color: #f4c430;
-          flex-shrink: 0;
-        }
-
-        .srv-card-desc {
+        .srv-mp-card-title {
           margin: 0;
-          font-size: 0.9rem;
-          line-height: 1.5;
-          color: rgba(255, 255, 255, 0.92);
-          max-width: 270px;
-          text-shadow: 0 1px 10px rgba(0, 0, 0, 0.75);
+          font-family: "Barlow Condensed", "Oswald", "Arial Narrow", "Impact", sans-serif;
+          font-size: clamp(1.45rem, 2.6vh, 2rem);
+          font-weight: 900;
+          line-height: 0.96;
+          text-transform: uppercase;
+          color: #141218;
         }
 
-        /* Card Bottom CTAs */
-        .srv-card-bottom {
-          position: relative;
-          z-index: 2;
-          display: flex;
-          justify-content: flex-end;
-          align-items: center;
-          margin-top: 1.25rem;
+        .srv-mp-dots {
+          width: 72px;
+          height: 20px;
+          flex-shrink: 0;
+          background-image: radial-gradient(#c6bdd6 1.6px, transparent 1.6px);
+          background-size: 7.5px 7.5px;
+          opacity: 0.9;
         }
 
-        .srv-pill-cta {
+        .srv-mp-pill {
           display: inline-flex;
           align-items: center;
-          gap: 0.45rem;
-          padding: 0.55rem 1.15rem;
+          align-self: flex-start;
+          margin-top: 7px;
+          padding: 4px 12px;
           border-radius: 999px;
-          border: 1px solid rgba(255, 255, 255, 0.28);
-          background: rgba(10, 8, 15, 0.76);
-          backdrop-filter: blur(10px);
-          -webkit-backdrop-filter: blur(10px);
-          color: #ffffff;
-          font-size: 0.84rem;
-          font-weight: 600;
-          transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+          background: #b59fd9;
+          color: #221636;
+          font-size: 0.65rem;
+          font-weight: 800;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
         }
 
-        .srv-card:hover .srv-pill-cta {
-          background: #f4c430;
-          border-color: #f4c430;
-          color: #160e21;
-          transform: translateX(2px);
+        .srv-mp-footer {
+          display: flex;
+          align-items: flex-end;
+          justify-content: space-between;
+          gap: 12px;
+          margin-top: 8px;
         }
 
-        .srv-circle-cta {
-          width: 42px;
-          height: 42px;
+        .srv-mp-card--peer .srv-mp-footer {
+          flex-direction: column;
+          align-items: flex-start;
+          margin-top: 10px;
+        }
+
+        .srv-mp-desc {
+          margin: 0;
+          font-size: clamp(0.76rem, 1.15vh, 0.85rem);
+          line-height: 1.4;
+          color: #4b4658;
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+        }
+
+        .srv-mp-arrow-btn {
+          width: 34px;
+          height: 34px;
           border-radius: 50%;
-          border: 1px solid rgba(255, 255, 255, 0.28);
-          background: rgba(10, 8, 15, 0.76);
-          backdrop-filter: blur(10px);
-          -webkit-backdrop-filter: blur(10px);
-          color: #ffffff;
+          border: 1.5px solid #2b2438;
+          background: #ffffff;
+          color: #141218;
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+          flex-shrink: 0;
+          transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease;
         }
 
-        .srv-card:hover .srv-circle-cta {
-          background: #f4c430;
-          border-color: #f4c430;
-          color: #160e21;
+        .srv-mp-card:hover .srv-mp-arrow-btn {
+          background: #24074d;
+          border-color: #24074d;
+          color: #ffffff;
           transform: translateX(2px);
         }
 
-        /* Responsive */
-        @media (max-width: 960px) {
-          .srv-bento {
+        .srv-mp-card--peer .srv-mp-arrow-btn {
+          align-self: flex-end;
+        }
+
+        @media (max-width: 980px) {
+          .srv-section {
+            height: auto;
+            min-height: 100dvh;
+            overflow: visible;
+          }
+
+          .srv-container,
+          .srv-mp-shell {
+            height: auto;
+          }
+
+          .srv-mp-shell {
+            padding: 22px 18px;
+          }
+
+          .srv-mp-grid {
+            height: auto;
             grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-template-rows: auto;
+            grid-template-areas:
+              "header header"
+              "mizu blackbox"
+              "expert sounds"
+              "peer peer";
           }
-          .srv-col-sara {
-            grid-column: span 2;
+
+          .srv-mp-media-shell {
+            flex: none;
+            height: 164px;
           }
-          .srv-card-sara {
-            min-height: 360px;
+
+          .srv-mp-card--mizu .srv-mp-media-shell {
+            height: 240px;
+          }
+
+          .srv-mp-card--peer {
+            flex-direction: row;
+            align-items: center;
+          }
+
+          .srv-mp-card--peer .srv-mp-media-shell {
+            width: 48%;
+            flex: 0 0 48%;
+            height: 176px;
           }
         }
 
-        @media (max-width: 640px) {
-          .srv-bento {
-            grid-template-columns: 1fr;
+        @media (max-width: 680px) {
+          .srv-mp-shell {
+            padding: 16px 12px;
+            border-radius: 22px;
           }
-          .srv-col-sara {
-            grid-column: span 1;
+
+          .srv-mp-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-template-areas:
+              "header header"
+              "mizu mizu"
+              "blackbox expert"
+              "sounds peer";
+            gap: 12px;
+          }
+
+          .srv-mp-card {
+            padding: 8px 8px 12px;
+            border-radius: 18px;
+          }
+
+          .srv-mp-card--mizu .srv-mp-media-shell {
+            height: 184px;
+            border-radius: 14px;
+          }
+
+          .srv-mp-card--blackbox .srv-mp-media-shell,
+          .srv-mp-card--expert .srv-mp-media-shell,
+          .srv-mp-card--sounds .srv-mp-media-shell,
+          .srv-mp-card--peer .srv-mp-media-shell {
+            width: 100%;
+            flex: none;
+            height: 124px;
+            border-radius: 14px;
+          }
+
+          .srv-mp-dots,
+          .srv-mp-desc {
+            display: none;
+          }
+
+          .srv-mp-card--mizu .srv-mp-desc {
+            display: -webkit-box;
+          }
+
+          .srv-mp-card--peer {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 0;
+          }
+
+          .srv-mp-card--peer .srv-mp-footer {
+            flex-direction: row;
+            align-items: flex-end;
+            justify-content: flex-end;
           }
         }
       `}</style>
 
-      <div className="srv-container" id="services">
-        {/* Section Heading */}
-        <header className="srv-header">
-          <h2 className="srv-title">
-            Explore <span>Services</span>
-          </h2>
-          <p className="srv-subtitle">Your wellness toolkit</p>
-          <p className="srv-tagline">
-            Eight powerful modules. One anonymous identity. Complete institutional control.
-          </p>
-        </header>
+      <div className="srv-container">
+        <div className="srv-mp-shell">
+          <div className="srv-mp-grid">
+            <header className="srv-mp-header">
+              <h2 className="srv-mp-title">Explore Services</h2>
+              <p className="srv-mp-subtitle">
+                Mental Health Ecosystem &bull; Calm. Supportive. Together.
+              </p>
+              <p className="srv-mp-tagline">
+                Five core portals under one anonymous identity with institution-controlled care.
+              </p>
+            </header>
 
-        {/* 3-Column Bento Grid */}
-        <div className="srv-bento">
-          {/* Column 1: BlackBox + Peer Connect */}
-          <div className="srv-col">
-            {/* BlackBox Card */}
-            <div
-              role="button"
-              tabIndex={0}
-              className="srv-card srv-card-blackbox"
-              onClick={() => handleSelect("blackbox")}
-              onKeyDown={(e) => e.key === "Enter" && handleSelect("blackbox")}
-            >
-              <img src={blackboxImg} alt="BlackBox voice space" className="srv-card-bg" />
-              <div className="srv-card-scrim" />
+            {PORTAL_CARDS.map((portal) => (
+              <button
+                key={portal.id}
+                type="button"
+                className={`srv-mp-card srv-mp-card--${portal.area}`}
+                onClick={() => handleSelect(portal.id)}
+              >
+                <div className="srv-mp-media-shell">
+                  <img
+                    src={portal.image}
+                    alt={portal.alt}
+                    className="srv-mp-media-img"
+                    loading="lazy"
+                  />
+                  <span className="srv-mp-notch" aria-hidden="true" />
+                </div>
 
-              <div className="srv-card-top">
-                <h3 className="srv-card-heading">
-                  <span className="srv-icon" aria-hidden="true">
-                    <AudioLines size={22} />
-                  </span>
-                  <span>BlackBox</span>
-                </h3>
-                <p className="srv-card-desc">
-                  A judgement-free voice space to talk, vent, or just be heard.
-                </p>
-              </div>
+                <div className="srv-mp-body">
+                  {portal.showSparkle && (
+                    <Sparkles
+                      size={18}
+                      className="srv-mp-sparkle"
+                      aria-hidden="true"
+                    />
+                  )}
 
-              <div className="srv-card-bottom">
-                <span className="srv-pill-cta">
-                  <span>Enter Blackbox</span>
-                  <ArrowRight size={15} />
-                </span>
-              </div>
-            </div>
+                  <div className="srv-mp-heading-row">
+                    <h3 className="srv-mp-card-title">{portal.title}</h3>
+                    <span className="srv-mp-dots" aria-hidden="true" />
+                  </div>
 
-            {/* Peer Connect Card */}
-            <div
-              role="button"
-              tabIndex={0}
-              className="srv-card srv-card-peer"
-              onClick={() => handleSelect("peer-connect")}
-              onKeyDown={(e) => e.key === "Enter" && handleSelect("peer-connect")}
-            >
-              <img src={peerImg} alt="Peer Connect lounge" className="srv-card-bg" />
-              <div className="srv-card-scrim" />
+                  <span className="srv-mp-pill">{portal.tag}</span>
 
-              <div className="srv-card-top">
-                <h3 className="srv-card-heading">
-                  <span className="srv-icon" aria-hidden="true">
-                    <Users size={22} />
-                  </span>
-                  <span>Peer Connect</span>
-                </h3>
-                <p className="srv-card-desc">
-                  Talk to trained student peers who truly understand.
-                </p>
-              </div>
-
-              <div className="srv-card-bottom">
-                <span className="srv-circle-cta" aria-label="Open Peer Connect">
-                  <ArrowRight size={17} />
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Column 2: Expert Connect + Sound Therapy */}
-          <div className="srv-col">
-            {/* Expert Connect Card */}
-            <div
-              role="button"
-              tabIndex={0}
-              className="srv-card srv-card-expert"
-              onClick={() => handleSelect("expert-connect")}
-              onKeyDown={(e) => e.key === "Enter" && handleSelect("expert-connect")}
-            >
-              <img src={expertImg} alt="Expert Connect therapy room" className="srv-card-bg" />
-              <div className="srv-card-scrim" />
-
-              <div className="srv-card-top">
-                <h3 className="srv-card-heading">
-                  <span className="srv-icon" aria-hidden="true">
-                    <Stethoscope size={22} />
-                  </span>
-                  <span>Expert Connect</span>
-                </h3>
-                <p className="srv-card-desc">
-                  Book a session with certified mental health experts.
-                </p>
-              </div>
-
-              <div className="srv-card-bottom">
-                <span className="srv-circle-cta" aria-label="Open Expert Connect">
-                  <ArrowRight size={17} />
-                </span>
-              </div>
-            </div>
-
-            {/* Sound Therapy Card */}
-            <div
-              role="button"
-              tabIndex={0}
-              className="srv-card srv-card-sound"
-              onClick={() => handleSelect("sound-therapy")}
-              onKeyDown={(e) => e.key === "Enter" && handleSelect("sound-therapy")}
-            >
-              <img src={soundImg} alt="Sound Therapy calming space" className="srv-card-bg" />
-              <div className="srv-card-scrim" />
-
-              <div className="srv-card-top">
-                <h3 className="srv-card-heading">
-                  <span className="srv-icon" aria-hidden="true">
-                    <Music size={22} />
-                  </span>
-                  <span>Sound Therapy</span>
-                </h3>
-                <p className="srv-card-desc">
-                  Heal, focus, and feel calmer with curated sound journeys.
-                </p>
-              </div>
-
-              <div className="srv-card-bottom">
-                <span className="srv-circle-cta" aria-label="Open Sound Therapy">
-                  <ArrowRight size={17} />
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Column 3: Full-Height Mizu Card */}
-          <div className="srv-col srv-col-sara">
-            <div
-              role="button"
-              tabIndex={0}
-              className="srv-card srv-card-sara"
-              onClick={() => handleSelect("sara")}
-              onKeyDown={(e) => e.key === "Enter" && handleSelect("sara")}
-            >
-              <img src={saraImg} alt="Mizu AI wellbeing companion" className="srv-card-bg" />
-              <div className="srv-card-scrim" />
-
-              <div className="srv-card-top">
-                <h3 className="srv-card-heading">
-                  <span className="srv-icon" aria-hidden="true">
-                    <Sparkles size={22} />
-                  </span>
-                  <span>Mizu</span>
-                </h3>
-                <p className="srv-card-desc">
-                  Your always-available wellbeing companion for late night overthinking, emotion, and gentle guidance.
-                </p>
-              </div>
-
-              <div className="srv-card-bottom">
-                <span className="srv-pill-cta">
-                  <span>Chat with Mizu</span>
-                  <ArrowRight size={15} />
-                </span>
-              </div>
-            </div>
+                  <div className="srv-mp-footer">
+                    <p className="srv-mp-desc">{portal.description}</p>
+                    <span className="srv-mp-arrow-btn" aria-hidden="true">
+                      <ArrowRight size={16} strokeWidth={2.2} />
+                    </span>
+                  </div>
+                </div>
+              </button>
+            ))}
           </div>
         </div>
       </div>

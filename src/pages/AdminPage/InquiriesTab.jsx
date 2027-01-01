@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "../../api";
 
 const STATUS_TABS = [
@@ -28,6 +28,7 @@ export default function InquiriesTab({ notify }) {
   const [filter, setFilter] = useState("ALL");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [updatingId, setUpdatingId] = useState(null);
   const [expandedId, setExpandedId] = useState(null);
 
@@ -43,7 +44,23 @@ export default function InquiriesTab({ notify }) {
   }
 
   useEffect(() => {
-    loadInquiries();
+    let active = true;
+    api("/admin/inquiries")
+      .then((res) => {
+        if (active) {
+          setInquiries(res.inquiries || []);
+          setLoadError("");
+        }
+      })
+      .catch((err) => {
+        if (active) setLoadError(err.message || "Failed to load inquiries.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const metrics = useMemo(() => {
@@ -78,11 +95,11 @@ export default function InquiriesTab({ notify }) {
     try {
       await api(`/admin/inquiries/${inq.id}/status`, {
         method: "PATCH",
-        body: JSON.stringify({ status: newStatus }),
+        body: JSON.stringify({ status: newStatus, inquiry_type: inq.inquiry_type }),
       });
       if (notify) {
         notify(
-          `Updated ${inq.institution_name} to ${
+          `Updated ${inq.institution_name || inq.name} to ${
             STATUS_STYLES[newStatus]?.label || newStatus
           }.`
         );
@@ -395,12 +412,13 @@ export default function InquiriesTab({ notify }) {
       {/* PAGE HEADER */}
       <div className="inq-header">
         <div>
-          <div className="inq-kicker">INSTITUTION NETWORK</div>
+          <div className="inq-kicker">SUPPORT & INSTITUTION NETWORK</div>
           <h1 className="inq-title">Inquiries</h1>
           <p className="inq-sub">
-            Review partnership requests and guide institutions through onboarding.
+            Review public support requests and institution partnership inquiries.
           </p>
         </div>
+        {loadError && <p role="alert" style={{ color: "#b42318" }}>{loadError}</p>}
       </div>
 
       {/* 4 STAT CARDS */}
@@ -471,7 +489,7 @@ export default function InquiriesTab({ notify }) {
             <input
               type="text"
               className="inq-search-input"
-              placeholder="Search ticket, campus, contact..."
+              placeholder="Search ticket, name, email, or inquiry..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -507,14 +525,17 @@ export default function InquiriesTab({ notify }) {
                   <div className="inq-row-main">
                     {/* Left Info */}
                     <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0 }}>
-                      <div className="inq-emblem">{getInitials(inq.institution_name)}</div>
+                      <div className="inq-emblem">{getInitials(inq.institution_name || inq.name)}</div>
                       <div style={{ minWidth: 0 }}>
                         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                           {inq.ticket_code && (
                             <span className="inq-ticket-chip">{inq.ticket_code}</span>
                           )}
+                          {inq.inquiry_type === "USER" && (
+                            <span className="inq-ticket-chip">PUBLIC USER</span>
+                          )}
                           <strong style={{ fontSize: "0.9rem", color: "#160c28" }}>
-                            {inq.institution_name}
+                            {inq.institution_name || inq.name}
                           </strong>
                         </div>
                         <small style={{ display: "block", fontSize: "0.74rem", color: "#7c6d96", marginTop: "3px" }}>

@@ -1,8 +1,12 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
+import ProfileMenu from "../components/ProfileMenu";
+import usePersistedDashboardTab from "../hooks/usePersistedDashboardTab";
 import "../style/AdminDashboard.css";
+import eterniaLogo from "../assets/logo.png";
 
 import OverviewTab from "./AdminPage/OverviewTab";
+import SiteAnalyticsTab from "./AdminPage/SiteAnalyticsTab";
 import MembersTab from "./AdminPage/MembersTab";
 import RolesCreditsTab from "./AdminPage/RolesCreditsTab";
 import SessionsTab from "./AdminPage/SessionsTab";
@@ -11,13 +15,18 @@ import InquiriesTab from "./AdminPage/InquiriesTab";
 import { TrainingTab, SoundsTab, QuestCardsTab } from "./AdminPage/ContentTabs";
 import { EscalationsTab, AuditLogsTab } from "./AdminPage/SafetyTabs";
 import RefundsTab from "./AdminPage/RefundsTab";
+import SessionBundlesTab from "./AdminPage/SessionBundlesTab";
+import SessionRecordingsTab from "./AdminPage/SessionRecordingsTab";
+import LandingContentTab from "./AdminPage/LandingContentTab";
 
 const NAV_GROUPS = [
   {
     key: "overview",
     label: "Overview",
-    directId: "overview",
-    items: [{ id: "overview", label: "Overview" }],
+    items: [
+      { id: "overview", label: "Overview" },
+      { id: "site-analytics", label: "Site analytics" },
+    ],
   },
   {
     key: "people",
@@ -32,6 +41,7 @@ const NAV_GROUPS = [
     label: "Activity",
     items: [
       { id: "sessions", label: "Sessions" },
+      { id: "session-bundles", label: "Bundles & allocations" },
       { id: "refunds", label: "Refunds" },
     ],
   },
@@ -40,16 +50,17 @@ const NAV_GROUPS = [
     label: "Institute",
     items: [
       { id: "institutions", label: "SPOC / Institutions" },
-      // { id: "inquiries", label: "Inquiries" },
+      { id: "inquiries", label: "Inquiries" },
     ],
   },
   {
     key: "content",
     label: "Content",
     items: [
-      // { id: "training", label: "Training" },
+      { id: "landing-content", label: "Landing page" },
+      { id: "training", label: "Training" },
       { id: "sounds", label: "Sounds (Free / Paid)" },
-      // { id: "quest-cards", label: "Quest cards" },
+      { id: "quest-cards", label: "Quest cards" },
     ],
   },
   {
@@ -57,14 +68,16 @@ const NAV_GROUPS = [
     label: "Safety",
     items: [
       { id: "escalations", label: "Escalations" },
+      { id: "session-recordings", label: "Session recordings" },
       { id: "audit-logs", label: "Audit logs" },
     ],
   },
 ];
+const ADMIN_TAB_IDS = new Set(NAV_GROUPS.flatMap((group) => group.items.map((item) => item.id)));
 
 export default function AdminDashboard() {
-  const { user, logout } = useAuth();
-  const [activeTab, setActiveTab] = useState("overview");
+  const { user } = useAuth();
+  const [activeTab, setActiveTab] = usePersistedDashboardTab("admin", user?.id, ADMIN_TAB_IDS);
   const [openMenu, setOpenMenu] = useState(null);
   const [toast, setToast] = useState("");
 
@@ -97,9 +110,15 @@ export default function AdminDashboard() {
         }
         .adm-workspace-label {
           display: flex;
-          flex-direction: column;
+          align-items: center;
+          gap: 12px;
           cursor: pointer;
           min-width: 150px;
+        }
+        .adm-workspace-logo {
+          width: 136px;
+          height: 38px;
+          object-fit: contain;
         }
         .adm-workspace-kicker {
           font-size: 0.68rem;
@@ -278,7 +297,6 @@ export default function AdminDashboard() {
           background: #3b126e;
           transform: translateY(-1px);
         }
-
         @media (max-width: 900px) {
           .adm-workspace-label,
           .adm-topbar-actions {
@@ -293,7 +311,7 @@ export default function AdminDashboard() {
           onClick={() => setActiveTab("overview")}
           title="Return to Overview"
         >
-          <span className="adm-workspace-kicker">ADMIN WORKSPACE</span>
+          <img src={eterniaLogo} alt="Eternia" className="adm-workspace-logo" />
           <span className="adm-workspace-section">{currentItem.label}</span>
         </div>
 
@@ -301,23 +319,6 @@ export default function AdminDashboard() {
           {NAV_GROUPS.map((group) => {
             const isActiveGroup = currentGroup?.key === group.key;
             const isMenuOpen = openMenu === group.key;
-
-            if (group.directId) {
-              return (
-                <div key={group.key} className="adm-nav-item-box">
-                  <button
-                    type="button"
-                    className={`adm-dock-btn ${isActiveGroup ? "active" : "inactive"}`}
-                    onClick={() => {
-                      setActiveTab(group.directId);
-                      setOpenMenu(null);
-                    }}
-                  >
-                    {group.label}
-                  </button>
-                </div>
-              );
-            }
 
             return (
               <div key={group.key} className="adm-nav-item-box">
@@ -389,14 +390,7 @@ export default function AdminDashboard() {
             <span className="adm-bell-dot" />
           </button>
 
-          <button
-            type="button"
-            className="adm-avatar-circle"
-            onClick={logout}
-            title="Sign Out"
-          >
-            {user?.username?.slice(0, 2).toUpperCase() || "AD"}
-          </button>
+          <ProfileMenu />
         </div>
       </header>
 
@@ -406,16 +400,20 @@ export default function AdminDashboard() {
         {activeTab === "overview" && (
           <OverviewTab user={user} onNavigate={setActiveTab} notify={notify} />
         )}
+        {activeTab === "site-analytics" && <SiteAnalyticsTab notify={notify} />}
         {activeTab === "members" && <MembersTab onNavigate={setActiveTab} notify={notify} />}
         {activeTab === "roles-credits" && <RolesCreditsTab notify={notify} />}
         {activeTab === "sessions" && <SessionsTab notify={notify} />}
+        {activeTab === "session-bundles" && <SessionBundlesTab notify={notify} />}
         {activeTab === "refunds" && <RefundsTab notify={notify} />}
         {activeTab === "institutions" && <InstitutionsTab notify={notify} />}
         {activeTab === "inquiries" && <InquiriesTab notify={notify} />}
         {activeTab === "training" && <TrainingTab notify={notify} />}
         {activeTab === "sounds" && <SoundsTab notify={notify} />}
         {activeTab === "quest-cards" && <QuestCardsTab notify={notify} />}
+        {activeTab === "landing-content" && <LandingContentTab notify={notify} />}
         {activeTab === "escalations" && <EscalationsTab notify={notify} />}
+        {activeTab === "session-recordings" && <SessionRecordingsTab notify={notify} />}
         {activeTab === "audit-logs" && <AuditLogsTab notify={notify} />}
       </main>
     </div>

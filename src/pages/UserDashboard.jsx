@@ -1,19 +1,24 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Sparkles,
   Video,
   Mic,
-  Users,
-  Headphones,
   MessageSquare,
   Sprout,
   ArrowRight,
+  ArrowLeft,
+  Calendar,
+  ChevronDown,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import ProfileMenu from "../components/ProfileMenu";
+import ProfileAvatar from "../components/ProfileAvatar";
+import usePersistedDashboardTab from "../hooks/usePersistedDashboardTab";
 import { api } from "../api";
 import "../style/UserDashboard.css";
 import "../style/global.css";
 import eterniaLogo from "../assets/logo.png";
+import blackroomLogo from "../assets/logo-white.png";
 
 import mizuArt from "../assets/mizu.png";
 import expertArt from "../assets/expert.png";
@@ -29,6 +34,7 @@ import WalletTab from "../pages/UserPages/WalletTab";
 import ExpertConnectTab from "../pages/UserPages/ExpertConnectTabs";
 import PeerConnectTab from "../pages/UserPages/PeerConnectTab";
 import ThursdayClinicTab from "../pages/UserPages/ThursdayClinicTab";
+import SessionBundleCart from "../pages/UserPages/SessionBundleCart";
 
 import { MizuAuthProvider } from "../features/auth/AuthContext";
 import CompanionDashboard from "../features/companion/CompanionDashboard";
@@ -40,9 +46,88 @@ const TABS = [
   { id: "sara", label: "Mizu" },
   { id: "expert", label: "Expert Connect" },
   { id: "peer", label: "Peer Connect" },
-  { id: "blackbox", label: "BlackBox" },
+  { id: "blackbox", label: "BlackRoom" },
+  { id: "clinic", label: "Thursday Clinic" },
   { id: "sounds", label: "Sound Therapy" },
+  { id: "cart", label: "Cart" },
 ];
+const SERVICE_TAB_IDS = new Set(["expert", "peer", "blackbox"]);
+const USER_TAB_IDS = new Set([...TABS.map((tab) => tab.id), "profile", "selfhelp"]);
+const SPOC_USER_TAB_IDS = new Set([...USER_TAB_IDS, "wallet"]);
+
+const PORTAL_CARDS = [
+  {
+    id: "sara",
+    area: "mizu",
+    title: "Mizu",
+    tag: "AI Companion • Always With You",
+    description:
+      "Your always-available wellbeing companion for late night overthinking, emotion, and gentle guidance.",
+    image: mizuArt,
+    showSparkle: true,
+  },
+  {
+    id: "blackbox",
+    area: "blackbox",
+    title: "BlackRoom",
+    tag: "Anonymous • Safe",
+    description:
+      "A judgement-free voice space to talk, vent, or just be heard.",
+    image: blackboxArt,
+  },
+  {
+    id: "expert",
+    area: "expert",
+    title: "Expert Connect",
+    tag: "Certified • Trusted",
+    description:
+      "Book a session with certified mental health experts.",
+    image: expertArt,
+  },
+  {
+    id: "sounds",
+    area: "sounds",
+    title: "Sound Therapy",
+    tag: "Relax • Focus",
+    description:
+      "Heal, focus, and feel calmer with curated sound journeys.",
+    image: soundArt,
+  },
+  {
+    id: "peer",
+    area: "peer",
+    title: "Peer Connect",
+    tag: "Share • Heal",
+    description:
+      "Talk to trained student peers who truly understand.",
+    image: peerArt,
+  },
+];
+
+function getTimeGreeting(date = new Date()) {
+  const hour = date.getHours();
+  if (hour >= 5 && hour < 12) return "Good Morning";
+  if (hour >= 12 && hour < 17) return "Good Afternoon";
+  if (hour >= 17 && hour < 22) return "Good Evening";
+  return "Good Night";
+}
+
+const DAILY_QUOTES = [
+  "You do not have to do everything today; one kind step is enough.",
+  "Rest is part of the journey, not a detour from it.",
+  "Small moments of care can make room for brighter days.",
+  "You are allowed to begin again, as many times as you need.",
+  "Progress can be quiet and still be meaningful.",
+  "Be patient with yourself while you grow.",
+  "Your feelings deserve space, and so do you.",
+];
+
+function getDailyQuote(date = new Date()) {
+  const dayNumber = Math.floor(
+    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000
+  );
+  return DAILY_QUOTES[dayNumber % DAILY_QUOTES.length];
+}
 
 function SessionActivityIcon({ tab }) {
   switch (tab) {
@@ -63,7 +148,7 @@ function getSessionMeta(type = "") {
     return { label: "Thursday Clinic", tab: "clinic" };
   }
   if (upper.includes("BLACKBOX")) {
-    return { label: "BlackBox Audio Session", tab: "blackbox" };
+    return { label: "BlackRoom Audio Session", tab: "blackbox" };
   }
   if (upper.includes("PEER")) {
     return { label: "Peer Connect Chat", tab: "peer" };
@@ -88,17 +173,155 @@ function getStatusStyle(status = "") {
   return { bg: "#fef3c7", color: "#b45309", border: "#fde68a" };
 }
 
+function SessionHistoryPage({ activeUser, sessions = [], onBack }) {
+  return (
+    <section className="usr-section mp-profile-page" aria-labelledby="session-history-title">
+      <div className="mp-profile-topbar">
+        <button type="button" className="usr-btn-soft mp-back-btn" onClick={onBack}>
+          <ArrowLeft size={16} strokeWidth={2.2} aria-hidden="true" />
+          <span>Back to Overview</span>
+        </button>
+      </div>
+
+      <div className="mp-profile-card">
+        <div className="mp-profile-header">
+          <div>
+            <div className="usr-kicker">ACCOUNT HISTORY</div>
+            <h1 id="session-history-title" className="mp-profile-title">Session history</h1>
+            <p className="usr-sub">Review your account details and past Eternia sessions.</p>
+          </div>
+          <ProfileAvatar user={activeUser} className="mp-profile-avatar" size={56} />
+        </div>
+
+        <div className="mp-profile-grid">
+          {[
+            ["Name", activeUser?.full_name || activeUser?.fullName || activeUser?.username || "—"],
+            ["Username", activeUser?.username ? `@${activeUser.username}` : "—"],
+            ["Account type", activeUser?.registration_type || "Individual"],
+            ["Emergency contact", activeUser?.emergency_contact_number || activeUser?.emergency_contact_email || "Not added"],
+            ["Eternia ID", activeUser?.public_id || activeUser?.publicId || "—"],
+          ].map(([label, value]) => (
+            <div key={label} className="mp-profile-meta-card">
+              <small>{label}</small>
+              <strong>{value}</strong>
+            </div>
+          ))}
+        </div>
+
+        <div className="mp-profile-section">
+          <h2 className="mp-profile-section-title">All sessions ({sessions.length})</h2>
+          <div className="mp-profile-sessions">
+            {!sessions.length ? (
+              <p className="usr-sub mp-profile-empty">No sessions yet.</p>
+            ) : sessions.map((session) => {
+              const meta = getSessionMeta(session.session_type);
+              const statusStyle = getStatusStyle(session.status);
+              const dateValue = session.scheduled_at || session.created_at;
+              const providerName = session.provider?.username || session.requested_peer?.username;
+
+              return (
+                <div key={session.id} className="mp-profile-session-row">
+                  <div className="mp-profile-session-info">
+                    <strong>{meta.label}</strong>
+                    <small>
+                      {dateValue ? new Date(dateValue).toLocaleString() : "Date unavailable"}
+                      {providerName ? ` · with ${providerName}` : ""}
+                    </small>
+                  </div>
+                  <span
+                    className="mp-profile-status"
+                    style={{
+                      background: statusStyle.bg,
+                      color: statusStyle.color,
+                      border: `1px solid ${statusStyle.border}`,
+                    }}
+                  >
+                    {session.status}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function ServicesDropdown({ tabs, activeTab, onSelect, mobile = false }) {
+  const [open, setOpen] = useState(false);
+  const dropdownRef = useRef(null);
+  const isServiceActive = tabs.some((tab) => tab.id === activeTab);
+
+  useEffect(() => {
+    if (!open) return undefined;
+
+    const handleClickOutside = (event) => {
+      if (!dropdownRef.current?.contains(event.target)) setOpen(false);
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div
+      ref={dropdownRef}
+      className={`usr-services-dropdown ${mobile ? "usr-services-dropdown--mobile" : ""}`}
+    >
+      <button
+        type="button"
+        className={`${mobile ? "usr-mobile-nav-item" : "usr-nav-btn"} usr-services-toggle ${
+          isServiceActive ? "active" : ""
+        }`}
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <span>Services</span>
+        <ChevronDown size={15} aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="usr-services-options">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              className={`usr-services-option ${activeTab === tab.id ? "active" : ""}`}
+              onClick={() => {
+                onSelect(tab.id);
+                setOpen(false);
+              }}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function UserDashboard() {
   const { user, logout } = useAuth();
-  const [activeTab, setActiveTab] = useState("overview");
+  const validTabs = String(user?.registrationType || user?.registration_type || "").toUpperCase() === "SPOC"
+    ? SPOC_USER_TAB_IDS
+    : USER_TAB_IDS;
+  const [activeTab, setActiveTab] = usePersistedDashboardTab("user", user?.id, validTabs);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmNewPassword, setConfirmNewPassword] = useState("");
-  const [deletePassword, setDeletePassword] = useState("");
-  const [profileBusy, setProfileBusy] = useState(false);
+  const [bundleCartCount, setBundleCartCount] = useState(0);
+  const [bundleCartItems, setBundleCartItems] = useState({
+    EXPERT_VIDEO: 0,
+    PEER_CHAT: 0,
+    BLACKBOX_VOICE: 0,
+    MIZU_SESSION: 0,
+  });
   const [loading, setLoading] = useState(true);
   const [dash, setDash] = useState({
     profile: {},
@@ -164,54 +387,33 @@ export default function UserDashboard() {
   }
 
   const activeUser = dash.profile?.id ? { ...user, ...dash.profile } : user;
+  const displayName = activeUser?.full_name || activeUser?.username || "Friend";
+  const greeting = getTimeGreeting();
   const isSpocAccount = String(activeUser?.registration_type || "").toUpperCase() === "SPOC";
   const visibleTabs = isSpocAccount
     ? [...TABS, { id: "wallet", label: "Eternian Wallet" }]
     : TABS;
+  const serviceTabs = visibleTabs.filter((tab) => SERVICE_TAB_IDS.has(tab.id));
+  const navigationTabs = visibleTabs.reduce((tabs, tab) => {
+    if (SERVICE_TAB_IDS.has(tab.id)) {
+      if (!tabs.some((item) => item.id === "services")) {
+        tabs.push({ id: "services", label: "Services" });
+      }
+    } else {
+      tabs.push(tab);
+    }
+    return tabs;
+  }, []);
   const balance = dash.profile?.credits_balance ?? 0;
-
-  async function submitPasswordChange(event) {
-    event.preventDefault();
-    if (newPassword.length < 8) return notify("New password must be at least 8 characters.");
-    if (newPassword !== confirmNewPassword) return notify("New passwords do not match.");
-    setProfileBusy(true);
-    try {
-      const result = await api("/auth/change-password", {
-        method: "POST",
-        body: JSON.stringify({ currentPassword, newPassword }),
-      });
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmNewPassword("");
-      notify(result.message || "Password changed.");
-    } catch (error) {
-      notify(error.message);
-    } finally {
-      setProfileBusy(false);
-    }
-  }
-
-  async function submitAccountDeletion(event) {
-    event.preventDefault();
-    if (!deletePassword) return notify("Enter your password to delete your account.");
-    if (!window.confirm("Delete your account permanently? You will be signed out.")) return;
-    setProfileBusy(true);
-    try {
-      await api("/auth/account", {
-        method: "DELETE",
-        body: JSON.stringify({ currentPassword: deletePassword }),
-      });
-      setProfileOpen(false);
-      logout();
-    } catch (error) {
-      notify(error.message);
-    } finally {
-      setProfileBusy(false);
-    }
-  }
+  const sessionsList = dash.sessions || [];
+  const dailyQuote = getDailyQuote();
 
   return (
-    <div className="usr-shell">
+    <div
+      className={`usr-shell ${activeTab === "sara" ? "usr-shell--mizu" : ""} ${
+        activeTab === "blackbox" ? "usr-shell--blackroom" : ""
+      }`}
+    >
       <header className="usr-topbar">
         <div
           className="usr-brand"
@@ -220,20 +422,39 @@ export default function UserDashboard() {
           tabIndex={0}
           onKeyDown={(e) => e.key === "Enter" && handleSelectTab("overview")}
         >
-          <img src={eterniaLogo} alt="Eternia" className="usr-brand-logo" />
+          <img
+            key={activeTab === "blackbox" ? "blackroom-logo" : "eternia-logo"}
+            src={activeTab === "blackbox" ? blackroomLogo : eterniaLogo}
+            alt={activeTab === "blackbox" ? "BlackRoom" : "Eternia"}
+            className={`usr-brand-logo ${
+              activeTab === "blackbox" ? "usr-brand-logo--blackroom" : ""
+            }`}
+          />
         </div>
 
         <nav className="usr-nav usr-nav-desktop" aria-label="Primary Navigation">
-          {visibleTabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              className={`usr-nav-btn ${activeTab === t.id ? "active" : ""}`}
-              onClick={() => handleSelectTab(t.id)}
-            >
-              {t.label}
-            </button>
-          ))}
+          {navigationTabs.map((tab) =>
+            tab.id === "services" ? (
+              <ServicesDropdown
+                key="services"
+                tabs={serviceTabs}
+                activeTab={activeTab}
+                onSelect={handleSelectTab}
+              />
+            ) : (
+              <button
+                key={tab.id}
+                type="button"
+                className={`usr-nav-btn ${activeTab === tab.id ? "active" : ""}`}
+                onClick={() => handleSelectTab(tab.id)}
+              >
+                {tab.label}
+                {tab.id === "cart" && bundleCartCount > 0 && (
+                  <span className="usr-nav-cart-count">{bundleCartCount}</span>
+                )}
+              </button>
+            )
+          )}
         </nav>
 
         <div className="usr-topbar-right">
@@ -248,31 +469,10 @@ export default function UserDashboard() {
             </button>
           )}
 
-          <div style={{ position: "relative" }}>
-            <button
-              type="button"
-              className="usr-avatar-btn"
-              onClick={() => setProfileMenuOpen((open) => !open)}
-              title="Open profile menu"
-              aria-label="Open profile menu"
-              aria-expanded={profileMenuOpen}
-            >
-              {activeUser?.username?.slice(0, 2).toUpperCase() || "US"}
-            </button>
-            {profileMenuOpen && (
-              <div style={{ position: "absolute", zIndex: 30, right: 0, top: "calc(100% + 10px)", width: 190, padding: 8, borderRadius: 14, background: "#fff", border: "1px solid #e7ddf4", boxShadow: "0 14px 40px rgba(36,7,77,.16)" }}>
-                <button type="button" onClick={() => { setProfileMenuOpen(false); setProfileOpen(true); }} style={{ display: "block", width: "100%", border: 0, borderRadius: 9, padding: "11px 12px", textAlign: "left", background: "transparent", color: "#24074d", fontWeight: 700, cursor: "pointer" }}>
-                  Profile
-                </button>
-                <button type="button" onClick={() => { setProfileMenuOpen(false); handleSelectTab("clinic"); }} style={{ display: "block", width: "100%", border: 0, borderRadius: 9, padding: "11px 12px", textAlign: "left", background: "transparent", color: "#24074d", fontWeight: 700, cursor: "pointer" }}>
-                  Thursday Clinic
-                </button>
-                <button type="button" onClick={() => { setProfileMenuOpen(false); logout(); }} style={{ display: "block", width: "100%", border: 0, borderRadius: 9, padding: "11px 12px", textAlign: "left", background: "transparent", color: "#6b5e82", fontWeight: 700, cursor: "pointer" }}>
-                  Sign out
-                </button>
-              </div>
-            )}
-          </div>
+          <ProfileMenu
+            onAccount={() => handleSelectTab("profile")}
+            onProfileUpdated={(profile) => setDash((current) => ({ ...current, profile: { ...current.profile, ...profile } }))}
+          />
 
           <button
             type="button"
@@ -287,20 +487,38 @@ export default function UserDashboard() {
 
         {mobileMenuOpen && (
           <nav className="usr-mobile-drawer" aria-label="Mobile Navigation">
-            {visibleTabs.map((t) => {
-              const isActive = activeTab === t.id;
-              return (
+            {navigationTabs.map((tab) =>
+              tab.id === "services" ? (
+                <ServicesDropdown
+                  key="services-mobile"
+                  tabs={serviceTabs}
+                  activeTab={activeTab}
+                  onSelect={handleSelectTab}
+                  mobile
+                />
+              ) : (
                 <button
-                  key={t.id}
+                  key={tab.id}
                   type="button"
-                  className={`usr-mobile-nav-item ${isActive ? "active" : ""}`}
-                  onClick={() => handleSelectTab(t.id)}
+                  className={`usr-mobile-nav-item ${activeTab === tab.id ? "active" : ""}`}
+                  onClick={() => handleSelectTab(tab.id)}
                 >
-                  <span>{t.label}</span>
-                  {isActive && <span className="usr-mobile-active-dot">●</span>}
+                  <span>{tab.label}</span>
+                  {tab.id === "cart" && bundleCartCount > 0 && (
+                    <span className="usr-nav-cart-count">{bundleCartCount}</span>
+                  )}
+                  {activeTab === tab.id && <span className="usr-mobile-active-dot">●</span>}
                 </button>
-              );
-            })}
+              )
+            )}
+            <button
+              type="button"
+              className="usr-mobile-nav-item"
+              onClick={() => handleSelectTab("profile")}
+            >
+              <span>Session history</span>
+              {activeTab === "profile" && <span className="usr-mobile-active-dot">●</span>}
+            </button>
             <button
               type="button"
               className="usr-mobile-logout-btn"
@@ -312,289 +530,134 @@ export default function UserDashboard() {
         )}
       </header>
 
-      {profileOpen && (
-        <div
-          role="presentation"
-          onClick={(event) => { if (event.target === event.currentTarget) setProfileOpen(false); }}
-          style={{ position: "fixed", inset: 0, zIndex: 1000, display: "grid", placeItems: "center", padding: 16, background: "rgba(20, 9, 35, .56)" }}
-        >
-          <section role="dialog" aria-modal="true" aria-labelledby="account-profile-title" style={{ width: "min(760px, 100%)", maxHeight: "90vh", overflowY: "auto", borderRadius: 22, padding: "clamp(18px, 4vw, 30px)", background: "#fff", boxShadow: "0 24px 90px rgba(15, 6, 30, .3)" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 20 }}>
-              <div>
-                <div className="usr-kicker">ACCOUNT</div>
-                <h2 id="account-profile-title" style={{ margin: "5px 0", color: "#24074d" }}>Your profile</h2>
-                <p className="usr-sub" style={{ margin: 0 }}>Your account details and complete session history.</p>
-              </div>
-              <button type="button" onClick={() => setProfileOpen(false)} aria-label="Close profile" style={{ border: 0, borderRadius: 999, width: 38, height: 38, background: "#f3eef9", color: "#24074d", fontSize: 20, cursor: "pointer" }}>×</button>
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 10, marginBottom: 24 }}>
-              {[
-                ["Name", activeUser?.full_name || activeUser?.username || "—"],
-                ["Username", activeUser?.username ? `@${activeUser.username}` : "—"],
-                ["Account type", activeUser?.registration_type || "Individual"],
-                ["Emergency contact", activeUser?.emergency_contact_number || "Not added"],
-                ["Eternia ID", activeUser?.public_id || "—"],
-              ].map(([label, value]) => (
-                <div key={label} style={{ padding: "12px 14px", borderRadius: 12, background: "#f8f5fc", border: "1px solid #eee6f8" }}>
-                  <small style={{ display: "block", marginBottom: 4, color: "#827393", fontWeight: 700 }}>{label}</small>
-                  <strong style={{ color: "#24074d", overflowWrap: "anywhere" }}>{value}</strong>
-                </div>
-              ))}
-            </div>
-
-            <h3 style={{ color: "#24074d", margin: "0 0 10px" }}>All sessions ({dash.sessions?.length || 0})</h3>
-            <div style={{ display: "grid", gap: 8, maxHeight: 240, overflowY: "auto", marginBottom: 24 }}>
-              {!dash.sessions?.length ? (
-                <p className="usr-sub" style={{ padding: 14, margin: 0, borderRadius: 12, background: "#f8f5fc" }}>No sessions yet.</p>
-              ) : dash.sessions.map((session) => {
-                const meta = getSessionMeta(session.session_type);
-                const dateValue = session.scheduled_at || session.created_at;
-                return (
-                  <div key={session.id} style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", padding: "11px 13px", border: "1px solid #eee6f8", borderRadius: 12 }}>
-                    <div style={{ minWidth: 0 }}>
-                      <strong style={{ display: "block", color: "#24074d" }}>{meta.label}</strong>
-                      <small style={{ color: "#827393" }}>
-                        {dateValue ? new Date(dateValue).toLocaleString() : "Date unavailable"}
-                        {(session.provider?.username || session.requested_peer?.username) ? ` · with ${session.provider?.username || session.requested_peer.username}` : ""}
-                      </small>
-                    </div>
-                    <span style={{ flexShrink: 0, padding: "4px 9px", borderRadius: 999, background: getStatusStyle(session.status).bg, color: getStatusStyle(session.status).color, fontSize: ".72rem", fontWeight: 800 }}>{session.status}</span>
-                  </div>
-                );
-              })}
-            </div>
-
-            <form onSubmit={submitPasswordChange} style={{ display: "grid", gap: 9, padding: 16, borderRadius: 15, background: "#f8f5fc", marginBottom: 14 }}>
-              <h3 style={{ color: "#24074d", margin: "0 0 3px" }}>Change password</h3>
-              <input className="usr-input" type="password" autoComplete="current-password" placeholder="Current password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required />
-              <input className="usr-input" type="password" autoComplete="new-password" placeholder="New password (at least 8 characters)" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} minLength={8} required />
-              <input className="usr-input" type="password" autoComplete="new-password" placeholder="Confirm new password" value={confirmNewPassword} onChange={(event) => setConfirmNewPassword(event.target.value)} minLength={8} required />
-              <button type="submit" className="usr-btn-primary" disabled={profileBusy}>{profileBusy ? "Please wait..." : "Update password"}</button>
-            </form>
-
-            <form onSubmit={submitAccountDeletion} style={{ display: "grid", gap: 9, padding: 16, borderRadius: 15, border: "1px solid #fecaca", background: "#fff8f8" }}>
-              <h3 style={{ color: "#991b1b", margin: 0 }}>Delete account</h3>
-              <p style={{ color: "#7f1d1d", margin: 0, fontSize: ".85rem" }}>This permanently removes your account. Enter your password to confirm.</p>
-              <input className="usr-input" type="password" autoComplete="current-password" placeholder="Your password" value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} required />
-              <button type="submit" disabled={profileBusy} style={{ justifySelf: "start", border: 0, borderRadius: 999, padding: "10px 16px", background: "#a31938", color: "#fff", fontWeight: 800, cursor: "pointer" }}>{profileBusy ? "Please wait..." : "Delete my account"}</button>
-            </form>
-          </section>
-        </div>
-      )}
-
       {toast && <div className="usr-toast">{toast}</div>}
 
-      <main className="usr-container">
+      <main className={`usr-container ${activeTab === "sara" ? "usr-container--mizu" : ""}`}>
+        {activeTab === "cart" && (
+          <SessionBundleCart
+            user={activeUser}
+            items={bundleCartItems}
+            onItemsChange={setBundleCartItems}
+            onCartCountChange={setBundleCartCount}
+            onOpenMizu={() => handleSelectTab("sara")}
+            onRefreshDashboard={loadDashboard}
+            notify={notify}
+          />
+        )}
+
+        {activeTab === "profile" && (
+          <SessionHistoryPage
+            activeUser={activeUser}
+            sessions={dash.sessions || []}
+            onBack={() => handleSelectTab("overview")}
+          />
+        )}
+
         {activeTab === "clinic" && (
           <ThursdayClinicTab sessions={dash.sessions || []} onRefresh={loadDashboard} onOpenSession={() => handleSelectTab("expert")} notify={notify} />
         )}
+
         {activeTab === "overview" && (
           <div className="usr-section">
-            <div className="nc2-shell">
-              <div className="nc2-header">
-                <div className="nc2-badge">
-                  <div className="nc2-badge-dot" />
-                  <div className="nc2-badge-text">INSTANT SUPPORT</div>
+            <section className="mp-greeting-banner" aria-label="Welcome greeting">
+              <h1 className="mp-greeting-title">
+                {greeting}
+              </h1>
+              <p className="mp-greeting-sub">
+                Take a breath and pick whatever feels right today—quiet AI reflection, anonymous venting, or guided care.
+              </p>
+            </section>
+
+            <section className="mp-glance-wrap" aria-label="At a glance">
+              <div className="mp-glance-heading-row">
+                <h2 className="mp-glance-heading">At a glance</h2>
+                <span className="mp-glance-rule" aria-hidden="true" />
+              </div>
+
+              <div className="mp-glance-grid">
+                <div className="mp-stat-card mp-stat-card--featured">
+                  <div className="mp-stat-top">
+                    <span className="mp-stat-label">Total sessions</span>
+                    <span className="mp-stat-icon" aria-hidden="true">
+                      <Calendar size={18} strokeWidth={2} />
+                    </span>
+                  </div>
+                  <strong className="mp-stat-value">{sessionsList.length}</strong>
+                  <span className="mp-stat-sub">Across your wellbeing history</span>
                 </div>
-                <div className="nc2-title">Quick Care Access</div>
-                <div className="nc2-subtitle">What kind of support do you need right now?</div>
-                {activeUser?.emergency_contact_number && (
-                  <div style={{ marginTop: 10, fontSize: ".8rem", color: "#6b5e82" }}>
-                    Your emergency contact: <strong style={{ color: "#3f2577" }}>{activeUser.emergency_contact_number}</strong>
+
+                <article className="mp-stat-card mp-quote-card">
+                  <div className="mp-stat-top">
+                    <span className="mp-stat-label">Quote of the day</span>
+                    <span className="mp-stat-icon mp-stat-icon--lavender" aria-hidden="true">
+                      <Sparkles size={18} strokeWidth={2} />
+                    </span>
                   </div>
-                )}
+                  <blockquote className="mp-quote-text">{dailyQuote}</blockquote>
+                  <span className="mp-stat-sub">A gentle thought for today</span>
+                </article>
               </div>
+            </section>
 
-              <div className="nc2-row-top">
-                <button
-                  type="button"
-                  className="nc2-card nc2-card--sara"
-                  onClick={() => handleSelectTab("sara")}
-                >
-                  <img
-                    src={mizuArt}
-                    alt=""
-                    aria-hidden="true"
-                    className="nc2-art-img nc2-art-img--top"
-                  />
-                  <div className="nc2-card-body">
-                    <div className="nc2-kicker-row">
-                      <div className="nc2-icon-box" style={{ background: "#E8DDF9" }}>
-                        <Sparkles size={18} strokeWidth={1.9} color="#65418E" />
-                      </div>
-                      <div className="nc2-kicker" style={{ color: "#3F2577" }}>AI CHAT</div>
+            <section className="mp-shell" aria-label="Mizu Portals">
+              <div className="mp-grid">
+                <div className="mp-hero-header">
+                  <h2 className="mp-title">Mizu Portals</h2>
+                  <p className="mp-subtitle">
+                    Mental Health Ecosystem &bull; Calm. Supportive. Together.
+                  </p>
+                  {(activeUser?.emergency_contact_number || activeUser?.emergency_contact_email) && (
+                    <div className="mp-emergency-chip">
+                      Emergency contact:{" "}
+                      <strong>{activeUser.emergency_contact_number || activeUser.emergency_contact_email}</strong>
                     </div>
-                    <div className="nc2-copy-top">
-                      <div className="nc2-card-title-top">Mizu</div>
-                      <div className="nc2-card-desc">
-                        An always-available wellbeing companion for instant grounding and reflection.
-                      </div>
-                    </div>
-                  </div>
-                  <div className="nc2-card-footer">
-                    <div className="nc2-divider" style={{ background: "#D8CAEC" }} />
-                    <div className="nc2-footer-row">
-                      <div className="nc2-hint-top">Always online</div>
-                      <div className="nc2-cta" style={{ background: "#3F2577" }}>
-                        <span>Talk to Mizu</span>
-                        <ArrowRight size={14} strokeWidth={2.2} />
-                      </div>
-                    </div>
-                  </div>
-                </button>
+                  )}
+                </div>
 
-                <button
-                  type="button"
-                  className="nc2-card nc2-card--expert"
-                  onClick={() => handleSelectTab("expert")}
-                >
-                  <img
-                    src={expertArt}
-                    alt=""
-                    aria-hidden="true"
-                    className="nc2-art-img nc2-art-img--top"
-                  />
-                  <div className="nc2-card-body">
-                    <div className="nc2-kicker-row">
-                      <div className="nc2-icon-box" style={{ background: "#EFD9ED" }}>
-                        <Video size={18} strokeWidth={1.9} color="#784678" />
-                      </div>
-                      <div className="nc2-kicker" style={{ color: "#662D64" }}>VIDEO COUNSELING</div>
+                {PORTAL_CARDS.map((portal) => (
+                  <button
+                    key={portal.id}
+                    type="button"
+                    className={`mp-card mp-card--${portal.area}`}
+                    onClick={() => handleSelectTab(portal.id)}
+                  >
+                    <div className="mp-media-shell">
+                      <img
+                        src={portal.image}
+                        alt={portal.title}
+                        className="mp-media-img"
+                        loading="lazy"
+                      />
+                      <span className="mp-notch" aria-hidden="true" />
                     </div>
-                    <div className="nc2-copy-top">
-                      <div className="nc2-card-title-top">Expert Connect</div>
-                      <div className="nc2-card-desc">
-                        Confidential 1-on-1 video sessions with certified mental health experts and psychologists.
+
+                    <div className="mp-body">
+                      {portal.showSparkle && (
+                        <Sparkles
+                          size={18}
+                          className="mp-sparkle"
+                          aria-hidden="true"
+                        />
+                      )}
+
+                      <div className="mp-heading-row">
+                        <h3 className="mp-card-title">{portal.title}</h3>
+                        <span className="mp-dots" aria-hidden="true" />
+                      </div>
+
+                      <span className="mp-pill">{portal.tag}</span>
+
+                      <div className="mp-footer">
+                        <p className="mp-desc">{portal.description}</p>
+                        <span className="mp-arrow-btn" aria-hidden="true">
+                          <ArrowRight size={16} strokeWidth={2.2} />
+                        </span>
                       </div>
                     </div>
-                  </div>
-                  <div className="nc2-card-footer">
-                    <div className="nc2-divider" style={{ background: "#E3CBE1" }} />
-                    <div className="nc2-footer-row">
-                      <div className="nc2-hint-top">Private &amp; confidential</div>
-                      <div className="nc2-cta" style={{ background: "#662D64" }}>
-                        <span>Book a video session</span>
-                        <ArrowRight size={14} strokeWidth={2.2} />
-                      </div>
-                    </div>
-                  </div>
-                </button>
+                  </button>
+                ))}
               </div>
-
-              <div className="nc2-row-bottom">
-                <button
-                  type="button"
-                  className="nc2-card nc2-card--blackbox"
-                  onClick={() => handleSelectTab("blackbox")}
-                >
-                  <img
-                    src={blackboxArt}
-                    alt=""
-                    aria-hidden="true"
-                    className="nc2-art-img nc2-art-img--bottom"
-                  />
-                  <div className="nc2-card-body">
-                    <div className="nc2-kicker-row">
-                      <div className="nc2-icon-box" style={{ background: "#F5E6CA" }}>
-                        <Mic size={18} strokeWidth={1.9} color="#80501E" />
-                      </div>
-                      <div className="nc2-kicker" style={{ color: "#744810" }}>VOICE-ONLY COUNSELING</div>
-                    </div>
-                    <div className="nc2-copy-bottom">
-                      <div className="nc2-card-title-bottom">BlackBox</div>
-                      <div className="nc2-card-desc">
-                        Book a 30-minute voice-only counseling session with a BlackBox audio expert.
-                      </div>
-                    </div>
-                  </div>
-                  <div className="nc2-card-footer">
-                    <div className="nc2-divider" style={{ background: "#E9D4B5" }} />
-                    <div className="nc2-footer-row">
-                      <div className="nc2-hint-bottom">30-minute sessions</div>
-                      <div className="nc2-cta" style={{ background: "#744510" }}>
-                        <span>Book an audio session</span>
-                        <ArrowRight size={14} strokeWidth={2.2} />
-                      </div>
-                    </div>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  className="nc2-card nc2-card--peer"
-                  onClick={() => handleSelectTab("peer")}
-                >
-                  <img
-                    src={peerArt}
-                    alt=""
-                    aria-hidden="true"
-                    className="nc2-art-img nc2-art-img--bottom"
-                  />
-                  <div className="nc2-card-body">
-                    <div className="nc2-kicker-row">
-                      <div className="nc2-icon-box" style={{ background: "#EEE0F7" }}>
-                        <Users size={18} strokeWidth={1.9} color="#5E4984" />
-                      </div>
-                      <div className="nc2-kicker" style={{ color: "#5E397E" }}>PEER SUPPORT</div>
-                    </div>
-                    <div className="nc2-copy-bottom">
-                      <div className="nc2-card-title-bottom">Peer Connect</div>
-                      <div className="nc2-card-desc">
-                        Talk to trained student peers who understand what you’re going through.
-                      </div>
-                    </div>
-                  </div>
-                  <div className="nc2-card-footer">
-                    <div className="nc2-divider" style={{ background: "#E0CDEC" }} />
-                    <div className="nc2-footer-row">
-                      <div className="nc2-hint-bottom">Anonymous support</div>
-                      <div className="nc2-cta" style={{ background: "#5C347D" }}>
-                        <span>Chat with a peer</span>
-                        <ArrowRight size={14} strokeWidth={2.2} />
-                      </div>
-                    </div>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  className="nc2-card nc2-card--sounds"
-                  onClick={() => handleSelectTab("sounds")}
-                >
-                  <img
-                    src={soundArt}
-                    alt=""
-                    aria-hidden="true"
-                    className="nc2-art-img nc2-art-img--bottom"
-                  />
-                  <div className="nc2-card-body">
-                    <div className="nc2-kicker-row">
-                      <div className="nc2-icon-box" style={{ background: "#E0F0E7" }}>
-                        <Headphones size={18} strokeWidth={1.9} color="#2E6C55" />
-                      </div>
-                      <div className="nc2-kicker" style={{ color: "#235F4C" }}>SELF-GUIDED AUDIO</div>
-                    </div>
-                    <div className="nc2-copy-bottom">
-                      <div className="nc2-card-title-bottom">Sound Therapy</div>
-                      <div className="nc2-card-desc">
-                        Listen to curated sound journeys to unwind, focus, or feel calmer.
-                      </div>
-                    </div>
-                  </div>
-                  <div className="nc2-card-footer">
-                    <div className="nc2-divider" style={{ background: "#CBDFD5" }} />
-                    <div className="nc2-footer-row">
-                      <div className="nc2-hint-bottom">Listen at your own pace</div>
-                      <div className="nc2-cta" style={{ background: "#255B49" }}>
-                        <span>Explore sounds</span>
-                        <ArrowRight size={14} strokeWidth={2.2} />
-                      </div>
-                    </div>
-                  </div>
-                </button>
-              </div>
-            </div>
+            </section>
 
             <div className="etn-activity-shell">
               <div className="etn-activity-header">
@@ -621,7 +684,7 @@ export default function UserDashboard() {
                     Your sanctuary journey starts here
                   </strong>
                   <p className="usr-sub" style={{ maxWidth: "42ch", margin: "6px auto 16px" }}>
-                    You haven&apos;t booked a session yet. Talk to Mizu AI anytime or explore BlackBox audio care.
+                    You haven&apos;t booked a session yet. Talk to Mizu AI anytime or explore BlackRoom audio care.
                   </p>
                   <div className="etn-activity-empty-actions">
                     <button
@@ -636,7 +699,7 @@ export default function UserDashboard() {
                       className="usr-btn-soft"
                       onClick={() => handleSelectTab("blackbox")}
                     >
-                      Explore BlackBox
+                      Explore BlackRoom
                     </button>
                   </div>
                 </div>

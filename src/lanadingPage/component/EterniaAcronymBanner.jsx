@@ -89,6 +89,7 @@ const ACRONYM_ITEMS = [
 
 export default function EterniaAcronymBanner({
   variant = "light", // "light" (#ffffff) | "lavender" (soft #a98bcb tint) | "transparent"
+  tagline = "Where every emotion is heard, held, and honored.",
 }) {
   const sectionRef = useRef(null);
   const [inView, setInView] = useState(false);
@@ -177,9 +178,11 @@ export default function EterniaAcronymBanner({
           width: 100%;
           padding: 3rem 1rem;
           display: flex;
+          flex-direction: column;
           align-items: center;
           justify-content: center;
           overflow: hidden;
+          margin-bottom: clamp(2.5rem, 5vw, 4rem);
         }
 
         .etn-ambient-glow {
@@ -249,6 +252,14 @@ export default function EterniaAcronymBanner({
           transition: fill 0.22s ease, filter 0.22s ease;
         }
 
+        /* Cursive font style for each acronym item's id/label */
+        .etn-id-cursive {
+          font-family: "Brush Script MT", "Segoe Script", "Lucida Handwriting", cursive;
+          font-style: italic;
+          font-weight: 600;
+          letter-spacing: 0.01em;
+        }
+
         .etn-label-group.is-active .etn-pill-label {
           fill: #8462ad;
           filter: drop-shadow(0 2px 10px rgba(169, 139, 203, 0.45));
@@ -292,14 +303,37 @@ export default function EterniaAcronymBanner({
           filter: drop-shadow(0 0 8px rgba(244, 196, 48, 0.75));
         }
 
+        .etn-tagline {
+          position: relative;
+          z-index: 1;
+          margin: 0.75rem 0 0;
+          font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+          font-size: clamp(0.98rem, 1.6vw, 1.2rem);
+          font-weight: 800;
+          letter-spacing: 0.02em;
+          color: #4b3866;
+          text-align: center;
+          opacity: 1;
+          transform: translateY(8px);
+          transition: opacity 0.65s ease 0.9s, transform 0.65s ease 0.9s;
+        }
+
+        .etn-acronym-section.is-visible .etn-tagline {
+          opacity: 1;
+          transform: translateY(0);
+        }
+
         @media (prefers-reduced-motion: reduce) {
           .etn-ambient-glow,
           .etn-letter,
           .etn-label-group,
           .etn-arrow-curve,
-          .etn-arrow-head {
+          .etn-arrow-head,
+          .etn-tagline {
             animation: none !important;
+            transition: none !important;
             opacity: 1 !important;
+            transform: none !important;
             stroke-dashoffset: 0 !important;
           }
         }
@@ -327,6 +361,7 @@ export default function EterniaAcronymBanner({
           return (
             <g
               key={item.id}
+              data-id={item.id}
               onMouseEnter={() => setActiveId(item.id)}
               onMouseLeave={() => setActiveId(null)}
             >
@@ -359,10 +394,11 @@ export default function EterniaAcronymBanner({
                 }}
               >
                 <text
+                  id={item.id}
                   x={item.labelX}
                   y={item.labelY}
                   textAnchor="middle"
-                  className="etn-pill-label"
+                  className="etn-pill-label etn-id-cursive"
                 >
                   {item.label}
                 </text>
@@ -371,6 +407,12 @@ export default function EterniaAcronymBanner({
           );
         })}
       </svg>
+
+      {tagline && (
+        <p className={`etn-tagline ${inView ? "is-visible" : ""}`}>
+          {tagline}
+        </p>
+      )}
     </section>
   );
 }

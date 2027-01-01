@@ -1,24 +1,28 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
+import MentorNavigation from "../components/MentorNavigation";
+import CallWindow from "../components/CallWindow";
+import CallEndedNotice from "../components/CallEndedNotice";
+import SessionRecordingConsent from "../components/SessionRecordingConsent";
 import { api } from "../api";
 import { createWebRTCSession } from "../utils/webrtcRoom";
 import { raiseComplaint } from "../utils/raiseComplaint";
 import "../style/UserDashboard.css";
 
 export default function MentorDashboard() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const [sessions, setSessions] = useState([]);
+  const [bundleOffers, setBundleOffers] = useState([]);
+  const [bundleOfferTimes, setBundleOfferTimes] = useState({});
+  const [acceptingBundleId, setAcceptingBundleId] = useState("");
+  const [clockNow, setClockNow] = useState(0);
   const [slots, setSlots] = useState([]);
-  const [clinicSlots, setClinicSlots] = useState([]);
-  const [clinicSettings, setClinicSettings] = useState({ is_enabled: true, start_time: "11:00", end_time: "14:00", slot_duration_minutes: 30 });
-  const [newClinicSlotTime, setNewClinicSlotTime] = useState("");
-  const [addingClinicSlot, setAddingClinicSlot] = useState(false);
   const [newSlotTime, setNewSlotTime] = useState("");
   const [addingSlot, setAddingSlot] = useState(false);
 
-  const [specialty, setSpecialty] = useState("");
-  const [bio, setBio] = useState("");
   const [activeRoom, setActiveRoom] = useState(null);
+  const [peerLeftName, setPeerLeftName] = useState("");
+  const [callWindowOpen, setCallWindowOpen] = useState(false);
   const [sessionNotes, setSessionNotes] = useState("");
   const [muted, setMuted] = useState(false);
   const [cameraOff, setCameraOff] = useState(false);
@@ -31,43 +35,71 @@ export default function MentorDashboard() {
   const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
   const sessionRef = useRef(null);
+  const callWindowRef = useRef(null);
+  const seenBundleOfferIdsRef = useRef(new Set());
 
   const notify = (msg) => {
     setToast(msg);
     setTimeout(() => setToast(""), 3500);
   };
 
-  async function loadData() {
+  async function loadData(silent = false) {
     try {
-      const res = await api("/mentor/dashboard");
+      const [res, offersResponse] = await Promise.all([
+        api("/mentor/dashboard"),
+        api("/mentor/session-bundles/offers"),
+      ]);
+      const nextOffers = offersResponse.offers || [];
+      if (silent) {
+        const newOffers = nextOffers.filter((offer) => !seenBundleOfferIdsRef.current.has(offer.id));
+        if (newOffers.length) {
+          notify(newOffers.length === 1
+            ? "New Expert bundle request. Choose a time to accept it."
+            : `${newOffers.length} new Expert bundle requests are waiting.`);
+        }
+      }
+      nextOffers.forEach((offer) => seenBundleOfferIdsRef.current.add(offer.id));
       setSessions(res.sessions || []);
+      setClockNow(Date.now());
+      setBundleOffers(nextOffers);
       setSlots(res.slots || []);
-      setClinicSlots(res.clinicSlots || []);
-      setClinicSettings(res.clinicSettings || clinicSettings);
-      setSpecialty(res.profile?.specialty || "");
-      setBio(res.profile?.bio || "");
     } catch (err) {
-      notify(err.message);
+      if (!silent) notify(err.message);
     }
+  }
+
+  function endCall() {
+    callWindowRef.current?.close();
+    sessionRef.current?.cleanup();
+    sessionRef.current = null;
+    setLocalStream(null);
+    setRemoteStream(null);
+    setActiveRoom(null);
+    setFlagAlert(null);
+    setPeerLeftName("");
   }
 
   useEffect(() => {
     loadData();
-    return () => endCall();
+    const refreshTimer = setInterval(() => loadData(true), 15000);
+    return () => {
+      clearInterval(refreshTimer);
+      endCall();
+    };
   }, []);
 
   useEffect(() => {
     if (localVideoRef.current && localStream) {
       localVideoRef.current.srcObject = localStream;
     }
-  }, [localStream, activeRoom]);
+  }, [localStream, activeRoom, callWindowOpen]);
 
   useEffect(() => {
     if (remoteVideoRef.current && remoteStream) {
       remoteVideoRef.current.srcObject = remoteStream;
       remoteVideoRef.current.play().catch(() => {});
     }
-  }, [remoteStream, activeRoom]);
+  }, [remoteStream, activeRoom, callWindowOpen]);
 
   async function handleAddSlot(e) {
     e.preventDefault();
@@ -104,30 +136,6 @@ export default function MentorDashboard() {
     }
   }
 
-  async function handleAddClinicSlot(event) {
-    event.preventDefault();
-    if (!newClinicSlotTime) return notify("Choose a Thursday participant slot time.");
-    setAddingClinicSlot(true);
-    try {
-      const result = await api("/mentor/clinic-slots", {
-        method: "POST",
-        body: JSON.stringify({ slotStart: new Date(newClinicSlotTime).toISOString() }),
-      });
-      notify(result.message || "Clinic participant slot published.");
-      setNewClinicSlotTime("");
-      await loadData();
-    } catch (error) { notify(error.message); }
-    finally { setAddingClinicSlot(false); }
-  }
-
-  async function handleDeleteClinicSlot(slotId) {
-    try {
-      const result = await api(`/mentor/clinic-slots/${slotId}`, { method: "DELETE" });
-      notify(result.message || "Clinic slot removed.");
-      await loadData();
-    } catch (error) { notify(error.message); }
-  }
-
   async function handleBookingResponse(sessionId, action) {
     try {
       const res = await api(`/mentor/sessions/${sessionId}/respond`, {
@@ -141,10 +149,39 @@ export default function MentorDashboard() {
     }
   }
 
+  async function acceptBundleOffer(offer) {
+    const scheduledAt = bundleOfferTimes[offer.id];
+    if (!scheduledAt || Number.isNaN(new Date(scheduledAt).getTime())) {
+      notify("Choose a date and time for this session.");
+      return;
+    }
+    setAcceptingBundleId(offer.id);
+    try {
+      const result = await api(`/mentor/session-bundles/offers/${offer.id}/accept`, {
+        method: "POST",
+        body: JSON.stringify({ scheduledAt: new Date(scheduledAt).toISOString() }),
+      });
+      notify(result.message || "Session accepted and scheduled.");
+      setBundleOfferTimes((current) => {
+        const next = { ...current };
+        delete next[offer.id];
+        return next;
+      });
+      await loadData(true);
+    } catch (err) {
+      notify(err.message);
+      await loadData(true);
+    } finally {
+      setAcceptingBundleId("");
+    }
+  }
+
   async function joinVideoRoom(session) {
+    callWindowRef.current?.open();
     try {
       sessionRef.current?.cleanup();
       setActiveRoom(session);
+      setPeerLeftName("");
       setSessionNotes(session.notes || "");
       setFlagAlert(null);
       setMuted(false);
@@ -162,20 +199,19 @@ export default function MentorDashboard() {
           notify(`🚩 Flagged language detected (${(flag.matchedWords || []).join(", ")})`);
         },
         onError: notify,
+        onPeerLeft: () => {
+          sessionRef.current?.cleanup();
+          sessionRef.current = null;
+          setLocalStream(null);
+          setRemoteStream(null);
+          setPeerLeftName(session.student?.username || "The student");
+        },
       });
     } catch (err) {
       notify(err.message || "Camera and microphone permissions are required.");
       setActiveRoom(null);
+      callWindowRef.current?.close();
     }
-  }
-
-  function endCall() {
-    sessionRef.current?.cleanup();
-    sessionRef.current = null;
-    setLocalStream(null);
-    setRemoteStream(null);
-    setActiveRoom(null);
-    setFlagAlert(null);
   }
 
   async function handleCompleteSession(sessionId) {
@@ -193,7 +229,11 @@ export default function MentorDashboard() {
   }
 
   async function handleCancelSession(sessionId) {
-    if (!window.confirm("Cancel this session? A refund request will be sent to admin for review.")) return;
+    const session = sessions.find((item) => item.id === sessionId);
+    const isBundleSession = String(session?.notes || "").startsWith("Accepted from session bundle");
+    if (!window.confirm(isBundleSession
+      ? "Return this bundle session to the provider request pool?"
+      : "Cancel this session? A refund request will be sent to admin for review.")) return;
     try {
       const result = await api(`/mentor/sessions/${sessionId}/cancel`, {
         method: "POST",
@@ -210,7 +250,14 @@ export default function MentorDashboard() {
   const upcomingSessions = sessions.filter(
     (s) => s.status !== "COMPLETED" && s.status !== "CANCELLED"
   );
-  const incomingRequests = sessions.filter((s) => s.status === "PENDING_APPROVAL" || (s.session_type === "THURSDAY_CLINIC" && s.status === "PENDING"));
+  const incomingRequests = sessions.filter(
+    (s) =>
+      s.status === "PENDING_APPROVAL" ||
+      (s.session_type === "THURSDAY_CLINIC" && s.status === "PENDING") ||
+      (s.session_type === "APPOINTMENT" &&
+        s.status === "PENDING" &&
+        String(s.notes || "").startsWith("Assigned from session bundle"))
+  );
   const mentorSessions = sessions.filter((s) => s.provider_id === user?.id);
   const scheduledSessions = upcomingSessions.filter((s) => s.status !== "PENDING_APPROVAL");
   const todaySessionCount = mentorSessions.filter((s) =>
@@ -226,59 +273,6 @@ export default function MentorDashboard() {
           color: #160c28;
           padding-bottom: 2.75rem;
         }
-        .mnt-topbar-wrap {
-          max-width: 1220px;
-          margin: 0 auto;
-          padding: 16px 24px 6px;
-        }
-        .mnt-topbar {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 14px;
-          padding: 10px 22px;
-          border-radius: 999px;
-          background: rgba(255, 255, 255, 0.95);
-          backdrop-filter: blur(12px);
-          border: 1px solid #e7ddf7;
-          box-shadow: 0 8px 26px rgba(45, 16, 84, 0.05);
-          flex-wrap: wrap;
-        }
-        .mnt-brand {
-          font-weight: 800;
-          font-size: 1.18rem;
-          color: #24074d;
-          letter-spacing: -0.02em;
-        }
-        .mnt-id-chip {
-          padding: 6px 13px;
-          border-radius: 999px;
-          background: #efe7fb;
-          border: 1px solid #e2d6f5;
-          color: #3b126e;
-          font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-          font-size: 0.78rem;
-          font-weight: 800;
-        }
-        .mnt-avatar-btn {
-          width: 38px !important;
-          min-width: 38px;
-          height: 38px;
-          padding: 0 !important;
-          margin: 0 !important;
-          border-radius: 50%;
-          border: 2px solid #e6dcf6;
-          background: #24074d;
-          color: #ffffff;
-          font-size: 0.8rem;
-          font-weight: 800;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          cursor: pointer;
-          box-shadow: 0 4px 12px rgba(36, 7, 77, 0.18);
-        }
-
         .mnt-container {
           max-width: 1220px;
           margin: 0 auto;
@@ -573,27 +567,16 @@ export default function MentorDashboard() {
         @media (max-width: 560px) { .mnt-stat-grid { grid-template-columns: 1fr; } }
       `}</style>
 
-      {/* Top Pill Navbar */}
-      <div className="mnt-topbar-wrap">
-        <header className="mnt-topbar">
-          <div className="mnt-brand">Eternia · Expert Mentor</div>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-            {user?.publicId && <span className="mnt-id-chip">{user.publicId}</span>}
-            <button className="mnt-avatar-btn" onClick={logout} title="Sign out">
-              {user?.username?.slice(0, 2).toUpperCase() || "MN"}
-            </button>
-          </div>
-        </header>
-      </div>
+      <MentorNavigation />
 
       {toast && <div className="usr-toast">{toast}</div>}
 
       <main className="mnt-container">
         <div>
           <div className="mnt-kicker">COUNSELOR WORKSPACE</div>
-          <h1 className="mnt-title">Welcome, {user?.username}</h1>
+          <h1 className="mnt-title">Welcome, {user?.fullName || user?.username}</h1>
           <p className="mnt-sub">
-            Publish your available time slots, approve student requests, and conduct 30-minute video sessions.
+            Manage requests, schedule sessions, and provide thoughtful support.
           </p>
         </div>
 
@@ -620,29 +603,47 @@ export default function MentorDashboard() {
         </section>
 
         <section className="mnt-card">
-          <div className="mnt-kicker">EXPERT MANAGED PARTICIPANT SLOTS</div>
-          <h2 style={{ margin: "4px 0 7px", color: "#160c28", fontSize: "1.2rem" }}>Thursday Clinic</h2>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 14 }}>
+            <div><div className="mnt-kicker">BUNDLE REQUESTS</div><h2 style={{ margin: "4px 0 0", color: "#160c28", fontSize: "1.2rem" }}>Expert sessions available</h2></div>
+            <span className="mnt-status-pill pending">{bundleOffers.length} open</span>
+          </div>
           <p style={{ margin: "0 0 14px", color: "#7c6d96", fontSize: ".85rem" }}>
-            {clinicSettings.is_enabled
-              ? `Publish free participant slots on Thursday between ${String(clinicSettings.start_time).slice(0, 5)} and ${String(clinicSettings.end_time).slice(0, 5)} IST. Each slot is ${clinicSettings.slot_duration_minutes} minutes and the first user to book it gets the place.`
-              : "Clinic bookings are paused by admin."}
+            Accept a request and choose a future appointment time. The first eligible mentor to accept each session gets it.
           </p>
-          <form onSubmit={handleAddClinicSlot} style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
-            <input className="usr-input" type="datetime-local" value={newClinicSlotTime} onChange={(event) => setNewClinicSlotTime(event.target.value)} required style={{ flex: "1 1 250px", maxWidth: 360 }} />
-            <button type="submit" className="mnt-btn-accept" disabled={addingClinicSlot || !clinicSettings.is_enabled}>{addingClinicSlot ? "Publishing..." : "Publish participant slot"}</button>
-          </form>
-          {clinicSlots.length === 0 ? (
-            <p style={{ margin: 0, color: "#7c6d96", fontSize: ".84rem" }}>No upcoming clinic participant slots. Publish a Thursday time to open a place for booking.</p>
-          ) : (
-            <div className="mnt-slots-wrap">
-              {clinicSlots.map((slot) => (
-                <div key={slot.id} className={`mnt-slot-chip ${slot.is_booked ? "booked" : "open"}`} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <span>{new Date(slot.slot_start).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}{slot.is_booked ? ` · Reserved by ${slot.student?.username || "participant"}` : " · Open"}</span>
-                  {!slot.is_booked && <button type="button" onClick={() => handleDeleteClinicSlot(slot.id)} aria-label="Remove clinic participant slot" style={{ border: 0, background: "transparent", color: "#a31938", fontWeight: 800, cursor: "pointer" }}>×</button>}
-                </div>
-              ))}
-            </div>
-          )}
+          {bundleOffers.length === 0 ? (
+            <p style={{ margin: 0, color: "#7c6d96", fontSize: ".85rem" }}>No Expert bundle requests are waiting.</p>
+          ) : bundleOffers.map((offer) => (
+            <form
+              key={offer.id}
+              onSubmit={(event) => {
+                event.preventDefault();
+                acceptBundleOffer(offer);
+              }}
+              className="mnt-session-row"
+            >
+              <div>
+                <strong style={{ display: "block", color: "#160c28", fontSize: ".9rem" }}>
+                  {offer.user?.username || offer.user?.public_id || "Student"}
+                </strong>
+                <small style={{ color: "#7c6d96" }}>
+                  Bundle request · {new Date(offer.created_at).toLocaleDateString()}
+                </small>
+              </div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                <input
+                  className="mnt-input"
+                  type="datetime-local"
+                  value={bundleOfferTimes[offer.id] || ""}
+                  onChange={(event) => setBundleOfferTimes((current) => ({ ...current, [offer.id]: event.target.value }))}
+                  required
+                  aria-label="Choose the Expert session time"
+                />
+                <button type="submit" className="mnt-btn-accept" disabled={acceptingBundleId !== ""}>
+                  {acceptingBundleId === offer.id ? "Accepting…" : "Accept & schedule"}
+                </button>
+              </div>
+            </form>
+          ))}
         </section>
 
         <section className="mnt-stat-grid" aria-label="Mentor session overview">
@@ -652,8 +653,22 @@ export default function MentorDashboard() {
         </section>
 
         {/* Active Video Consultation Room */}
+        {activeRoom && !callWindowOpen && (
+          <button type="button" className="mnt-btn-soft" onClick={() => callWindowRef.current?.open()}>
+            Open call in a separate window
+          </button>
+        )}
+        <CallWindow
+          ref={callWindowRef}
+          title="Eternia mentor call"
+          onOpenChange={setCallWindowOpen}
+          onBlocked={() => notify("Allow pop-ups to open the call in a separate window. The call will continue here.")}
+        >
         {activeRoom && (
           <div className="mnt-card mnt-call-box">
+            {peerLeftName && (
+              <CallEndedNotice participantName={peerLeftName} onClose={endCall} />
+            )}
             {flagAlert && (
               <div
                 className={`mnt-flag-banner ${
@@ -706,6 +721,15 @@ export default function MentorDashboard() {
                 ● Encrypted Room
               </span>
             </div>
+
+            <SessionRecordingConsent
+              sessionId={activeRoom.id}
+              active={Boolean(activeRoom)}
+              isSessionMember={false}
+              localStream={localStream}
+              remoteStream={remoteStream}
+              notify={notify}
+            />
 
             <div className="mnt-video-grid">
               <div className="mnt-video-tile">
@@ -772,6 +796,7 @@ export default function MentorDashboard() {
             </div>
           </div>
         )}
+        </CallWindow>
 
         <section className="mnt-card">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 14 }}>
@@ -820,6 +845,7 @@ export default function MentorDashboard() {
             {scheduledSessions.map((s) => {
               const studentName = s.student?.username || "Student";
               const isPending = s.status === "PENDING_APPROVAL";
+              const canJoin = !s.scheduled_at || new Date(s.scheduled_at).getTime() <= clockNow;
 
               return (
                 <div key={s.id} className="mnt-session-row">
@@ -867,9 +893,10 @@ export default function MentorDashboard() {
                         <button
                           type="button"
                           className="mnt-btn-primary"
+                          disabled={!canJoin}
                           onClick={() => joinVideoRoom(s)}
                         >
-                          Join Video
+                          {canJoin ? "Join Video" : "Join at scheduled time"}
                         </button>
                         <button
                           type="button"
@@ -883,7 +910,7 @@ export default function MentorDashboard() {
                           className="mnt-btn-danger"
                           onClick={() => handleCancelSession(s.id)}
                         >
-                          Cancel &amp; refund
+                          {String(s.notes || "").startsWith("Accepted from session bundle") ? "Return to request pool" : "Cancel &amp; refund"}
                         </button>
                       </>
                     )}
@@ -893,7 +920,7 @@ export default function MentorDashboard() {
             })}
           </div>
 
-          {/* Right Column: Publish Availability Slots + Counselor Profile */}
+          {/* Right Column: Publish Availability Slots */}
           <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
             <div className="mnt-card">
               <h3 style={{ margin: "0 0 4px", fontSize: "1.05rem", fontWeight: 800, color: "#160c28" }}>
@@ -970,54 +997,6 @@ export default function MentorDashboard() {
               </div>
             </div>
 
-            <form
-              className="mnt-card"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                try {
-                  await api("/mentor/profile", {
-                    method: "PATCH",
-                    body: JSON.stringify({ specialty, bio }),
-                  });
-                  notify("Counselor profile updated!");
-                  loadData();
-                } catch (err) {
-                  notify(err.message);
-                }
-              }}
-            >
-              <h3 style={{ margin: "0 0 4px", fontSize: "1.05rem", fontWeight: 800, color: "#160c28" }}>
-                Counselor Directory Profile
-              </h3>
-              <p style={{ margin: "0 0 14px", fontSize: "0.78rem", color: "#7c6d96" }}>
-                Update how students see your clinical focus and counseling approach.
-              </p>
-
-              <label style={{ display: "block", fontSize: "0.72rem", fontWeight: 700, color: "#6b5e82", marginBottom: "5px" }}>
-                Specialty
-              </label>
-              <input
-                className="mnt-input"
-                placeholder="Specialty (e.g., Clinical Psychologist, Exam Stress)"
-                value={specialty}
-                onChange={(e) => setSpecialty(e.target.value)}
-              />
-
-              <label style={{ display: "block", fontSize: "0.72rem", fontWeight: 700, color: "#6b5e82", marginBottom: "5px" }}>
-                Bio &amp; Approach
-              </label>
-              <textarea
-                className="mnt-input"
-                rows={3}
-                placeholder="Short bio & counseling approach..."
-                value={bio}
-                onChange={(e) => setBio(e.target.value)}
-              />
-
-              <button className="mnt-btn-primary" type="submit" style={{ width: "100%" }}>
-                Save Profile
-              </button>
-            </form>
           </div>
         </div>
       </main>

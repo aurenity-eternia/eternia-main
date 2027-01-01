@@ -1,18 +1,23 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { QRCodeCanvas } from "qrcode.react";
 import { useAuth } from "../context/AuthContext";
+import ProfileMenu from "../components/ProfileMenu";
+import usePersistedDashboardTab from "../hooks/usePersistedDashboardTab";
 import { api } from "../api";
 import "../style/UserDashboard.css";
+import eterniaLogo from "../assets/logo.png";
 
 const TABS = [
   { id: "overview", label: "Overview & QR" },
   { id: "students", label: "Institute Students" },
   { id: "escalations", label: "Support Alerts" },
+  { id: "recovery", label: "Account Recovery" },
 ];
+const SPOC_TAB_IDS = new Set(TABS.map((tab) => tab.id));
 
 export default function SpocDashboard() {
-  const { user, logout } = useAuth();
-  const [activeTab, setActiveTab] = useState("overview");
+  const { user } = useAuth();
+  const [activeTab, setActiveTab] = usePersistedDashboardTab("spoc", user?.id, SPOC_TAB_IDS);
   const [dash, setDash] = useState({
     spoc: null,
     institute: null,
@@ -20,6 +25,10 @@ export default function SpocDashboard() {
     escalations: [],
     stats: {},
   });
+  const [recoveryCodes, setRecoveryCodes] = useState([]);
+  const [selectedStudentId, setSelectedStudentId] = useState("");
+  const [issuedCodeBanner, setIssuedCodeBanner] = useState(null);
+  const [generatingCode, setGeneratingCode] = useState(false);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState("");
@@ -29,6 +38,15 @@ export default function SpocDashboard() {
     if (!msg) return;
     setToast(msg);
     setTimeout(() => setToast(""), 3800);
+  }
+
+  async function loadRecoveryCodes() {
+    try {
+      const res = await api("/spoc/recovery-codes");
+      setRecoveryCodes(Array.isArray(res.codes) ? res.codes : []);
+    } catch (err) {
+      notify(err.message || "Failed to load recovery codes.");
+    }
   }
 
   async function loadSpocDashboard() {
@@ -51,6 +69,10 @@ export default function SpocDashboard() {
   useEffect(() => {
     loadSpocDashboard();
   }, []);
+
+  useEffect(() => {
+    if (!loading) loadRecoveryCodes();
+  }, [loading]);
 
   const spocCode = dash.spoc?.spoc_code || "NOT-ASSIGNED";
   const instituteName =
@@ -79,11 +101,54 @@ export default function SpocDashboard() {
     notify("QR code downloaded!");
   }
 
+  async function handleGenerateRecoveryCode(e) {
+    e.preventDefault();
+    if (!selectedStudentId) {
+      notify("Select a student first.");
+      return;
+    }
+    setGeneratingCode(true);
+    try {
+      const res = await api("/spoc/recovery-codes", {
+        method: "POST",
+        body: JSON.stringify({ studentId: selectedStudentId, expiresInHours: 24 }),
+      });
+      setIssuedCodeBanner({
+        code: res.recoveryCode,
+        ...res.record,
+      });
+      notify("10-digit recovery code generated. Share it once with the student.");
+      await loadRecoveryCodes();
+    } catch (err) {
+      notify(err.message || "Could not generate recovery code.");
+    } finally {
+      setGeneratingCode(false);
+    }
+  }
+
+  async function handleRevokeRecoveryCode(codeId) {
+    try {
+      await api(`/spoc/recovery-codes/${codeId}/revoke`, { method: "POST" });
+      notify("Recovery code revoked.");
+      await loadRecoveryCodes();
+    } catch (err) {
+      notify(err.message || "Could not revoke code.");
+    }
+  }
+
   const filteredStudents = (dash.students || []).filter(
     (s) =>
       (s.username || "").toLowerCase().includes(search.toLowerCase()) ||
       (s.public_id || "").toLowerCase().includes(search.toLowerCase())
   );
+  const recoveryEligibleStudents = (dash.students || []).filter((student) => {
+    const instituteId = dash.institute?.id || dash.spoc?.institute_id;
+    return (
+      Boolean(instituteId) &&
+      student.institute_id === instituteId &&
+      (!student.spoc_id || student.spoc_id === dash.spoc?.id)
+    );
+  });
 
   return (
     <div className="spoc-shell">
@@ -114,12 +179,17 @@ export default function SpocDashboard() {
           flex-wrap: wrap;
         }
         .spoc-brand {
-          font-weight: 800;
-          font-size: 1.2rem;
-          color: #24074d;
-          white-space: nowrap;
+          display: flex;
+          align-items: center;
           cursor: pointer;
-          letter-spacing: -0.02em;
+          flex-shrink: 0;
+        }
+        .spoc-brand img {
+          display: block;
+          width: auto;
+          height: 38px;
+          max-width: 140px;
+          object-fit: contain;
         }
         .spoc-nav {
           display: flex;
@@ -222,7 +292,6 @@ export default function SpocDashboard() {
           color: #6b5e82;
         }
 
-        /* 4 Pastel Lavender KPI Cards */
         .spoc-grid-4 {
           display: grid;
           grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -261,7 +330,6 @@ export default function SpocDashboard() {
           color: #6b5e82;
         }
 
-        /* 2-Column Grid & Cards */
         .spoc-grid-2 {
           display: grid;
           grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -407,11 +475,10 @@ export default function SpocDashboard() {
         }
       `}</style>
 
-      {/* Top Pill Navigation Bar */}
       <div className="spoc-topbar-wrap">
         <header className="spoc-topbar">
           <div className="spoc-brand" onClick={() => setActiveTab("overview")}>
-            Eternia · SPOC
+            <img src={eterniaLogo} alt="Eternia" />
           </div>
 
           <nav className="spoc-nav">
@@ -440,14 +507,7 @@ export default function SpocDashboard() {
               {spocCode}
             </button>
 
-            <button
-              type="button"
-              onClick={logout}
-              title="Sign Out"
-              className="spoc-avatar-btn"
-            >
-              {user?.username?.slice(0, 2).toUpperCase() || "SP"}
-            </button>
+            <ProfileMenu />
           </div>
         </header>
       </div>
@@ -473,7 +533,6 @@ export default function SpocDashboard() {
                   </p>
                 </div>
 
-                {/* KPI Cards */}
                 <div className="spoc-grid-4">
                   <div className="spoc-kpi k1">
                     <span>SPOC INSTITUTE CODE</span>
@@ -497,7 +556,6 @@ export default function SpocDashboard() {
                   </div>
                 </div>
 
-                {/* QR Code + Student Onboarding Flow */}
                 <div className="spoc-grid-2">
                   <div
                     className="spoc-card"
@@ -555,7 +613,6 @@ export default function SpocDashboard() {
                     </div>
                   </div>
 
-                  {/* Recently Joined Students */}
                   <div className="spoc-card">
                     <h3 style={{ margin: "0 0 14px", fontSize: "1.05rem", fontWeight: 800 }}>
                       Recently Joined Students
@@ -664,6 +721,103 @@ export default function SpocDashboard() {
                           {item.evidence_data && <img src={item.evidence_data} alt="Complaint evidence" style={{ display: "block", maxWidth: "100%", maxHeight: 220, objectFit: "contain", marginTop: 8, borderRadius: 10 }} />}
                         </div>
                         <span className="spoc-badge alert">{item.status}</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+
+            {activeTab === "recovery" && (
+              <div className="spoc-section">
+                <div>
+                  <div className="spoc-kicker">
+                    {instituteName} · {spocCode}
+                  </div>
+                  <h1 className="spoc-title">Account Recovery Codes</h1>
+                  <p className="spoc-sub">
+                    Generate a single-use 10-digit code bound to your university and SPOC ID when a student forgets their recovery answers.
+                  </p>
+                </div>
+
+                <form
+                  className="spoc-card"
+                  onSubmit={handleGenerateRecoveryCode}
+                  style={{ display: "flex", gap: "12px", flexWrap: "wrap", alignItems: "center" }}
+                >
+                  <select
+                    className="spoc-input"
+                    style={{ maxWidth: "360px", borderRadius: "14px" }}
+                    value={selectedStudentId}
+                    onChange={(e) => setSelectedStudentId(e.target.value)}
+                  >
+                    <option value="">Select allocated student...</option>
+                    {recoveryEligibleStudents.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.username} ({st.public_id || st.id.slice(0, 8)})
+                      </option>
+                    ))}
+                  </select>
+                  <button type="submit" className="spoc-btn-primary" disabled={generatingCode}>
+                    {generatingCode ? "Generating..." : "Generate 10-Digit Code"}
+                  </button>
+                </form>
+
+                {issuedCodeBanner && (
+                  <div className="spoc-card" style={{ borderColor: "#6d28d9", background: "#faf5ff" }}>
+                    <div className="spoc-kicker">ONE-TIME RECOVERY CODE (SHOWN ONCE)</div>
+                    <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap", marginTop: "6px" }}>
+                      <strong style={{ fontSize: "1.6rem", letterSpacing: "0.14em", fontFamily: "monospace", color: "#24074d" }}>
+                        {issuedCodeBanner.code}
+                      </strong>
+                      <button
+                        type="button"
+                        className="spoc-btn-soft"
+                        onClick={() => {
+                          navigator.clipboard.writeText(issuedCodeBanner.code);
+                          notify("10-digit code copied!");
+                        }}
+                      >
+                        Copy Code
+                      </button>
+                    </div>
+                    <small style={{ display: "block", marginTop: "8px", color: "#5b4d73" }}>
+                      Student: <b>{issuedCodeBanner.student_username}</b> · University Code: <b>{issuedCodeBanner.institute_code}</b> · SPOC: <b>{issuedCodeBanner.spoc_code}</b> · Expires: {new Date(issuedCodeBanner.expires_at).toLocaleString()}
+                    </small>
+                  </div>
+                )}
+
+                <div className="spoc-card">
+                  <h3 style={{ margin: "0 0 12px", fontSize: "1.05rem", fontWeight: 800 }}>Issued Recovery Codes</h3>
+                  {recoveryCodes.length === 0 ? (
+                    <p className="spoc-sub">No 10-digit recovery codes generated yet.</p>
+                  ) : (
+                    recoveryCodes.map((rc) => (
+                      <div key={rc.id} className="spoc-list-row">
+                        <div>
+                          <strong style={{ fontSize: "0.9rem" }}>
+                            {rc.student?.username || "Student"}{" "}
+                            <span style={{ fontFamily: "monospace", color: "#4c1d95" }}>{rc.masked_code}</span>
+                          </strong>
+                          <small style={{ display: "block", color: "#6b5e82", fontSize: "0.74rem" }}>
+                            {rc.institute?.code || spocCode} · Created {new Date(rc.created_at).toLocaleString()} · Expires {new Date(rc.expires_at).toLocaleString()}
+                          </small>
+                        </div>
+                        <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                          <span className={`spoc-badge ${rc.status === "ACTIVE" ? "active" : "alert"}`}>
+                            {rc.status}
+                          </span>
+                          {rc.status === "ACTIVE" && (
+                            <button
+                              type="button"
+                              className="spoc-btn-soft"
+                              style={{ padding: "6px 12px", fontSize: "0.76rem" }}
+                              onClick={() => handleRevokeRecoveryCode(rc.id)}
+                            >
+                              Revoke
+                            </button>
+                          )}
+                        </div>
                       </div>
                     ))
                   )}

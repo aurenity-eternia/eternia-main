@@ -1,4 +1,4 @@
-import React, {
+import {
   createContext,
   useContext,
   useEffect,
@@ -15,7 +15,14 @@ function normalizeUser(raw) {
     id: raw.id,
     publicId: raw.publicId || raw.public_id,
     username: raw.username,
+    fullName: raw.fullName || raw.full_name || raw.username,
     role: raw.role,
+    registrationType: raw.registrationType || raw.registration_type,
+    specialty: raw.specialty || "",
+    bio: raw.bio || "",
+    experienceYears: raw.experienceYears ?? raw.experience_years ?? 0,
+    skills: Array.isArray(raw.skills) ? raw.skills : [],
+    profilePhotoUrl: raw.profilePhotoUrl || raw.profile_photo_url || "",
     mustChangePassword:
       raw.mustChangePassword ?? raw.must_change_password ?? false
   };
@@ -65,6 +72,10 @@ export function AuthProvider({ children }) {
     setUser((prev) => (prev ? { ...prev, mustChangePassword: false } : prev));
   }
 
+  function updateUserProfile(profile) {
+    setUser((prev) => (prev ? { ...prev, ...normalizeUser({ ...prev, ...profile }) } : prev));
+  }
+
   function logout() {
     localStorage.removeItem("access_token");
     localStorage.removeItem("refresh_token");
@@ -72,7 +83,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, markPasswordChanged }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, markPasswordChanged, updateUserProfile }}>
       {children}
     </AuthContext.Provider>
   );

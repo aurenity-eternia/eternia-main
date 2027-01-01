@@ -1,38 +1,65 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { io } from "socket.io-client";
 import { useAuth } from "../context/AuthContext";
+import ProfileMenu from "../components/ProfileMenu";
 import { api, SOCKET_BASE_URL } from "../api";
 import { raiseComplaint } from "../utils/raiseComplaint";
 import "../style/UserDashboard.css";
+import eterniaLogo from "../assets/logo.png";
 
 export default function PeerDashboard() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const [sessions, setSessions] = useState([]);
+  const [bundleOffers, setBundleOffers] = useState([]);
+  const [bundleOfferTimes, setBundleOfferTimes] = useState({});
+  const [acceptingBundleId, setAcceptingBundleId] = useState("");
   const [selectedSession, setSelectedSession] = useState(null);
   const [messages, setMessages] = useState([]);
   const [reply, setReply] = useState("");
   const [flagAlert, setFlagAlert] = useState(null);
   const [toast, setToast] = useState("");
-  const [clockNow, setClockNow] = useState(Date.now());
+  const [clockNow, setClockNow] = useState(0);
   const socketRef = useRef(null);
   const messagesEndRef = useRef(null);
+  const seenBundleOfferIdsRef = useRef(new Set());
 
   const notify = (msg) => {
     setToast(msg);
     setTimeout(() => setToast(""), 3500);
   };
 
-  async function loadSessions() {
+  async function loadSessions(silent = false) {
     try {
-      const res = await api("/peer/dashboard");
-      setSessions(res.sessions || []);
+      const [res, offersResponse] = await Promise.all([
+        api("/peer/dashboard"),
+        api("/peer/session-bundles/offers"),
+      ]);
+      const nextSessions = res.sessions || [];
+      const nextOffers = offersResponse.offers || [];
+      if (silent) {
+        const newOffers = nextOffers.filter((offer) => !seenBundleOfferIdsRef.current.has(offer.id));
+        if (newOffers.length) {
+          notify(newOffers.length === 1
+            ? "New Peer bundle request. Choose a time to accept it."
+            : `${newOffers.length} new Peer bundle requests are waiting.`);
+        }
+      }
+      nextOffers.forEach((offer) => seenBundleOfferIdsRef.current.add(offer.id));
+      setSessions(nextSessions);
+      setBundleOffers(nextOffers);
+      return nextSessions;
     } catch (err) {
-      notify(err.message);
+      if (!silent) notify(err.message);
+      return [];
     }
   }
 
   async function cancelPeerSession(sessionId) {
-    if (!window.confirm("Cancel this peer session? A refund request will go to admin for review.")) return;
+    const session = sessions.find((item) => item.id === sessionId);
+    const isBundleSession = String(session?.notes || "").startsWith("Accepted from session bundle");
+    if (!window.confirm(isBundleSession
+      ? "Return this bundle session to the provider request pool?"
+      : "Cancel this peer session? A refund request will go to admin for review.")) return;
     try {
       const result = await api(`/peer/sessions/${sessionId}/cancel`, {
         method: "POST",
@@ -41,7 +68,9 @@ export default function PeerDashboard() {
       setSelectedSession(null);
       setFlagAlert(null);
       await loadSessions();
-      notify(result.message || "Session cancelled. Refund pending admin review.");
+      notify(result.message || (isBundleSession
+        ? "Bundle session returned to the provider request pool."
+        : "Session cancelled. Refund pending admin review."));
     } catch (err) {
       notify(err.message);
     }
@@ -49,7 +78,7 @@ export default function PeerDashboard() {
 
   useEffect(() => {
     loadSessions();
-    const refreshTimer = setInterval(loadSessions, 30000);
+    const refreshTimer = setInterval(() => loadSessions(true), 30000);
     const s = io(SOCKET_BASE_URL);
     socketRef.current = s;
 
@@ -75,6 +104,12 @@ export default function PeerDashboard() {
   }, []);
 
   const upcomingRequests = sessions.filter((item) => item.status === "PENDING" && !item.provider_id);
+  const scheduledBundleSessions = sessions.filter(
+    (item) =>
+      item.status === "PENDING" &&
+      item.provider_id === user?.id &&
+      String(item.notes || "").startsWith("Accepted from session bundle")
+  );
   const activeSessions = sessions.filter((item) => item.provider_id === user?.id && ["ACTIVE", "IN_PROGRESS"].includes(String(item.status || "").toUpperCase()));
   const selectedSecondsLeft = selectedSession?.paid_until
     ? Math.max(0, Math.ceil((new Date(selectedSession.paid_until).getTime() - clockNow) / 1000))
@@ -113,6 +148,46 @@ export default function PeerDashboard() {
       await openChat(result.session);
       notify("Request accepted. Your timed chat is ready.");
     } catch (err) { notify(err.message); }
+  }
+
+  async function acceptBundleOffer(offer) {
+    const scheduledAt = bundleOfferTimes[offer.id];
+    if (!scheduledAt || Number.isNaN(new Date(scheduledAt).getTime())) {
+      notify("Choose a date and time for this session.");
+      return;
+    }
+    setAcceptingBundleId(offer.id);
+    try {
+      const result = await api(`/peer/session-bundles/offers/${offer.id}/accept`, {
+        method: "POST",
+        body: JSON.stringify({ scheduledAt: new Date(scheduledAt).toISOString() }),
+      });
+      notify(result.message || "Session accepted and scheduled.");
+      setBundleOfferTimes((current) => {
+        const next = { ...current };
+        delete next[offer.id];
+        return next;
+      });
+      await loadSessions();
+    } catch (err) {
+      notify(err.message);
+      await loadSessions();
+    } finally {
+      setAcceptingBundleId("");
+    }
+  }
+
+  async function startBundleSession(session) {
+    try {
+      await api(`/peer/sessions/${session.id}/start`, { method: "PATCH" });
+      const refreshedSessions = await loadSessions();
+      const activeSession = refreshedSessions.find((item) => item.id === session.id) || session;
+      await openChat(activeSession);
+      notify("Scheduled bundle chat started.");
+    } catch (err) {
+      notify(err.message);
+      await loadSessions();
+    }
   }
 
   async function reportChat() {
@@ -170,10 +245,11 @@ export default function PeerDashboard() {
           flex-wrap: wrap;
         }
         .peer-brand {
-          font-weight: 800;
-          font-size: 1.18rem;
-          color: #24074d;
-          letter-spacing: -0.02em;
+          display: block;
+          width: auto;
+          height: 38px;
+          max-width: 140px;
+          object-fit: contain;
         }
         .peer-id-chip {
           padding: 6px 13px;
@@ -488,12 +564,10 @@ export default function PeerDashboard() {
       {/* Top Pill Navbar */}
       <div className="peer-topbar-wrap">
         <header className="peer-topbar">
-          <div className="peer-brand">Eternia · Peer Supporter</div>
+          <img src={eterniaLogo} alt="Eternia" className="peer-brand" />
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
             {user?.publicId && <span className="peer-id-chip">{user.publicId}</span>}
-            <button className="peer-avatar-btn" onClick={logout} title="Sign out">
-              {user?.username?.slice(0, 2).toUpperCase() || "PR"}
-            </button>
+            <ProfileMenu />
           </div>
         </header>
       </div>
@@ -503,7 +577,7 @@ export default function PeerDashboard() {
       <main className="peer-container">
         <div>
           <div className="peer-kicker">PEER LISTENING DESK</div>
-          <h1 className="peer-title">Welcome, {user?.username}</h1>
+          <h1 className="peer-title">Welcome, {user?.fullName || user?.username}</h1>
           <p className="peer-sub">
             Support students in live peer chat rooms and escalate safety concerns.
           </p>
@@ -581,6 +655,53 @@ export default function PeerDashboard() {
                 </div>
               );
             })}
+            </section>
+
+            <section className="peer-queue-section">
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
+                <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 800, color: "#160c28" }}>Peer bundle requests</h3>
+                <span style={{ padding: "3px 10px", borderRadius: "999px", background: "#efe7fb", color: "#4c1d95", fontSize: ".72rem", fontWeight: 700 }}>{bundleOffers.length} open</span>
+              </div>
+              <p style={{ margin: "0 0 12px", color: "#7c6d96", fontSize: ".8rem" }}>The first eligible peer to accept claims the request. Choose a future time for the chat.</p>
+              {bundleOffers.length === 0 ? (
+                <p style={{ color: "#7c6d96", fontSize: ".85rem" }}>No Peer bundle requests are waiting.</p>
+              ) : bundleOffers.map((offer) => (
+                <form key={offer.id} className="peer-session-row" onSubmit={(event) => { event.preventDefault(); acceptBundleOffer(offer); }}>
+                  <div>
+                    <strong style={{ display: "block", fontSize: ".88rem", color: "#160c28" }}>{offer.user?.username || offer.user?.public_id || "Student"}</strong>
+                    <small style={{ color: "#7c6d96", fontSize: ".74rem" }}>Bundle request · {new Date(offer.created_at).toLocaleDateString()}</small>
+                  </div>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                    <input className="peer-input" type="datetime-local" value={bundleOfferTimes[offer.id] || ""} onChange={(event) => setBundleOfferTimes((current) => ({ ...current, [offer.id]: event.target.value }))} required aria-label="Choose the Peer session time" />
+                    <button className="peer-btn-primary" type="submit" disabled={acceptingBundleId !== ""}>{acceptingBundleId === offer.id ? "Accepting…" : "Accept & schedule"}</button>
+                  </div>
+                </form>
+              ))}
+            </section>
+
+            <section className="peer-queue-section">
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
+                <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 800, color: "#160c28" }}>Scheduled bundle chats</h3>
+                <span style={{ padding: "3px 10px", borderRadius: "999px", background: "#fef3c7", color: "#92400e", fontSize: ".72rem", fontWeight: 700 }}>{scheduledBundleSessions.length} scheduled</span>
+              </div>
+              {scheduledBundleSessions.length === 0 ? (
+                <p style={{ color: "#7c6d96", fontSize: ".85rem" }}>Accepted bundle chats will appear here.</p>
+              ) : scheduledBundleSessions.map((session) => {
+                const canStart = new Date(session.scheduled_at).getTime() <= clockNow;
+                const studentName = session.student?.username || session.student?.public_id || "Student";
+                return (
+                  <div key={session.id} className="peer-session-row">
+                    <div>
+                      <strong style={{ display: "block", fontSize: ".88rem", color: "#160c28" }}>{studentName}</strong>
+                      <small style={{ color: "#7c6d96", fontSize: ".74rem" }}>{new Date(session.scheduled_at).toLocaleString()}</small>
+                    </div>
+                    <button className="peer-btn-primary" type="button" disabled={!canStart} onClick={() => startBundleSession(session)}>
+                      {canStart ? "Start scheduled chat" : "Starts at scheduled time"}
+                    </button>
+                    <button className="peer-btn-danger" type="button" onClick={() => cancelPeerSession(session.id)}>Return to request pool</button>
+                  </div>
+                );
+              })}
             </section>
 
             <section className="peer-queue-section">

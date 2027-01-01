@@ -1,5 +1,13 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  KeyRound,
+  Lock,
+  ShieldCheck,
+  User,
+} from "lucide-react";
 import { api } from "../api";
 import "../style/Auth.css";
 
@@ -16,13 +24,53 @@ const RECOVERY_QUESTIONS = [
   { id: 10, text: "What is your dream travel destination?" },
 ];
 
+const SPOC_RECOVERY_SESSION_KEY = "eternia_spoc_recovery_session";
+
+function clearSpocRecoverySession() {
+  try {
+    sessionStorage.removeItem(SPOC_RECOVERY_SESSION_KEY);
+  } catch {
+    return;
+  }
+}
+
+function readSpocRecoverySession() {
+  try {
+    const saved = JSON.parse(
+      sessionStorage.getItem(SPOC_RECOVERY_SESSION_KEY) || "null"
+    );
+    if (
+      saved?.recoveryTicket &&
+      saved?.expiresAt &&
+      new Date(saved.expiresAt).getTime() > Date.now()
+    ) {
+      return saved;
+    }
+    clearSpocRecoverySession();
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export default function ForgotPassword() {
   const navigate = useNavigate();
+  const [recoverySession] = useState(readSpocRecoverySession);
 
-  // Step 1: Enter Username | Step 2: Answer the 3 Selected Questions | Step 3: Set New Password | Step 4: Done
-  const [step, setStep] = useState(1);
-  const [username, setUsername] = useState("");
+  const [step, setStep] = useState(recoverySession ? 3 : 1);
+  const [recoveryMethod, setRecoveryMethod] = useState("QUESTIONS");
+  const [username, setUsername] = useState(recoverySession?.username || "");
   const [selectedQuestions, setSelectedQuestions] = useState([]);
+  const [recoveryCode, setRecoveryCode] = useState("");
+  const [recoveryTicket, setRecoveryTicket] = useState(
+    recoverySession?.recoveryTicket || ""
+  );
+  const [recoveryAllocation, setRecoveryAllocation] = useState(
+    recoverySession?.allocation || null
+  );
+  const [recoveryTicketExpiresAt, setRecoveryTicketExpiresAt] = useState(
+    recoverySession?.expiresAt || ""
+  );
 
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -30,7 +78,11 @@ export default function ForgotPassword() {
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [info, setInfo] = useState("");
+  const [info, setInfo] = useState(
+    recoverySession
+      ? "Recovery code verified. Confirm your SPOC details before setting a new password."
+      : ""
+  );
 
   function updateAnswer(index, value) {
     setSelectedQuestions((prev) =>
@@ -38,7 +90,6 @@ export default function ForgotPassword() {
     );
   }
 
-  // Step 1: Fetch the exact 3 questions the user selected during signup
   async function handleFetchUserQuestions(e) {
     e.preventDefault();
     setError("");
@@ -58,7 +109,9 @@ export default function ForgotPassword() {
 
       const fetched = res?.questions || [];
       if (fetched.length < 3) {
-        return setError("This account does not have 3 security questions configured.");
+        return setError(
+          "This account does not have 3 security questions configured."
+        );
       }
 
       const mapped = fetched.slice(0, 3).map((q) => {
@@ -85,7 +138,6 @@ export default function ForgotPassword() {
     }
   }
 
-  // Step 2: Verify all 3 answers
   async function handleVerifyAnswers(e) {
     e.preventDefault();
     setError("");
@@ -111,7 +163,7 @@ export default function ForgotPassword() {
       });
 
       setStep(3);
-      setInfo("All 3 answers verified! Create your new password below.");
+      setInfo("All 3 answers verified. Create your new password below.");
     } catch (err) {
       setError(
         err.message || "One or more answers are incorrect. All 3 must match."
@@ -121,7 +173,65 @@ export default function ForgotPassword() {
     }
   }
 
-  // Step 3: Change Password
+  async function handleVerifySpocCode(e) {
+    e.preventDefault();
+    setError("");
+    setInfo("");
+
+    const identifier = username.trim().toLowerCase();
+    const code = recoveryCode.trim();
+    if (identifier.length < 3) {
+      return setError("Enter your username or Eternia ID.");
+    }
+    if (!/^\d{10}$/.test(code)) {
+      return setError("Enter the 10-digit recovery code given by your SPOC.");
+    }
+
+    setBusy(true);
+    try {
+      const result = await api("/auth/forgot-password/spoc-code/verify", {
+        method: "POST",
+        body: JSON.stringify({ identifier, code }),
+      });
+      if (!result.recoveryTicket || !result.allocation) {
+        throw new Error(
+          "The SPOC recovery response is incomplete. Ask your SPOC to issue a new code."
+        );
+      }
+
+      const session = {
+        recoveryTicket: result.recoveryTicket,
+        allocation: result.allocation,
+        expiresAt: result.expiresAt,
+        username: identifier,
+      };
+      setRecoveryTicket(session.recoveryTicket);
+      setRecoveryAllocation(session.allocation);
+      setRecoveryTicketExpiresAt(session.expiresAt);
+      setUsername(identifier);
+      setRecoveryCode("");
+      setStep(3);
+      setInfo(
+        "Recovery code verified. Confirm the issuing SPOC and university before setting a new password."
+      );
+
+      try {
+        sessionStorage.setItem(
+          SPOC_RECOVERY_SESSION_KEY,
+          JSON.stringify(session)
+        );
+      } catch {
+        setInfo(
+          "Recovery code verified. Keep this tab open while you set your new password."
+        );
+      }
+    } catch (err) {
+      setError(err.message || "Could not verify the SPOC recovery code.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleResetPassword(e) {
     e.preventDefault();
     setError("");
@@ -141,14 +251,24 @@ export default function ForgotPassword() {
 
     setBusy(true);
     try {
-      await api("/auth/forgot-password/reset", {
-        method: "POST",
-        body: JSON.stringify({
-          username,
-          answers: formattedAnswers,
-          newPassword,
-        }),
-      });
+      if (recoveryTicket) {
+        await api("/auth/forgot-password/spoc-code/reset", {
+          method: "POST",
+          body: JSON.stringify({ recoveryTicket, newPassword }),
+        });
+        clearSpocRecoverySession();
+        setRecoveryTicket("");
+        setRecoveryTicketExpiresAt("");
+      } else {
+        await api("/auth/forgot-password/reset", {
+          method: "POST",
+          body: JSON.stringify({
+            username,
+            answers: formattedAnswers,
+            newPassword,
+          }),
+        });
+      }
 
       setStep(4);
     } catch (err) {
@@ -158,255 +278,387 @@ export default function ForgotPassword() {
     }
   }
 
-  return (
-    <div className="eternia-questions-shell">
-      <style>{`
-        .fp-box {
-          width: 100%;
-          max-width: 480px;
-          background: rgba(255, 255, 255, 0.95);
-          backdrop-filter: blur(14px);
-          border-radius: 24px;
-          border: 1px solid rgba(109, 40, 217, 0.16);
-          padding: 2rem 1.85rem;
-          box-shadow: 0 22px 48px rgba(36, 7, 77, 0.14);
-        }
-        .fp-top-row {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          margin-bottom: 0.75rem;
-        }
-        .fp-step-tag {
-          font-size: 0.72rem;
-          font-weight: 800;
-          letter-spacing: 0.08em;
-          text-transform: uppercase;
-          color: #6d28d9;
-          background: #efe7fb;
-          padding: 4px 10px;
-          border-radius: 999px;
-        }
-        .fp-sub {
-          margin: 0.35rem 0 1.25rem;
-          font-size: 0.88rem;
-          color: #5b4d75;
-          line-height: 1.5;
-        }
-        .fp-q-card {
-          background: #faf7ff;
-          border: 1px solid #e6daf8;
-          border-radius: 14px;
-          padding: 0.9rem 1rem;
-          margin-bottom: 0.9rem;
-        }
-        .fp-q-pill {
-          display: inline-block;
-          font-size: 0.68rem;
-          font-weight: 800;
-          color: #ffffff;
-          background: #24074d;
-          padding: 2px 9px;
-          border-radius: 999px;
-          margin-bottom: 0.45rem;
-        }
-        .fp-q-title {
-          font-size: 0.9rem;
-          font-weight: 700;
-          color: #1e0b3b;
-          margin: 0 0 0.6rem;
-          line-height: 1.4;
-        }
-        .fp-info {
-          background: #ecfdf5;
-          border: 1px solid #a7f3d0;
-          color: #065f46;
-          padding: 0.65rem 0.9rem;
-          border-radius: 12px;
-          font-size: 0.83rem;
-          font-weight: 600;
-          margin-bottom: 0.9rem;
-        }
-        .fp-secondary-btn {
-          width: 100%;
-          margin-top: 0.65rem;
-          padding: 0.7rem 1rem;
-          border-radius: 999px;
-          border: 1px solid #d8c7f5;
-          background: #ffffff;
-          color: #3b126e;
-          font-weight: 700;
-          font-size: 0.84rem;
-          cursor: pointer;
-        }
-        .fp-footer-link {
-          display: block;
-          text-align: center;
-          margin-top: 1.15rem;
-          font-size: 0.85rem;
-          color: #5b4d75;
-        }
-        .fp-footer-link a {
-          color: #4c1d95;
-          font-weight: 700;
-          text-decoration: none;
-        }
-      `}</style>
+  const passwordsMatch =
+    confirmPassword.length > 0 && newPassword === confirmPassword;
 
-      <div className="fp-box">
-        <div className="fp-top-row">
-          <Link
-            to="/"
-            style={{
-              fontWeight: 800,
-              fontSize: "1.15rem",
-              color: "#24074d",
-              textDecoration: "none",
+  return (
+    <div className="sanc-auth-shell">
+      <div className="sanc-auth-card">
+        {/* Top segmented pill (matches Sign In / Sign Up) */}
+        <div className="sanc-mode-pill" role="tablist" aria-label="Recovery mode">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={recoveryMethod === "QUESTIONS" && step < 4}
+            className={recoveryMethod === "QUESTIONS" && step < 4 ? "is-active" : ""}
+            onClick={() => {
+              setError("");
+              setInfo("");
+              setRecoveryMethod("QUESTIONS");
+              if (step === 2) setStep(1);
             }}
           >
-            Eternia
-          </Link>
-          {step < 4 && <span className="fp-step-tag">Step {step} of 3</span>}
+            Security Questions
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={recoveryMethod === "SPOC_CODE" && step < 4}
+            className={recoveryMethod === "SPOC_CODE" && step < 4 ? "is-active" : ""}
+            onClick={() => {
+              setError("");
+              setInfo("");
+              setRecoveryMethod("SPOC_CODE");
+              if (step === 1 || step === 2) setStep(2);
+            }}
+          >
+            SPOC Code
+          </button>
         </div>
 
-        {/* STEP 1: Enter Username to Show Their Selected Questions */}
+        <div className="sanc-meta-row">
+          <span className="sanc-kicker">Private Sanctuary Recovery</span>
+          {step < 4 && <span className="sanc-step-pill">Step {step} of 3</span>}
+        </div>
+
+        {/* STEP 1: Username */}
         {step === 1 && (
-          <form onSubmit={handleFetchUserQuestions} className="eternia-form-stack">
-            <h2 style={{ margin: 0, textAlign: "left" }}>Forgot Password</h2>
-            <p className="fp-sub">
-              Enter your username to view the <strong>3 security questions</strong> you selected during signup.
+          <>
+          <form onSubmit={handleFetchUserQuestions} className="sanc-form">
+            <h1 className="sanc-title">
+              Reset <span>password.</span>
+            </h1>
+            <p className="sanc-subtitle">
+              Enter your anonymous handle to load the 3 security questions you
+              selected on Eternia.
             </p>
 
-            <input
-              className="eternia-input"
-              placeholder="Enter your Username"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              minLength="3"
-              autoFocus
-              required
-            />
-
-            {error && <p className="eternia-error">{error}</p>}
-
-            <button className="eternia-gradient-btn" disabled={busy}>
-              {busy ? "LOADING YOUR QUESTIONS..." : "SHOW MY QUESTIONS"}
-            </button>
-          </form>
-        )}
-
-        {/* STEP 2: Display the Exact 3 Questions Selected at Signup */}
-        {step === 2 && (
-          <form onSubmit={handleVerifyAnswers}>
-            <h2 style={{ margin: 0, textAlign: "left" }}>Answer Your 3 Questions</h2>
-            <p className="fp-sub">
-              Answer all <strong>3 security questions</strong> you selected for{" "}
-              <strong>@{username}</strong> to reset your password.
-            </p>
-
-            {selectedQuestions.map((item, index) => (
-              <div key={item.questionId || index} className="fp-q-card">
-                <span className="fp-q-pill">Question {index + 1}</span>
-                <p className="fp-q-title">{item.questionText}</p>
+            <div className="sanc-field">
+              <label htmlFor="sanc-fp-username">
+                <User size={14} />
+                <span>Username</span>
+              </label>
+              <div className="sanc-input-shell">
                 <input
-                  className="eternia-input"
-                  style={{ background: "#ffffff" }}
-                  placeholder={`Your answer for Question ${index + 1}`}
-                  value={item.answer}
-                  onChange={(e) => updateAnswer(index, e.target.value)}
-                  autoFocus={index === 0}
+                  id="sanc-fp-username"
+                  type="text"
+                  placeholder="Enter your username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  minLength={3}
+                  autoComplete="username"
+                  autoFocus
                   required
                 />
               </div>
-            ))}
+            </div>
 
-            {error && <p className="eternia-error">{error}</p>}
+            {error && (
+              <div className="sanc-alert is-error" role="alert">
+                {error}
+              </div>
+            )}
 
-            <button className="eternia-gradient-btn" disabled={busy}>
-              {busy ? "VERIFYING..." : "VERIFY ALL 3 ANSWERS"}
+            <button type="submit" className="sanc-submit-btn" disabled={busy}>
+              <span>{busy ? "Loading questions…" : "Show my questions"}</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </form>
+          <p style={{ margin: "12px 0 0", textAlign: "center", fontSize: "0.86rem" }}>
+            Can&apos;t answer your recovery questions?{" "}
+            <Link to="/inquiry?source=password-recovery">Submit an inquiry</Link>
+          </p>
+          </>
+        )}
+
+        {/* STEP 2A: SPOC Recovery Code */}
+        {step === 2 && recoveryMethod === "SPOC_CODE" && (
+          <form onSubmit={handleVerifySpocCode} className="sanc-form">
+            <h1 className="sanc-title">
+              SPOC <span>recovery.</span>
+            </h1>
+            <p className="sanc-subtitle">
+              Enter your username or Eternia ID along with the 10-digit code
+              issued by your SPOC.
+            </p>
+
+            <div className="sanc-field">
+              <label htmlFor="sanc-spoc-id">
+                <User size={14} />
+                <span>Username or Eternia ID</span>
+              </label>
+              <div className="sanc-input-shell">
+                <input
+                  id="sanc-spoc-id"
+                  type="text"
+                  placeholder="Enter username or Eternia ID"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  minLength={3}
+                  autoComplete="username"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="sanc-field">
+              <label htmlFor="sanc-spoc-code">
+                <ShieldCheck size={14} />
+                <span>10-digit recovery code</span>
+              </label>
+              <div className="sanc-input-shell">
+                <input
+                  id="sanc-spoc-code"
+                  type="text"
+                  className="sanc-code-input"
+                  placeholder="0000000000"
+                  value={recoveryCode}
+                  onChange={(e) =>
+                    setRecoveryCode(
+                      e.target.value.replace(/\D/g, "").slice(0, 10)
+                    )
+                  }
+                  inputMode="numeric"
+                  pattern="[0-9]{10}"
+                  maxLength={10}
+                  autoComplete="one-time-code"
+                  required
+                />
+              </div>
+            </div>
+
+            {error && (
+              <div className="sanc-alert is-error" role="alert">
+                {error}
+              </div>
+            )}
+
+            <button type="submit" className="sanc-submit-btn" disabled={busy}>
+              <span>{busy ? "Verifying code…" : "Verify recovery code"}</span>
+              <span aria-hidden="true">→</span>
             </button>
 
             <button
               type="button"
-              className="fp-secondary-btn"
+              className="sanc-ghost-btn"
+              onClick={() => {
+                setError("");
+                setRecoveryCode("");
+                setRecoveryMethod("QUESTIONS");
+                setStep(1);
+              }}
+            >
+              <ArrowLeft size={15} />
+              <span>Back to security questions</span>
+            </button>
+          </form>
+        )}
+
+        {/* STEP 2B: Security Questions */}
+        {step === 2 && recoveryMethod === "QUESTIONS" && (
+          <form onSubmit={handleVerifyAnswers} className="sanc-form">
+            <h1 className="sanc-title">
+              Security <span>check.</span>
+            </h1>
+            <p className="sanc-subtitle">
+              Answer all 3 questions for <strong>@{username}</strong> to unlock
+              password reset.
+            </p>
+
+            <div className="sanc-q-stack">
+              {selectedQuestions.map((item, index) => (
+                <div key={item.questionId || index} className="sanc-q-card">
+                  <span className="sanc-q-tag">Question {index + 1}</span>
+                  <p className="sanc-q-prompt">{item.questionText}</p>
+                  <div className="sanc-input-shell">
+                    <input
+                      type="text"
+                      placeholder={`Enter answer ${index + 1}`}
+                      value={item.answer}
+                      onChange={(e) => updateAnswer(index, e.target.value)}
+                      autoFocus={index === 0}
+                      required
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {error && (
+              <div className="sanc-alert is-error" role="alert">
+                {error}
+              </div>
+            )}
+
+            <button type="submit" className="sanc-submit-btn" disabled={busy}>
+              <span>{busy ? "Verifying…" : "Verify all 3 answers"}</span>
+              <span aria-hidden="true">→</span>
+            </button>
+            <p style={{ margin: "12px 0 0", textAlign: "center", fontSize: "0.86rem" }}>
+              Can&apos;t answer these questions?{" "}
+              <Link to="/inquiry?source=password-recovery">Submit an inquiry</Link>
+            </p>
+
+            <button
+              type="button"
+              className="sanc-ghost-btn"
               onClick={() => {
                 setError("");
                 setStep(1);
               }}
             >
-              ← Change Username
+              <ArrowLeft size={15} />
+              <span>Change username</span>
             </button>
           </form>
         )}
 
-        {/* STEP 3: Create New Password */}
+        {/* STEP 3: New Password */}
         {step === 3 && (
-          <form onSubmit={handleResetPassword} className="eternia-form-stack">
-            <h2 style={{ margin: 0, textAlign: "left" }}>Create New Password</h2>
-            <p className="fp-sub">
-              All 3 answers matched for <strong>@{username}</strong>. Enter your new password below.
+          <form onSubmit={handleResetPassword} className="sanc-form">
+            <h1 className="sanc-title">
+              New <span>password.</span>
+            </h1>
+            <p className="sanc-subtitle">
+              {recoveryTicket ? (
+                <>
+                  Set a new password for <strong>{username}</strong>.
+                </>
+              ) : (
+                <>
+                  Answers verified for <strong>@{username}</strong>. Choose a
+                  strong replacement.
+                </>
+              )}
             </p>
 
-            {info && <div className="fp-info">{info}</div>}
+            {recoveryTicket && recoveryAllocation ? (
+              <div className="sanc-verify-box">
+                <div className="sanc-verify-head">
+                  <CheckCircle2 size={15} />
+                  <span>SPOC recovery verified</span>
+                </div>
+                <div className="sanc-verify-row">
+                  <span>University</span>
+                  <strong>
+                    {recoveryAllocation.universityName || "Verified"} (
+                    {recoveryAllocation.universityCode || "—"})
+                  </strong>
+                </div>
+                <div className="sanc-verify-row">
+                  <span>Issuing SPOC</span>
+                  <strong>
+                    {recoveryAllocation.spocName || "Verified"} (
+                    {recoveryAllocation.spocCode || "—"})
+                  </strong>
+                </div>
+                {recoveryTicketExpiresAt && (
+                  <small>
+                    Expires {new Date(recoveryTicketExpiresAt).toLocaleString()}
+                  </small>
+                )}
+              </div>
+            ) : (
+              info && <div className="sanc-alert is-ok">{info}</div>
+            )}
 
-            <input
-              className="eternia-input"
-              type={showPassword ? "text" : "password"}
-              placeholder="New Password (min 8 characters)"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              minLength="8"
-              autoFocus
-              required
-            />
+            <div className="sanc-field">
+              <label htmlFor="sanc-new-password">
+                <Lock size={14} />
+                <span>New Password</span>
+              </label>
+              <div className="sanc-input-shell">
+                <input
+                  id="sanc-new-password"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="At least 8 characters"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  minLength={8}
+                  autoComplete="new-password"
+                  autoFocus
+                  required
+                />
+                <button
+                  type="button"
+                  className="sanc-show-btn"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                >
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              </div>
+            </div>
 
-            <input
-              className="eternia-input"
-              type={showPassword ? "text" : "password"}
-              placeholder="Confirm New Password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              minLength="8"
-              required
-            />
+            <div className="sanc-field">
+              <label htmlFor="sanc-confirm-password">
+                <KeyRound size={14} />
+                <span>Confirm Password</span>
+              </label>
+              <div className="sanc-input-shell">
+                <input
+                  id="sanc-confirm-password"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Re-enter your new password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  minLength={8}
+                  autoComplete="new-password"
+                  required
+                />
+              </div>
+              {confirmPassword.length > 0 && (
+                <span
+                  className={`sanc-match-note ${
+                    passwordsMatch ? "is-ok" : "is-warn"
+                  }`}
+                >
+                  {passwordsMatch ? "Passwords match" : "Passwords do not match"}
+                </span>
+              )}
+            </div>
 
-            <label className="eternia-checkbox-row">
-              <input
-                type="checkbox"
-                checked={showPassword}
-                onChange={(e) => setShowPassword(e.target.checked)}
-              />
-              <span>Show passwords</span>
-            </label>
+            {error && (
+              <div className="sanc-alert is-error" role="alert">
+                {error}
+              </div>
+            )}
 
-            {error && <p className="eternia-error">{error}</p>}
-
-            <button className="eternia-gradient-btn" disabled={busy}>
-              {busy ? "UPDATING PASSWORD..." : "CHANGE PASSWORD"}
+            <button type="submit" className="sanc-submit-btn" disabled={busy}>
+              <span>{busy ? "Updating…" : "Change password"}</span>
+              <span aria-hidden="true">→</span>
             </button>
           </form>
         )}
 
-        {/* STEP 4: Password Reset Complete */}
+        {/* STEP 4: Done */}
         {step === 4 && (
-          <div style={{ textAlign: "center", padding: "0.75rem 0" }}>
-            <div style={{ fontSize: "2.4rem", marginBottom: "0.6rem" }}>✅</div>
-            <h2 style={{ margin: "0 0 0.4rem" }}>Password Changed</h2>
-            <p className="fp-sub">
-              Your password has been updated successfully. You can now sign in with your new credentials.
+          <div className="sanc-done">
+            <div className="sanc-done-icon">
+              <CheckCircle2 size={28} />
+            </div>
+            <h1 className="sanc-title">
+              Password <span>updated.</span>
+            </h1>
+            <p className="sanc-subtitle">
+              Your password has been changed. Sign in with your new handle
+              credentials.
             </p>
             <button
               type="button"
-              className="eternia-gradient-btn"
+              className="sanc-submit-btn"
               onClick={() => navigate("/login", { replace: true })}
             >
-              SIGN IN NOW
+              <span>Sign in to dashboard</span>
+              <span aria-hidden="true">→</span>
             </button>
           </div>
         )}
 
-        <div className="fp-footer-link">
-          Remembered your password? <Link to="/login">Sign In</Link>
+        <div className="sanc-footer">
+          <Link to="/login">← Back to Sign In</Link>
+          <span className="sanc-shield-note">
+            Zero-identity recovery · Eternia
+          </span>
         </div>
       </div>
     </div>
